@@ -1,5 +1,5 @@
 fullscreen=On
-musicVolume=3
+musicVolume=5
 seVolume=3
 vsync=On
 fpsTarget=60

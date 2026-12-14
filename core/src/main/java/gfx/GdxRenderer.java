@@ -130,6 +130,21 @@ public class GdxRenderer {
         mode = want;
     }
     /** Flush + end whatever renderer is active. Call when switching modes or ending the frame. */
+    /** Flush pending draws, then draw subsequent batch calls with {@code sp} until {@link #clearShader()}. */
+    public void useShader(com.badlogic.gdx.graphics.glutils.ShaderProgram sp,
+                          java.util.function.Consumer<com.badlogic.gdx.graphics.glutils.ShaderProgram> uniforms) {
+        flush();
+        batch.setShader(sp);
+        useBatch(); // begin() binds the shader so uniforms can be set now
+        uniforms.accept(sp);
+    }
+
+    /** Flush draws made with a custom shader and restore the default batch shader. */
+    public void clearShader() {
+        flush();
+        batch.setShader(null);
+    }
+
     public void flush() {
         switch (mode) {
             case BATCH -> batch.end();

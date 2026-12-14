@@ -105,15 +105,34 @@ public class IT_Prop extends interactiveTile {
                 Sprite canopyCell = sheet.getSubimage(0, 0, cellW, cellH);
                 canopyBands = new Sprite[CANOPY_BANDS];
                 canopyBandY = new int[CANOPY_BANDS];
-                int cumulativeY = 0;
+                // Cut on whole ART-pixel rows, never mid-pixel. Art pixels are PIXEL_SCALE native px
+                // tall but the grid is not always aligned to y=0 (Tree.png's rows start at y=1), so
+                // detect the phase from the pixels. When the rows don't divide by 3, spread the
+                // leftover so bands are as equal as possible (e.g. 100 -> 33/34/33): remainder 1 goes
+                // to the middle band, remainder 2 to the outer two.
+                int phase = detectRowPhase(canopyCell, cellW, cellH);
+                int totalRows = (cellH - phase) / PIXEL_SCALE;
+                int baseRows = totalRows / CANOPY_BANDS;
+                int rem = totalRows % CANOPY_BANDS;
+                int[] rows = { baseRows, baseRows, baseRows };
+                if (rem == 1) { rows[1]++; }
+                else if (rem == 2) { rows[0]++; rows[2]++; }
+                int[] nativeCut = new int[CANOPY_BANDS + 1];
+                nativeCut[1] = phase + rows[0] * PIXEL_SCALE;
+                nativeCut[2] = nativeCut[1] + rows[1] * PIXEL_SCALE;
+                nativeCut[CANOPY_BANDS] = cellH; // last band takes whatever remains
+                // Screen cuts are rounded from the exact scale (no snapping to even px), so each band
+                // keeps the same scale as the whole sprite, error under half a pixel per cut.
+                int prevScreen = 0;
                 for (int b = 0; b < CANOPY_BANDS; b++) {
-                    int y0 = snap(b * cellH / CANOPY_BANDS);
-                    int y1 = (b == CANOPY_BANDS - 1) ? cellH : snap((b + 1) * cellH / CANOPY_BANDS);
+                    int y0 = nativeCut[b];
+                    int y1 = nativeCut[b + 1];
+                    int screenCut = (b == CANOPY_BANDS - 1) ? drawH : Math.round(y1 * (float) drawH / cellH);
+                    int scaledBandH = screenCut - prevScreen;
                     Sprite nativeBand = canopyCell.getSubimage(0, y0, cellW, y1 - y0);
-                    int scaledBandH = (b == CANOPY_BANDS - 1) ? drawH - cumulativeY : snap((y1 - y0) * drawH / cellH);
                     canopyBands[b] = UtilityTool.scaleImage(nativeBand, drawSize, scaledBandH);
-                    canopyBandY[b] = cumulativeY;
-                    cumulativeY += scaledBandH;
+                    canopyBandY[b] = prevScreen;
+                    prevScreen = screenCut;
                 }
             } else {
                 canopyBands = null;
@@ -123,6 +142,25 @@ public class IT_Prop extends interactiveTile {
                     canopyLayers[i] = scaledCell(sheet, i, cellW, cellH, drawSize, drawH);
                 }
             }
+        }
+
+        /** 0 or 1: which parity of native y rows the art-pixel row boundaries fall on. */
+        private static int detectRowPhase(Sprite cell, int cellW, int cellH) {
+            int[] votes = new int[2];
+            Sprite.beginPixelBatch();
+            try {
+                for (int x = 0; x < cellW; x += PIXEL_SCALE) {
+                    int prev = cell.getRGB(x, 0);
+                    for (int y = 1; y < cellH; y++) {
+                        int cur = cell.getRGB(x, y);
+                        if (cur != prev) votes[y % PIXEL_SCALE]++;
+                        prev = cur;
+                    }
+                }
+            } finally {
+                Sprite.endPixelBatch();
+            }
+            return votes[1] > votes[0] ? 1 : 0;
         }
 
         private static Sprite scaledCell(Sprite sheet, int idx, int cellW, int cellH, int drawW, int drawH) {
@@ -190,7 +228,7 @@ public class IT_Prop extends interactiveTile {
         swaySpeedPerSecond = swaySpeedPerTick * TARGET_UPS_FOR_SWAY;
 
         float swayPixelsNative = variant.swayPixels() + ((hash >>> 16) % 21 - 10) * 0.02f; // +/- 0.2px
-        swayPixels = (float) (swayPixelsNative * gp.scale);
+        swayPixels = (float) (swayPixelsNative * SWAY_AMPLITUDE_BOOST * gp.scale);
         swayParityFlip = (hash & 1) == 0 ? 1f : -1f;
 
         int fruitRange = MAX_FRUITS_PER_TREE - MIN_FRUITS_PER_TREE + 1;
@@ -200,11 +238,19 @@ public class IT_Prop extends interactiveTile {
     // Matches GamePanel.TARGET_UPS (the fixed simulation rate the old per-tick swaySpeed was tuned
     // against) so converting to radians/second preserves the exact same sway speed as before.
     private static final float TARGET_UPS_FOR_SWAY = 60f;
+    // Swing multiplier (1.0 = original amplitude).
+    private static final float SWAY_AMPLITUDE_BOOST = 1.0f;
 
     /** Wall-clock phase at draw time, see the swaySpeedPerSecond field doc for why. */
     private float drawPhase() {
-        return phaseSeed + (System.nanoTime() * 1e-9f) * swaySpeedPerSecond;
+        // Compute in double from a small, start-relative time. nanoTime() is ~1e15, and converting
+        // it (or its seconds value) to float leaves only ~24 bits of precision, i.e. the phase
+        // would advance in steps of tens of milliseconds, which is visible as stuttering sway.
+        double seconds = (System.nanoTime() - SWAY_EPOCH_NANOS) * 1e-9;
+        return (float) (phaseSeed + seconds * swaySpeedPerSecond);
     }
+
+    private static final long SWAY_EPOCH_NANOS = System.nanoTime();
 
     private int anchorX(int drawSize) { return worldX - (drawSize - gp.tileSize) / 2; }
     private int anchorY(int drawSize) { return worldY - (drawSize - gp.tileSize); }
@@ -299,16 +345,13 @@ public class IT_Prop extends interactiveTile {
         }
 
         if (assets.canopyBands != null) {
-
-            withLinearFilter(assets.canopyBands[0], () -> drawCanopyBands(g2, screenX, screenY));
+            withSharpBilinear(g2, assets.canopyBands[0], () -> drawCanopyBands(g2, screenX, screenY));
         } else if (assets.canopyLayers.length > 0) {
-
-            withLinearFilter(assets.canopyLayers[0], () -> {
+            withSharpBilinear(g2, assets.canopyLayers[0], () -> {
                 for (int i = 0; i < assets.canopyLayers.length; i++) {
                     if (assets.canopyLayers[i] == null) continue;
-                    float offset = canopySwayOffset(i);
                     Sprite layer = assets.canopyLayers[i];
-                    g2.drawImage(layer, screenX + offset, screenY, layer.getWidth(), layer.getHeight());
+                    g2.drawImage(layer, screenX + canopySwayOffset(i), screenY, layer.getWidth(), layer.getHeight());
                 }
             });
         }
@@ -319,41 +362,88 @@ public class IT_Prop extends interactiveTile {
         return ease(drawPhase()) * swayPixels * swayDir;
     }
 
+    // Sub-pixel offsets (smooth slide). Bands are cut at exact scaled boundaries on the art grid, so
+    // they butt together with no overlap/stretch needed.
     private void drawCanopyBands(GdxRenderer g2, int screenX, int screenY) {
-        int bandCount = assets.canopyBands.length;
-
-        for (int b = bandCount - 1; b >= 0; b--) {
+        for (int b = assets.canopyBands.length - 1; b >= 0; b--) {
             Sprite band = assets.canopyBands[b];
             if (band == null) continue;
-
-            float offset = bandSwayOffset(b);
-            int bandY = assets.canopyBandY[b];
-            int bandH = band.getHeight();
-
-            int growTop = (b == 0) ? 0 : 1;
-            g2.drawImage(band, screenX + offset, (float) (screenY + bandY - growTop), (float) band.getWidth(), (float) (bandH + growTop));
+            g2.drawImage(band, screenX + bandSwayOffset(b), (float) (screenY + assets.canopyBandY[b]),
+                         (float) band.getWidth(), (float) band.getHeight());
         }
     }
 
     /**
-     * Swaying canopy layers move by sub-pixel amounts each frame; under this game's usual
-     * nearest-neighbor filtering that motion only becomes visible once it crosses a whole device
-     * pixel, so a slow small-amplitude sway reads as a jerky stair-step instead of a slide.
-     * Switching just the canopy texture to bilinear filtering for these draws lets it genuinely
-     * interpolate between pixels. Trunk/shadow/every other sprite sharing the same sheet texture is
-     * unaffected since the filter is restored immediately after.
+     * Draws with a "sharp bilinear" sample: texel interiors stay crisp and colours only blend across
+     * ~1 screen pixel at texel edges, so sub-pixel sway slides smoothly without the whole sprite
+     * going soft. The batch defers GPU work, so the filter/shader must be active when the batch is
+     * flushed, hence the flushes around the draw calls.
      */
-    private static void withLinearFilter(Sprite anyCanopySprite, Runnable drawCalls) {
+    private static void withSharpBilinear(GdxRenderer g2, Sprite anyCanopySprite, Runnable drawCalls) {
         if (anyCanopySprite == null) { drawCalls.run(); return; }
         com.badlogic.gdx.graphics.Texture tex = anyCanopySprite.texture();
+        g2.flush();
         tex.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Linear,
                       com.badlogic.gdx.graphics.Texture.TextureFilter.Linear);
+        com.badlogic.gdx.graphics.glutils.ShaderProgram sp = sharpShader();
+        float k = Math.max(1f, anyCanopySprite.getWidth() / (float) Math.max(1, anyCanopySprite.nativeWidth()));
+        boolean shaded = sp != null;
+        if (shaded) {
+            g2.useShader(sp, u -> {
+                u.setUniformf("u_texSize", tex.getWidth(), tex.getHeight());
+                u.setUniformf("u_k", k);
+            });
+        }
         try {
             drawCalls.run();
+            if (shaded) g2.clearShader(); else g2.flush();
         } finally {
             tex.setFilter(com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest,
                           com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest);
         }
+    }
+
+    private static com.badlogic.gdx.graphics.glutils.ShaderProgram sharpShader;
+    private static boolean sharpShaderFailed;
+
+    private static com.badlogic.gdx.graphics.glutils.ShaderProgram sharpShader() {
+        if (sharpShader != null || sharpShaderFailed) return sharpShader;
+        String vert =
+            "attribute vec4 a_position;\n" +
+            "attribute vec4 a_color;\n" +
+            "attribute vec2 a_texCoord0;\n" +
+            "uniform mat4 u_projTrans;\n" +
+            "varying vec4 v_color;\n" +
+            "varying vec2 v_texCoords;\n" +
+            "void main() {\n" +
+            "  v_color = a_color;\n" +
+            "  v_texCoords = a_texCoord0;\n" +
+            "  gl_Position = u_projTrans * a_position;\n" +
+            "}\n";
+        String frag =
+            "#ifdef GL_ES\nprecision mediump float;\n#endif\n" +
+            "varying vec4 v_color;\n" +
+            "varying vec2 v_texCoords;\n" +
+            "uniform sampler2D u_texture;\n" +
+            "uniform vec2 u_texSize;\n" +
+            "uniform float u_k;\n" +
+            "void main() {\n" +
+            "  vec2 t = v_texCoords * u_texSize;\n" +
+            "  vec2 d = fract(t) - 0.5;\n" +
+            "  float r = 0.5 - 0.5 / u_k;\n" +
+            "  vec2 off = (d - clamp(d, -r, r)) * u_k;\n" +
+            "  vec2 uv = (floor(t) + 0.5 + off) / u_texSize;\n" +
+            "  gl_FragColor = v_color * texture2D(u_texture, uv);\n" +
+            "}\n";
+        com.badlogic.gdx.graphics.glutils.ShaderProgram sp =
+            new com.badlogic.gdx.graphics.glutils.ShaderProgram(vert, frag);
+        if (!sp.isCompiled()) {
+            System.out.println("[IT_Prop] sharp-bilinear shader failed: " + sp.getLog());
+            sharpShaderFailed = true;
+            return null;
+        }
+        sharpShader = sp;
+        return sp;
     }
 
     @Override
