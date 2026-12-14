@@ -389,6 +389,7 @@ public class GamePanel {
     serverList = new ServerListManager();
     friendsListManager = new FriendsListManager(saveLoad.getCloudSaveService());
     bleSession = new BleMultiplayerSession(this);
+    restorePersistedUsername();
 
     cChecker.updateCollisionRectsCache();
 
@@ -453,8 +454,6 @@ public class GamePanel {
         new String[]{"Echo is one of the most feared Phantoms of this Realm," , "due to his teleportation moves and aggrive bites.", "He is the weakest brother.", "To this day, it's still unknown how many of his type are there.", "Also known as 'Echo, the Unseen'."},
         6, "Unknown", 5f);
 
-    // Rendering only, the server never calls drawCurrentState(), so it never needs the pipeline
-    // (which builds shaders and framebuffers, i.e. GL objects it has no context for).
     if (!Headless.isEnabled()) {
         renderPipeline = new RenderPipeline(this);
     }
@@ -797,7 +796,26 @@ public class GamePanel {
             for ( int i = 0 ; i < monster.length ; i++ ) {
                 if ( monster[i] != null ) {
                     if ( monster[i].alive && !monster[i].dying ) {
-                        if (isEntityInViewport(monster[i], tileSize * 2)) {
+                        // A BLE guest never owns mob AI, so its monsters are puppets from the
+                        // moment the map loads — not merely from the first "M" line onward, which
+                        // would otherwise let local AI run (and diverge) in the gap before the
+                        // host's first mob broadcast arrives.
+                        if (bleSession != null && bleSession.isGuesting()) {
+                            monster[i].remoteControlled = true;
+                        }
+                        // Same for the TCP path: only the server-nominated owner steps mob AI, and
+                        // everyone else puppets from map load rather than from first contact.
+                        if (multiplayerMode && mpClient != null && mpClient.isConnected()
+                                && !mpClient.ownsMobAi()) {
+                            monster[i].remoteControlled = true;
+                        }
+                        if (monster[i].remoteControlled) {
+                            // Someone else owns this mob's movement (BLE host / MP server): run no
+                            // AI at all, just ease toward the last snapshot. Running local AI too
+                            // would fight the incoming positions and make the mob jitter between
+                            // where we think it is and where the owner says it is.
+                            monster[i].stepRemoteInterp();
+                        } else if (isEntityInViewport(monster[i], tileSize * 2)) {
                             monster[i].update();
                         } else if (isEntityInViewport(monster[i], tileSize * 6)
                                    && (tickCounter & 3) == 0
@@ -1426,6 +1444,59 @@ public class GamePanel {
         g2.drawString(name, textX + 1, textY + 1);
         g2.setColor(isLocal ? NAMETAG_TEXT_LOCAL : MP_NAME_COLOR);
         g2.drawString(name, textX, textY);
+    }
+
+    /**
+     * Seed the title-screen name from disk at startup so it doesn't have to be retyped every
+     * session, then upgrade it to the server-claimed name once that becomes known.
+     *
+     * <p>Two names exist and only one of them can be unique. {@code ui.playerUsername} is a local
+     * display name with no uniqueness guarantee; the name claimed on the friends server is the
+     * authoritative one, because a central registry is the only thing that can tell whether a name
+     * is already taken. So the claimed name wins whenever there is one — that is what "only if it
+     * is available" resolves to here. Nothing is auto-claimed: claiming stays an explicit action on
+     * the Friends screen, since silently reserving a global name on the player's behalf is not
+     * something a startup path should do.
+     *
+     * <p>The claimed name cannot be read synchronously — {@link FriendsListManager} fetches it on
+     * the CloudSaveService heartbeat thread, after the license activates. So the config value is
+     * applied immediately (so the box is never empty on a restart) and a short poll adopts the
+     * claimed name if and when it arrives. The poll gives up rather than running forever, offline
+     * play must not be left waiting on a server that will never answer.
+     */
+    private void restorePersistedUsername() {
+        String saved = config.playerUsername;
+        if (saved != null && !saved.isBlank()) {
+            ui.playerUsername = saved;
+            player.name = saved;
+        }
+
+        Thread t = new Thread(() -> {
+            // ~30s at 1s intervals: long enough to cover license activation plus the first
+            // heartbeat, short enough that an offline session stops caring quickly.
+            for (int i = 0; i < 30; i++) {
+                try { Thread.sleep(1000); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                String claimed = friendsListManager.getClaimedUsername();
+                if (claimed == null || claimed.isBlank()) continue;
+                // Hop back to the render thread: ui.playerUsername is read every frame by the
+                // title screen and the nametag draw.
+                com.badlogic.gdx.Gdx.app.postRunnable(() -> {
+                    // Don't stomp a name the player is actively typing, or one they just set.
+                    if (ui.usernameFieldFocused) return;
+                    if (claimed.equals(ui.playerUsername)) return;
+                    ui.playerUsername = claimed;
+                    player.name = claimed;
+                    config.playerUsername = claimed;
+                    config.saveConfig();
+                });
+                return;
+            }
+        }, "username-restore");
+        t.setDaemon(true);
+        t.start();
     }
 
     /**

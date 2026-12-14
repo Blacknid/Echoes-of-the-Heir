@@ -61,6 +61,7 @@ from cryptography.hazmat.primitives.asymmetric import padding as rsa_padding
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+import event_bus
 from game_engine import GameEngine
 from npc import NpcCatalog, NpcWorld, PlayerProgress
 from skilltree import SkillCatalog
@@ -84,6 +85,10 @@ DEFAULT_MAX_TILE_STEP = 4
 
 DEFAULT_HITBOX_W = 24
 DEFAULT_HITBOX_H = 24
+
+# Moves retained per player for the dashboard's anomaly-replay panel. At the
+# client's move rate this is roughly the last ten seconds of travel.
+MOVE_TRACE_LEN = 240
 
 MAX_LINE_BYTES = 64 * 1024
 MAX_CHAT_LEN = 200
@@ -395,6 +400,13 @@ class PlayerState:
     # Timestamps of recent movement violations (step-cap clamp or collision correction),
     # read by AnomalyMonitor to spot speed/noclip-hacking. Trimmed to a rolling window there.
     move_violations: collections.deque = field(default_factory=collections.deque)
+    # Rolling trace of the last MOVE_TRACE_LEN moves as
+    # (ts, claimed_x, claimed_y, allowed_x, allowed_y, violation_kind). The dashboard
+    # draws claimed vs. allowed side by side so an anomaly flag comes with visual
+    # evidence instead of just a counter. Bounded, so it costs a fixed few KB per player.
+    move_trace: collections.deque = field(
+        default_factory=lambda: collections.deque(maxlen=MOVE_TRACE_LEN)
+    )
 
     def to_dict(self) -> dict:
         return {
@@ -556,6 +568,7 @@ class ClientConnection:
         self._queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=256)
         self._writer_task: Optional[asyncio.Task] = None
         self._chat_times: collections.deque = collections.deque()
+        self._last_map_request: float = 0.0
 
     def start_writer(self) -> None:
         self._writer_task = asyncio.create_task(self._writer_loop())
@@ -681,6 +694,16 @@ class GameServer:
         self._player_data_path = BASE_DIR / "player_data.json"
         self._player_data: dict[str, dict] = self._load_player_data()
         self._player_data_lock = asyncio.Lock()
+        # Live telemetry fan-out. The dashboard subscribes for its event wall; if no
+        # dashboard is running this just fills a bounded ring buffer and costs nothing.
+        self.event_bus = event_bus.EventBus()
+
+    def publish_event(self, kind: str, message: str, **kwargs) -> None:
+        """Publish a telemetry event. Never raises — telemetry must not break gameplay."""
+        try:
+            self.event_bus.publish(kind, message, **kwargs)
+        except Exception:
+            log.debug("Event publish failed for kind=%s", kind, exc_info=True)
 
     def _allocate_id(self) -> int:
         pid = self._next_id
@@ -714,6 +737,15 @@ class GameServer:
     async def _persist_stats(self, player: PlayerState) -> None:
         record = player.stats_to_dict()
         record["progress"] = player.progress_to_dict()
+        # Where they were standing, so a device takeover (see _takeover_existing_session) can put
+        # the new device exactly where the old one left off instead of at the default spawn.
+        # Stats alone made the handover feel like a teleport back to the start of the map.
+        record["pos"] = {
+            "x": player.x,
+            "y": player.y,
+            "mapId": player.map_id,
+            "direction": player.direction,
+        }
         self._player_data[player.license_key] = record
         await self._save_player_data()
 
@@ -721,6 +753,81 @@ class GameServer:
         for pid, client in self.clients.items():
             if pid != exclude_id:
                 client.send_json(obj)
+
+    async def _takeover_existing_session(self, license_key: str) -> None:
+        """
+        Disconnect any session already playing on `license_key`, and flush its state first.
+
+        One license is one person, who may own both a phone and a desktop — but they are one
+        player and must never be in the world twice. The newest connection wins (the player is
+        physically at that device; refusing it would strand them behind a session they have
+        walked away from, with no way to reclaim it).
+
+        Ordering is the whole point: the old client's stats/position are persisted BEFORE this
+        returns, so the caller's _apply_saved_stats reads the state the player actually left,
+        not the stale record from their previous login. Doing it the other way round silently
+        rolls back everything earned in the old session.
+        """
+        if not license_key:
+            return  # unlicensed/dev connection — nothing to key a takeover on
+
+        stale = [c for c in self.clients.values()
+                 if c.player.license_key == license_key]
+        for client in stale:
+            log.info("License %s reconnected from a new device — taking over session for %s",
+                     license_key, client.player.name)
+            # Persist BEFORE closing: close() tears the connection down and the normal
+            # disconnect path may not have run yet, so relying on it would race the new
+            # session's load and lose whatever happened in the old one.
+            await self._persist_stats(client.player)
+            try:
+                client.send_json({
+                    "type": "kick",
+                    "reason": "Signed in on another device.",
+                })
+                await client.close()
+            except Exception:
+                log.debug("Takeover close failed for %s", client.player.name, exc_info=True)
+            self.clients.pop(client.player.player_id, None)
+            # Tell everyone else the old avatar is gone, otherwise it lingers as a ghost that
+            # never moves — the new session joins as a different player_id.
+            self.broadcast_json({"type": "leave", "id": client.player.player_id})
+            self.publish_event(
+                "session_takeover",
+                f"{client.player.name} was disconnected — signed in on another device",
+                severity=event_bus.INFO,
+                player=client.player.name, license_key=license_key,
+            )
+
+    def _restore_position(self, player: PlayerState) -> bool:
+        """
+        Put `player` back where this license last stood. Returns True if a position was restored.
+
+        Only trusts a saved position for the map the session is actually on: the record may
+        predate a map change, and dropping a player at another map's coordinates would put them
+        inside geometry. safe_spawn resolves the tile in either case.
+        """
+        saved = self._player_data.get(player.license_key) or {}
+        pos = saved.get("pos") or {}
+        if not pos or pos.get("mapId") != player.map_id:
+            return False
+        try:
+            x = float(pos["x"])
+            y = float(pos["y"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        hb_w = int(self.cfg.get("player_hitbox_w", DEFAULT_HITBOX_W))
+        hb_h = int(self.cfg.get("player_hitbox_h", DEFAULT_HITBOX_H))
+        col, row = self.world.safe_spawn(
+            int(x // self.world.tilewidth), int(y // self.world.tileheight), hb_w, hb_h)
+        player.x = col * self.world.tilewidth
+        player.y = row * self.world.tileheight
+        player.last_valid_x = player.x
+        player.last_valid_y = player.y
+        # direction is the same 0..7 facing code the movement handler clamps (see the "dir"
+        # field on player updates) — clamped here too rather than trusted from the record.
+        player.direction = clamp_int(pos.get("direction"), 0, 7, player.direction)
+        return True
 
     async def is_banned(self, license_key: str) -> bool:
         async with self._bans_lock:
@@ -743,6 +850,12 @@ class GameServer:
         reason = f"Banned for {duration_seconds}s" if exp else "Permanently banned"
         client.send_json({"type": "kick", "reason": reason})
         await client.close()
+        self.publish_event(
+            "admin_ban", f"{client.player.name} was banned — {reason}",
+            severity=event_bus.ALERT,
+            player=client.player.name, license_key=client.player.license_key,
+            data={"duration_seconds": duration_seconds},
+        )
         return f"Banned {client.player.name} (license={client.player.license_key}) — {reason}"
 
     async def admin_kick(self, target: str, reason: str = "Kicked by admin") -> str:
@@ -751,6 +864,11 @@ class GameServer:
             return f"No player found: {target!r}"
         client.send_json({"type": "kick", "reason": reason})
         await client.close()
+        self.publish_event(
+            "admin_kick", f"{client.player.name} was kicked — {reason}",
+            severity=event_bus.ALERT,
+            player=client.player.name, license_key=client.player.license_key,
+        )
         return f"Kicked {client.player.name}"
 
     def admin_teleport(self, target: str, col: int, row: int) -> str:
@@ -766,6 +884,12 @@ class GameServer:
         client.player.last_valid_x = new_x
         client.player.last_valid_y = new_y
         client.send_json({"type": "pos_correction", "x": new_x, "y": new_y, "reason": "admin_teleport"})
+        self.publish_event(
+            "admin_teleport", f"{client.player.name} was teleported to ({col}, {row})",
+            severity=event_bus.INFO,
+            player=client.player.name, license_key=client.player.license_key,
+            data={"col": col, "row": row},
+        )
         return f"Teleported {client.player.name} to col={col} row={row}"
 
     def admin_list(self) -> str:
@@ -940,6 +1064,11 @@ class GameServer:
         writer.write(b"AUTH_OK " + base64.b64encode(enc_session) + b"\n")
         await writer.drain()
 
+        # Hand back the license this server resolved (via save_server, or derived in
+        # dev_mode) rather than letting the caller read one out of the client-supplied
+        # handshake JSON — the client never gets a say in its own identity.
+        payload = dict(payload)
+        payload["license"] = license_key
         return session_key, payload
 
     async def handle_client(self, reader: asyncio.StreamReader,
@@ -998,10 +1127,16 @@ class GameServer:
 
         player = PlayerState(player_id=self._allocate_id())
         player.name = sanitize_name(payload.get("name", ""), "Player")
+        # Set by _handshake from the server-resolved license, never from client input.
         player.license_key = str(payload.get("license", ""))[:32]
         cls_raw = str(payload.get("class", "Fighter"))[:MAX_CLASS_LEN]
         player.player_class = "".join(c for c in cls_raw if c.isalnum()) or "Fighter"
         player.map_id = self.active_map_id
+
+        # One license = one person = at most one live session. If they were already playing on
+        # another device, that session is closed and its state flushed HERE, before the loads
+        # below, so this device continues from where the other one actually left off.
+        await self._takeover_existing_session(player.license_key)
 
         spawn_col, spawn_row = self.world.default_spawn
         hb_w = int(self.cfg.get("player_hitbox_w", DEFAULT_HITBOX_W))
@@ -1013,6 +1148,9 @@ class GameServer:
         player.last_valid_y = player.y
 
         self._apply_saved_stats(player)
+        # After stats, so map_id is settled; falls back to the default spawn above when this
+        # license has no usable saved position (first join, or a different map).
+        self._restore_position(player)
 
         client = ClientConnection(reader, writer, session_key, player)
         client.start_writer()
@@ -1020,6 +1158,14 @@ class GameServer:
         log.info("Player %d (%s) joined from %s — %d/%d",
                  player.player_id, player.name, ip,
                  len(self.clients), self.max_players)
+        self.publish_event(
+            "player_join",
+            f"{player.name} ({player.player_class}, Lv {player.level}) joined from {ip}",
+            severity=event_bus.INFO,
+            player=player.name, license_key=player.license_key,
+            data={"ip": ip, "map_id": player.map_id,
+                  "online": len(self.clients), "max": self.max_players},
+        )
 
         existing = [c.player.to_dict() for pid, c in self.clients.items()
                     if pid != player.player_id]
@@ -1059,6 +1205,10 @@ class GameServer:
             "x": player.x,
             "y": player.y,
         }, exclude_id=player.player_id)
+
+        # Settle who runs mob AI now this player is in. Sent to everyone (including the joiner,
+        # who needs to know whether to run AI or puppet its mobs) — see mob_owner_pid.
+        self._broadcast_mob_owner()
 
         try:
             while self._running:
@@ -1107,6 +1257,9 @@ class GameServer:
                 elif t == "mob_death":
                     await self._handle_mob_death(client, msg)
 
+                elif t == "mob_pos":
+                    await self._handle_mob_pos(client, msg)
+
                 elif t == "progress_sync":
                     self._handle_progress_sync(client, msg)
 
@@ -1128,6 +1281,9 @@ class GameServer:
                 elif t == "level_choice":
                     self._handle_level_choice(client, msg)
 
+                elif t == "map_request":
+                    self._handle_map_request(client, msg)
+
                 else:
                     log.debug("Unknown msg type from pid=%s: %s",
                               player.player_id, t)
@@ -1142,10 +1298,23 @@ class GameServer:
             log.info("Player %d (%s) disconnected — %d/%d",
                      player.player_id, player.name,
                      len(self.clients), self.max_players)
+            self.publish_event(
+                "player_leave",
+                f"{player.name} disconnected after "
+                f"{int(time.time() - player.connect_time)}s",
+                severity=event_bus.INFO,
+                player=player.name, license_key=player.license_key,
+                data={"online": len(self.clients), "max": self.max_players},
+            )
             self.broadcast_json({
                 "type": "player_leave",
                 "id": player.player_id,
             })
+
+            # If the departing player was the mob-AI owner, ownership moves to the next-lowest id
+            # and that client must start stepping the mobs — otherwise every monster would freeze
+            # for everyone the moment the owner disconnected.
+            self._broadcast_mob_owner()
 
     async def tick_loop(self) -> None:
         interval = 1.0 / TICK_RATE
@@ -1172,13 +1341,28 @@ class GameServer:
         new_x = clamp_int(msg.get("x"), 0, world.width  * world.tilewidth  - 1, player.x)
         new_y = clamp_int(msg.get("y"), 0, world.height * world.tileheight - 1, player.y)
 
+        # What the client asked for, before any server correction — kept so the
+        # dashboard can draw the claimed path against the allowed one.
+        claimed_x, claimed_y = new_x, new_y
+        violation_kind = ""
+
         dx = new_x - player.last_valid_x
         dy = new_y - player.last_valid_y
         if abs(dx) > max_step_px or abs(dy) > max_step_px:
             new_x = player.last_valid_x + clamp_int(dx, -max_step_px, max_step_px, 0)
             new_y = player.last_valid_y + clamp_int(dy, -max_step_px, max_step_px, 0)
             player.move_violations.append(time.time())
+            violation_kind = "speed"
             log.debug("Player %d step exceeded cap; clamped", player.player_id)
+            self.publish_event(
+                "move_violation",
+                f"{player.name} moved {max(abs(dx), abs(dy))}px in one step "
+                f"(cap {max_step_px}px) — clamped",
+                severity=event_bus.WARN,
+                player=player.name,
+                license_key=player.license_key,
+                data={"kind": "speed", "dx": dx, "dy": dy, "cap": max_step_px},
+            )
 
         hb_w = int(self.cfg.get("player_hitbox_w", DEFAULT_HITBOX_W))
         hb_h = int(self.cfg.get("player_hitbox_h", DEFAULT_HITBOX_H))
@@ -1190,11 +1374,26 @@ class GameServer:
         if not world.is_box_walkable(bx, by, hb_w, hb_h):
             new_x, new_y = player.last_valid_x, player.last_valid_y
             player.move_violations.append(time.time())
+            violation_kind = "collision" if not violation_kind else violation_kind + "+collision"
             client.send_json({
                 "type": "pos_correction",
                 "x": new_x, "y": new_y,
                 "reason": "collision",
             })
+            self.publish_event(
+                "move_violation",
+                f"{player.name} walked into solid geometry at "
+                f"({claimed_x // world.tilewidth}, {claimed_y // world.tileheight}) "
+                "— rolled back",
+                severity=event_bus.WARN,
+                player=player.name,
+                license_key=player.license_key,
+                data={"kind": "collision", "x": claimed_x, "y": claimed_y},
+            )
+
+        player.move_trace.append(
+            (time.time(), claimed_x, claimed_y, new_x, new_y, violation_kind)
+        )
 
         triggers = world.find_triggers(
             player.last_valid_x + hb_off_x, player.last_valid_y + hb_off_y,
@@ -1261,6 +1460,75 @@ class GameServer:
         })
         log.info("Player %d hit cross-map trigger -> %s",
                  client.player.player_id, new_world.map_id)
+
+    # =====================================================================
+    #  MOB POSITION RELAY
+    # =====================================================================
+    #
+    # This server owns mob HP (via the Java engine) but has no mob AI of its own — monsters are
+    # spawned and stepped by the game's own code, which only runs on clients. So exactly one
+    # client is nominated "mob owner" and its mob positions are relayed to everyone else, who
+    # render those mobs as puppets (see Entity#remoteControlled on the Java side). Without this
+    # every client ran its own AI and the same monster stood somewhere different on each screen,
+    # with only its HP ever agreeing.
+    #
+    # The owner is simply the lowest connected player id, which is stable while that player stays
+    # connected and re-resolves deterministically the moment they leave — no election, no extra
+    # protocol, and every client can compute it independently from the player list it already has.
+
+    def mob_owner_pid(self) -> int:
+        """The player id currently responsible for running mob AI, or -1 if nobody is connected."""
+        return min(self.clients.keys(), default=-1)
+
+    def _broadcast_mob_owner(self) -> None:
+        """Tell everyone who owns mob AI now. Sent on join/leave, since that's the only thing that
+        can change the answer. The owner starts stepping AI and reporting positions; everyone else
+        switches their mobs to puppet mode."""
+        owner = self.mob_owner_pid()
+        if owner < 0:
+            return
+        self.broadcast_json({"type": "mob_owner", "owner_pid": owner})
+        log.info("Mob AI owner is now player %d", owner)
+
+    async def _handle_mob_pos(self, client: "ClientConnection", msg: dict) -> None:
+        """Relay a mob transform from the owning client to everyone else.
+
+        Ignored from any client that isn't the current owner, so a second client can't fight the
+        owner for control of where a monster stands. Positions are deliberately NOT validated
+        against the map here: mobs are engine/AI-driven rather than player-driven, so there's no
+        speed cap to enforce, and the anti-cheat surface that matters (how much damage a hit does,
+        whether a mob is dead, who gets the XP) is already handled authoritatively in
+        _handle_mob_damage / the Java engine.
+        """
+        if client.player.player_id != self.mob_owner_pid():
+            return
+
+        mobs = msg.get("mobs")
+        if not isinstance(mobs, list) or not mobs:
+            return
+
+        clean: list[dict] = []
+        for entry in mobs[:64]:                      # hard cap: never relay an unbounded list
+            if not isinstance(entry, dict):
+                continue
+            mob_id = clamp_int(entry.get("mob_id"), 0, 999, -1)
+            if mob_id < 0:
+                continue
+            clean.append({
+                "mob_id": mob_id,
+                "x": clamp_int(entry.get("x"), 0, 1_000_000, 0),
+                "y": clamp_int(entry.get("y"), 0, 1_000_000, 0),
+                "dir": clamp_int(entry.get("dir"), 0, 3, 0),
+                "sprite": clamp_int(entry.get("sprite"), 0, 16, 1),
+            })
+            state = self.mobs.get(mob_id)
+            if state is not None:
+                state.world_x = clean[-1]["x"]
+                state.world_y = clean[-1]["y"]
+
+        if clean:
+            self.broadcast_json({"type": "mob_pos", "mobs": clean},
+                                exclude_id=client.player.player_id)
 
     async def _handle_mob_damage(self, client: "ClientConnection", msg: dict) -> None:
         mob_id = clamp_int(msg.get("mob_id"), 0, 999, -1)
@@ -1599,6 +1867,43 @@ class GameServer:
             client.send_json({"type": "player_stats", **player.stats_to_dict()})
             log.debug("Rejected level_choice %r from %s (pending=%d)",
                       stat, player.name, player.pending_level_choices)
+
+    def _handle_map_request(self, client: "ClientConnection", msg: dict) -> None:
+        """
+        Client-initiated counterpart to _dispatch_trigger's server-detected map switch: fires
+        the instant the client's own collision check sees the player enter a map-transition/
+        level-gate/memory-gate trigger, instead of waiting for the server to independently
+        notice the same collision on its next move update. The server is still authoritative,
+        it resolves the requested id against its own map collection rather than trusting
+        whatever the client's local TMX happened to say, so a modified client asking for an
+        arbitrary id can't get anything the server wouldn't have sent anyway.
+        """
+        now = time.time()
+        if now - client._last_map_request < 1.0:
+            return  # cheap cooldown, a legitimate client only sends this on a fresh collision
+        client._last_map_request = now
+
+        map_id = str(msg.get("map_id", ""))[:64].lower().strip()
+        if not map_id or map_id == self.active_map_id:
+            return  # already here (or nothing requested), nothing to do
+
+        target_world = self.maps.get(map_id)
+        if target_world is None:
+            log.debug("Player %d requested unknown map '%s'", client.player.player_id, map_id)
+            return
+
+        # Spawn coords come from the target map's own default spawn: the client teleports rather
+        # than reconnecting now (see MultiplayerClient's map_change case), so it needs somewhere to
+        # put the player. -1/-1 would leave it to the client's local copy of the map.
+        spawn_col, spawn_row = target_world.default_spawn
+        client.send_json({
+            "type": "map_change",
+            "map_id": target_world.map_id,
+            "spawn_col": spawn_col,
+            "spawn_row": spawn_row,
+            "reason": "map_request",
+        })
+        log.info("Player %d requested map -> %s", client.player.player_id, target_world.map_id)
 
     def _handle_chunk_request(self, client: "ClientConnection", msg: dict) -> None:
         layer_idx = clamp_int(msg.get("layer_idx"), 0, len(self.world.layers) - 1, -1)

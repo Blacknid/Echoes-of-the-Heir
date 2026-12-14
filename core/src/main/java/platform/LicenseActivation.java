@@ -161,7 +161,7 @@ public final class LicenseActivation implements LicenseCheck {
      */
     public static String ensureActivated() {
         try {
-            return activate();
+            return activate(true);
         } finally {
             // In a finally so that NO exit path, early return, thrown exception, can leave a
             // caller blocked in awaitSettled() forever waiting for an answer that already came.
@@ -169,7 +169,34 @@ public final class LicenseActivation implements LicenseCheck {
         }
     }
 
-    private static String activate() {
+    /**
+     * Same as {@link #ensureActivated()} but never opens an itch.io sign-in browser.
+     *
+     * <p>For retries triggered by an in-game action rather than by boot. A LOGIN (this install
+     * already holds an activation) is a silent network round trip and still runs normally, which
+     * is the case worth retrying: it recovers from a save server that was briefly down at launch.
+     *
+     * <p>A first-ever ACTIVATE is what must not happen here. That path calls
+     * {@link ItchAuthProvider#tokenOrNull()}, which yanks the player into a browser and blocks up
+     * to three minutes — so tapping multiplayer on an install that never activated used to throw
+     * the player out of the game into an OAuth page mid-session. Boot is the only place allowed to
+     * start that flow; here we simply report that there is no license yet.
+     *
+     * @return the license key, or null if this install has no activation or the server is down.
+     */
+    public static String ensureActivatedNoPrompt() {
+        try {
+            return activate(false);
+        } finally {
+            SETTLED.countDown();
+        }
+    }
+
+    /**
+     * @param mayPrompt whether a missing license may start the blocking itch.io browser sign-in.
+     *                  False for in-game retries; see {@link #ensureActivatedNoPrompt()}.
+     */
+    private static String activate(boolean mayPrompt) {
         LicenseActivation m = INSTANCE;
         Properties existing = readLocal();
         String existingId = existing == null ? "" : existing.getProperty("activation_id", "").trim();
@@ -178,20 +205,33 @@ public final class LicenseActivation implements LicenseCheck {
 
         m.lastError = null;
 
-        // Proof of purchase is needed ONLY when this install has no license yet. A returning
+        // An itch.io sign-in is needed ONLY when this install has no license yet. A returning
         // player logs in with the credentials they already hold and never sees a browser
         // the license is ours, not itch's, and it keeps working offline forever.
+        //
+        // The game is free, so this proves IDENTITY, not purchase: it keeps bulk activation
+        // expensive (an attacker needs real itch accounts, which itch rate-limits itself), and
+        // it gives the account a stable handle so a player who loses activation.dat can be
+        // reunited with their cloud saves instead of silently starting over.
         String itchToken = null;
         if (!isLogin) {
             String ownerSecret = readOwnerSecret();
             if (ownerSecret != null) {
                 itchToken = "ownerkey:" + ownerSecret;
                 System.out.println("[License] Using owner secret bypass — skipping itch.io OAuth.");
+            } else if (!mayPrompt) {
+                // Caller is an in-game retry, not boot. Activating would need the browser sign-in,
+                // which must never interrupt play — bail out with a player-facing reason instead of
+                // sending an ACTIVATE we already know the server's itch gate will refuse.
+                m.lastError = "This device isn't activated yet. Restart the game to sign in.";
+                System.out.println("[License] Not activated and prompting is disabled — "
+                        + "skipping the itch.io sign-in.");
+                return null;
             } else {
                 itchToken = ItchAuthProvider.tokenOrNull();
                 if (itchToken == null) {
-                    System.out.println("[License] No itch.io proof of purchase obtained — the server "
-                            + "will refuse activation if its purchase gate is on.");
+                    System.out.println("[License] No itch.io sign-in obtained — the server "
+                            + "will refuse activation if its gate is on.");
                 }
             }
         }
@@ -292,10 +332,13 @@ public final class LicenseActivation implements LicenseCheck {
                 // bad day", otherwise a server-side outage reads to the player as an accusation
                 // of piracy, and they have no idea whether to buy again or just wait.
                 if ("ITCH_NOT_OWNED".equals(authLine)) {
-                    lastError = "itch.io says this account hasn't purchased Michi's Adventure. "
-                            + "Make sure you signed in with the account you bought it on.";
+                    // The game is free, so this is no longer "you didn't pay" — the server
+                    // couldn't tie the request to a valid itch.io account (sign-in skipped,
+                    // denied, or the token expired). Say what to actually do about it.
+                    lastError = "Couldn't verify your itch.io sign-in. Please try again and "
+                            + "approve the sign-in request in your browser.";
                 } else if ("ITCH_UNAVAILABLE".equals(authLine)) {
-                    lastError = "Couldn't reach itch.io to verify your purchase. "
+                    lastError = "Couldn't reach itch.io to sign you in. "
                             + "This is on our side — please try again in a few minutes.";
                 } else if ("AUTH_FAIL".equals(authLine)) {
                     lastError = "The server rejected this activation.";
