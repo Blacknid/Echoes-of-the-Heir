@@ -67,6 +67,16 @@ public class ItemFactory {
         return null;
     }
 
+    /** Read the file again. If nothing usable is in it the old definitions stay, and this is false. */
+    public static boolean reload() {
+        ArrayList<Map<String, String>> old = new ArrayList<>(itemDefs);
+        loaded = false;
+        loadDefinitions();
+        if (!itemDefs.isEmpty()) return true;
+        itemDefs.addAll(old);
+        return false;
+    }
+
     /** Get all registered item definition IDs. */
     public static ArrayList<String> getRegisteredIds() {
         if (!loaded) loadDefinitions();

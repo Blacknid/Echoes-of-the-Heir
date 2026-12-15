@@ -2,11 +2,18 @@ package editor;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 import editor.TmxPatcher.Result;
 import editor.TmxPatcher.TileEdit;
@@ -98,6 +105,9 @@ public final class EditorSelfTest {
                 && moved.contains("freePlace") && TmxPatcher.idOf(moved) == TmxPatcher.idOf(block));
         }
 
+        testThings(map, original);
+        testTerrain(map, original);
+
         // Tiled saved something between our load and our save: both changes must be in the result.
         String fromTiled = original.replaceFirst("<map ", "<map class=\"EditedInTiled\" ");
         fromTiled = TmxPatcher.apply(fromTiled, List.of(new TileEdit(layerId, 5, 4, 9)), List.of(), List.of()).text();
@@ -115,6 +125,143 @@ public final class EditorSelfTest {
         }
         check(map, "missing layer is refused", refused);
     }
+
+    /** One of every other kind of thing: adding it only adds lines, changing it keeps the rest, removing it undoes it. */
+    private static void testThings(File map, String original) throws Exception {
+        List<EditorPanel.Item> kinds = new ArrayList<>(Things.ways());
+        kinds.add(new EditorPanel.Item("Dancer", "NPC_Generic", "npcId", "dancer", false));
+        kinds.add(new EditorPanel.Item("Inkblot", "Monster", null, "inkblot", false));
+        kinds.add(new EditorPanel.Item("Chest", "Chest", null, "", false));
+        kinds.add(new EditorPanel.Item("Key", "Item", "itemId", "Key", false));
+        kinds.add(new EditorPanel.Item("Wheat", "Item", "itemId", "wheat", false));
+        for (EditorPanel.Item kind : kinds) {
+            String group = Things.groupOf(kind.type());
+            Predicate<String> layer = Things.inGroup(group);
+            List<String> before = TmxPatcher.objectsIn(original, layer);
+            boolean point = group.equals("NPCs") || group.equals("Monsters");
+            String block = Things.block(kind, 64, 96, point ? 0 : 32, point ? 0 : 32, false);
+            Result in = TmxPatcher.applyObjects(original, layer, group, List.of(), List.of(block));
+            TmxPatcher.parse(in.text());
+            check(map, kind.label() + " added", TmxPatcher.objectsIn(in.text(), layer).size() == before.size() + 1);
+            check(map, kind.label() + " only adds lines", onlyAdds(original, in.text()));
+            String written = in.addedBlocks().get(0);
+            String changed = TmxPatcher.withProperty(written, "note", "int", "5");
+            check(map, kind.label() + " changed and back", TmxPatcher.withProperty(changed, "note", "int", null).equals(written)
+                || TmxPatcher.parse(changed).getElementsByTagName("property").getLength() == 1);
+            String out = TmxPatcher.applyObjects(in.text(), layer, group, List.of(TmxPatcher.idOf(written)), List.of()).text();
+            check(map, kind.label() + " removed", TmxPatcher.objectsIn(out, layer).equals(before));
+        }
+        for (String group : Things.GROUPS) {
+            for (String block : TmxPatcher.objectsIn(original, Things.inGroup(group))) {
+                Map<String, String> was = properties(block), now = properties(TmxPatcher.withProperty(block, "selfTest", null, "a < \"b\" & c"));
+                check(map, "a property is added as written", "a < \"b\" & c".equals(now.remove("selfTest")));
+                check(map, "the other properties stay", now.equals(was));
+            }
+        }
+    }
+
+    private static Map<String, String> properties(String block) throws Exception {
+        Map<String, String> out = new HashMap<>();
+        NodeList all = TmxPatcher.parse(block).getElementsByTagName("property");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element p = (Element) all.item(i);
+            out.put(p.getAttribute("name"), p.getAttribute("type") + ":" + p.getAttribute("value") + p.getTextContent());
+        }
+        String mine = out.get("selfTest");
+        if (mine != null) out.put("selfTest", mine.substring(1));
+        return out;
+    }
+
+    /** Every old line is still there, in order; only the map tag and an empty layer's tag may differ. */
+    private static boolean onlyAdds(String before, String after) {
+        String[] a = before.split("\r?\n"), b = after.split("\r?\n");
+        int at = 0, lost = 0;
+        for (String line : a) {
+            int k = at;
+            while (k < b.length && !b[k].equals(line)) k++;
+            if (k == b.length) {
+                if (!line.contains("<map ") && !line.contains("<objectgroup ")) return false;
+                lost++;
+            } else at = k + 1;
+        }
+        return lost <= 2;
+    }
+
+    // ── Roads ────────────────────────────────────────────────────────────────
+
+    private record Cells(int w, int h, int[] gids) implements Terrain.Grid {
+        @Override public int get(int col, int row) { return col < 0 || row < 0 || col >= w || row >= h ? -1 : gids[row * w + col]; }
+        @Override public void set(int col, int row, int gid) { gids[row * w + col] = gid; }
+        Cells copy() { return new Cells(w, h, gids.clone()); }
+    }
+
+    /** Roads already there may have gaps of their own; painting must not add any. */
+    private static void testTerrain(File map, String original) throws Exception {
+        Element root = TmxPatcher.parse(original);
+        List<Terrain.Ground> grounds = Terrain.read(root);
+        NodeList layers = root.getElementsByTagName("layer");
+        Random random = new Random(7);
+        int painted = 0;
+        for (int l = 0; l < layers.getLength(); l++) {
+            Element layer = (Element) layers.item(l);
+            int w = Integer.parseInt(layer.getAttribute("width")), h = Integer.parseInt(layer.getAttribute("height"));
+            String[] csv = layer.getElementsByTagName("data").item(0).getTextContent().trim().split("\\s*,\\s*");
+            int[] gids = new int[w * h];
+            for (int i = 0; i < gids.length; i++) gids[i] = (int) (Long.parseLong(csv[i]) & 0x1FFFFFFF);
+            Cells cells = new Cells(w, h, gids);
+            for (Terrain.Ground ground : grounds) {
+                List<int[]> road = new ArrayList<>();
+                for (int i = 0; i < gids.length; i++) if (gids[i] == ground.fullTile()) road.add(new int[]{ i % w, i / w });
+                if (road.isEmpty()) continue;
+                int gaps = gaps(cells, grounds);
+                String what = "\"" + ground.name() + "\" on " + layer.getAttribute("name");
+
+                Cells same = cells.copy();
+                Terrain.paint(ground, grounds, same, road, true, random);
+                check(map, what + ": painting a road over itself changes nothing", Arrays.equals(same.gids, gids) || gaps > 0);
+
+                for (int round = 0; round < 40; round++) {
+                    Cells now = cells.copy();
+                    for (int stroke = 0; stroke < 6; stroke++) {
+                        int[] from = road.get(random.nextInt(road.size()));
+                        List<int[]> line = new ArrayList<>();
+                        int dc = random.nextInt(3) - 1, dr = random.nextInt(3) - 1, size = 1 + random.nextInt(3);
+                        for (int k = 0; k < 12; k++) for (int s = 0; s < size; s++) {
+                            int c = from[0] + dc * k + s, r = from[1] + dr * k;
+                            if (now.get(c, r) >= 0) line.add(new int[]{ c, r });
+                        }
+                        boolean on = random.nextInt(3) > 0;
+                        Terrain.paint(ground, grounds, now, line, on, random);
+                        if (on) for (int[] c : line) check(map, what + ": painted cell is covered", ground.points().getOrDefault(now.get(c[0], c[1]), 0) == 255);
+                    }
+                    painted++;
+                    int left = gaps(now, grounds);
+                    check(map, what + ": no new gaps (" + gaps + " -> " + left + ")", left <= gaps);
+                }
+            }
+        }
+        if (painted > 0) System.out.println("      " + map.getName() + ": " + grounds.size() + " grounds, " + painted + " random paintings");
+    }
+
+    /** Neighbours that disagree about the edge they share. An empty tile next to a covered edge counts too. */
+    private static int gaps(Cells cells, List<Terrain.Ground> grounds) {
+        int gaps = 0;
+        for (Terrain.Ground g : grounds) {
+            for (int r = 0; r < cells.h; r++) for (int c = 0; c < cells.w; c++) {
+                Integer here = points(g, cells.get(c, r));
+                if (here == null) continue;
+                Integer right = points(g, cells.get(c + 1, r)), down = points(g, cells.get(c, r + 1));
+                // Points run clockwise from the top: 1-3 are the right side, 7-5 the left, 3-5 the bottom, 1-7-0 the top.
+                if (right != null && !(bit(here, 1) == bit(right, 7) && bit(here, 2) == bit(right, 6) && bit(here, 3) == bit(right, 5))) gaps++;
+                if (down != null && !(bit(here, 5) == bit(down, 7) && bit(here, 4) == bit(down, 0) && bit(here, 3) == bit(down, 1))) gaps++;
+            }
+        }
+        return gaps;
+    }
+
+    private static Integer points(Terrain.Ground g, int gid) { return gid == 0 ? Integer.valueOf(0) : g.points().get(gid); }
+
+    private static int bit(int mask, int i) { return mask >> i & 1; }
 
     private static String added(String text) throws Exception {
         return TmxPatcher.apply(text, List.of(), List.of(), List.of(GRASS)).text();

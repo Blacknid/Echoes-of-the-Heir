@@ -73,7 +73,13 @@ public class RenderPipeline {
                 break;
             default:
                 // GPU port: re-render the world directly each frame (no Sprite cache).
-                drawWorldLayers(g2);
+                gp.beginView(g2);
+                try {
+                    drawWorldLayers(g2);
+                    if (gp.mapEditor.isActive() && gp.gameState == GamePanel.playState) gp.mapEditor.drawWorld(g2);
+                } finally {
+                    gp.endView(g2);
+                }
                 drawWorldOverlays(g2);
                 break;
         }
@@ -94,7 +100,7 @@ public class RenderPipeline {
         // F8 (LightDebug.noBloom) disables the WHOLE post chain (scene capture + grade + rim + bloom):
         // if the dancing stops with it off, the bug lives in the capture/blit path, not the lighting.
         boolean bloom = gp.config.graphicsQuality == main.Config.GRAPHICS_HIGH && g2.bloomAvailable()
-                && !gfx.shader.LightDebug.noBloom;
+                && !gfx.shader.LightDebug.noBloom && gp.viewZoom >= 0.5f; // far out it would be a huge picture
         if (bloom) g2.beginSceneCapture();
 
         int shakeX = gp.screenShake.getOffsetX();
@@ -265,7 +271,7 @@ public class RenderPipeline {
     private void drawWorldOverlays(GdxRenderer g2) {
         // Drawn after lighting so it stays readable on dark maps, and instead of the gameplay HUD.
         if (gp.mapEditor.isActive() && gp.gameState == GamePanel.playState) {
-            gp.mapEditor.draw(g2);
+            gp.mapEditor.drawMenu(g2);
             return;
         }
 

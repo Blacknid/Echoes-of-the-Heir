@@ -93,6 +93,16 @@ public class MonsterFactory {
         return false;
     }
 
+    /** Read the file again. If nothing usable is in it the old definitions stay, and this is false. */
+    public static boolean reload() {
+        ArrayList<Map<String, String>> old = new ArrayList<>(monsterDefs);
+        loaded = false;
+        loadDefinitions();
+        if (!monsterDefs.isEmpty()) return true;
+        monsterDefs.addAll(old);
+        return false;
+    }
+
     /** Get all registered monster definition IDs. */
     public static ArrayList<String> getRegisteredIds() {
         if (!loaded) loadDefinitions();

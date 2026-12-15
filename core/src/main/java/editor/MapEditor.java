@@ -16,14 +16,13 @@ import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 
 import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
+import entity.Entity;
 import gfx.Color;
 import gfx.GdxRenderer;
-import gfx.Sprite;
 import gfx.geom.Rect;
 import gfx.geom.Shape;
 import main.GamePanel;
@@ -43,10 +42,12 @@ import util.ResourceCache;
  */
 public final class MapEditor {
 
-    /** Object types this editor manages. Spikes, gates and levers carry game logic: left to Tiled. */
-    static final Set<String> MANAGED = Set.of("IT_GrassPatch", "IT_Grass", "IT_Prop", "Breakable");
+    /** Interactive tiles this editor manages. Spikes, gates and levers carry game logic: left to Tiled. */
+    static final Set<String> PLANTS_AND_PROPS = Set.of("IT_GrassPatch", "IT_Grass", "IT_Prop", "Breakable");
 
     private static final int PAN_SPEED = 12;
+    private static final float[] ZOOMS = { 0.25f, 0.5f, 1f, 1.5f, 2f, 3f, 4f };
+    private static final int NORMAL_ZOOM = 2; // index into ZOOMS
     private static final int MAX_SIZE = 10;
     private static final int MAX_UNDO = 200;
     private static final int[] AMOUNTS = { 1, 2, 5, 10, 15, 25, 35, 50, 75, 100 }; // percent
@@ -57,26 +58,48 @@ public final class MapEditor {
     private static final Color GOLD_FILL = new Color(255, 223, 122, 50);
     private static final Color RED       = PixelUi.RED;
     private static final Color RED_FILL  = new Color(238, 75, 75, 80);
+    private static final Color WAY       = new Color(90, 220, 255);
+    private static final Color WAY_FILL  = new Color(90, 220, 255, 60);
+    private static final Color SPOT      = new Color(130, 235, 110);
+    private static final Color SPOT_FILL = new Color(130, 235, 110, 60);
     private static final Color GRID      = new Color(255, 255, 255, 26);
 
     /** One row of the menu: a value with arrows. {@code step} gets -1 or 1. */
     record Setting(String label, String value, IntConsumer step) {}
 
     /** What the mouse button currently held down is doing. */
-    private enum Action { PAINT, FILL, PLACE, WALL, MOVE, SWEEP_THINGS, SWEEP_TILES, SWEEP_WALLS }
+    private enum Action { PAINT, FILL, PLACE, BOX, WALL, MOVE, GROUND, UNGROUND, SWEEP_THINGS, SWEEP_TILES, SWEEP_WALLS }
 
     /** An object in the map file, and its live instance. Compared by identity. */
     private static final class Placed {
         String block;             // its <object> element; the id is reassigned when saved
-        final String type, value;
-        interactiveTile live;
+        final String type, value, group;
+        Entity live;              // null for exits and arrival spots, which are only an area
+        Rect area;
 
         Placed(String block, String type, String value) {
             this.block = block;
             this.type = type;
             this.value = value;
+            this.group = Things.groupOf(type);
+        }
+
+        boolean isEvent() { return "Events".equals(group); }
+
+        /** Nothing to see in the game itself; the editor draws a box around it. */
+        boolean isHidden() { return isEvent() || "Door".equals(type) && "hidden".equals(value); }
+
+        /** Where to click on it, or null if it could not be made. */
+        Rect bounds() {
+            if (isEvent()) return area;
+            if (live == null) return null;
+            if (!"Door".equals(type)) return live.artBounds();
+            return new Rect(live.worldX + live.solidArea.x, live.worldY + live.solidArea.y, live.solidArea.width, live.solidArea.height);
         }
     }
+
+    /** On the way to choose where an exit leads: where we came from, and the exit that is waiting for an answer. */
+    private record Errand(String map, int exitId, int playerX, int playerY, int cameraX, int cameraY, int retryCol, int retryRow) {}
 
     /** A collision object in the map file, and the shapes it blocks. Compared by identity. */
     private static final class Wall {
@@ -107,6 +130,7 @@ public final class MapEditor {
 
     private final GamePanel gp;
     private final EditorPanel panel;
+    private final Things things;
     private final Random random = new Random();
 
     private boolean active = false;
@@ -128,17 +152,23 @@ public final class MapEditor {
     private final List<Edit> undo = new ArrayList<>();
     private final List<Edit> redo = new ArrayList<>();
     private boolean minimapStale = false;
+    private boolean eventsStale = false; // exits or arrival spots differ from what the game has registered
+    private List<Terrain.Ground> grounds = List.of();
+    private Placed selected;             // its settings are in the menu
+    private Errand errand;
 
     // ── Tool and its settings ──
     Tool tool = Tool.FLOWER;
     private final Map<Tool, Integer> sizes = new EnumMap<>(Tool.class); // brush size; 1 = a single tile
     private final Map<Tool, Integer> amounts = new EnumMap<>(Map.of(    // index into AMOUNTS
-        Tool.FLOWER, 6, Tool.TREE, 1, Tool.CRATE, 3));
+        Tool.BRUSH, 9, Tool.BUCKET, 9, Tool.FLOWER, 6, Tool.TREE, 1, Tool.CRATE, 3));
+    private int zoom = NORMAL_ZOOM;   // index into ZOOMS
     private boolean snap = true;      // objects land on the tile grid
     private int wallSnap = 1;         // index into WALL_SNAPS
     private int broomTarget = 0;      // index into BROOM_TARGETS
     private int chosenLayer = -1;     // -1 = use autoLayer
     private int autoLayer = 0;
+    private int groundLayer = 0;      // the same for the path tool
 
     // ── Stroke in progress ──
     private Edit stroke;
@@ -149,11 +179,12 @@ public final class MapEditor {
     private final Set<Long> strokeCells = new HashSet<>();
     private int strokeCol, strokeRow; // where it began; anchors repeating stamps
     private int startX, startY, lastWorldX, lastWorldY, lastFreeX, lastFreeY;
-    private Placed grabbed;           // being moved by the glove
+    private Placed grabbed;           // being moved
+    private Entity grabbedLive;       // put back as it was if it is not dragged anywhere
     private int grabDx, grabDy;       // from the mouse to its position
     private boolean wasLeft, wasRight, usingPanel;
 
-    private interactiveTile ghost; // preview of the object about to be placed
+    private Entity ghost; // preview of the object about to be placed
     private String ghostBlock = "";
 
     // Area the bucket would fill, worked out once per cell the mouse enters.
@@ -163,11 +194,13 @@ public final class MapEditor {
 
     public MapEditor(GamePanel gp) {
         this.gp = gp;
+        this.things = new Things(gp);
         this.panel = new EditorPanel(gp, this);
     }
 
     public boolean isActive()     { return active; }
-    public boolean isFullBright() { return active && fullBright; }
+    /** Far out the lights are left off too: they would be slow, and the map is easier to read without. */
+    public boolean isFullBright() { return active && (fullBright || ZOOMS[zoom] < 0.5f); }
 
     // ── Open / close ─────────────────────────────────────────────────────────
 
@@ -196,7 +229,7 @@ public final class MapEditor {
 
         if (gp.debugMenuOpen) gp.toggleDebugMenu();
         if (gp.windPainter.isActive()) gp.windPainter.toggle();
-        panel.refreshItems();
+        panel.refreshItems(grounds);
         panel.open = true;
         respawnObjects();
         gp.cameraWorldX = gp.player.worldX;
@@ -211,11 +244,14 @@ public final class MapEditor {
         if (!active) return;
         endStroke();
         active = false;
-        setGhost("");
+        setGhost("", "");
         panel.ui.clear();
+        zoom = NORMAL_ZOOM;
+        gp.viewZoom = 1f;
         gp.unlockCamera();
         releaseInput();
         refreshMinimap();
+        refreshEvents();
         if (isDirty()) gp.ui.addMessage("Map edits not saved yet: Ctrl+E, then Ctrl+S", GOLD, 300);
     }
 
@@ -245,13 +281,15 @@ public final class MapEditor {
         if (TmxPatcher.isInfinite(text)) {
             throw new IOException("infinite maps are not supported; turn that off in Tiled");
         }
-        for (String block : TmxPatcher.interactiveObjects(text)) {
-            Element el = TmxPatcher.parse(block);
-            String type = el.getAttribute("class").isEmpty() ? el.getAttribute("type") : el.getAttribute("class");
-            if (!MANAGED.contains(type)) continue;
-            String value = property(el, "Breakable".equals(type) ? "kind" : "variant");
-            if (value.isEmpty() && !"IT_Grass".equals(type)) value = "default";
-            objects.add(new Placed(block, type, value));
+        for (String group : Things.GROUPS) {
+            for (String block : TmxPatcher.objectsIn(text, Things.inGroup(group))) {
+                Element el = TmxPatcher.parse(block);
+                Things.Kind kind = Things.kindOf(group, el);
+                if (kind == null) continue;
+                Placed p = new Placed(block, kind.type(), kind.value());
+                if (p.isEvent()) p.area = gp.mapObjectLoader.eventArea(el);
+                objects.add(p);
+            }
         }
         savedObjects.addAll(objects);
         for (String block : TmxPatcher.objectsIn(text, isWallLayer())) walls.add(new Wall(block));
@@ -261,6 +299,8 @@ public final class MapEditor {
         tmxPath = path;
         loadedLayers = gp.tileM.mapLayers.get(0);
         chosenLayer = -1;
+        things.forget();
+        grounds = Terrain.read(TmxPatcher.parse(text));
         panel.onMapChanged();
     }
 
@@ -280,17 +320,9 @@ public final class MapEditor {
         stroke = null;
         action = null;
         grabbed = null;
+        selected = null;
         fillKey = "";
-        minimapStale = false;
-    }
-
-    private static String property(Element obj, String name) {
-        NodeList props = obj.getElementsByTagName("property");
-        for (int i = 0; i < props.getLength(); i++) {
-            Element p = (Element) props.item(i);
-            if (name.equals(p.getAttribute("name"))) return p.getAttribute("value");
-        }
-        return "";
+        minimapStale = eventsStale = false;
     }
 
     public boolean isDirty() {
@@ -318,45 +350,86 @@ public final class MapEditor {
             return true;
         }
         try {
-            List<TmxPatcher.TileEdit> tiles = new ArrayList<>();
-            for (long key : savedCells.keySet()) {
-                int l = (int) (key >> 40), col = (int) (key >> 20) & 0xFFFFF, row = (int) key & 0xFFFFF;
-                tiles.add(new TmxPatcher.TileEdit(gp.tileM.layerIds.get(l), col, row, gp.tileM.getRawGid(l, col, row)));
-            }
-            List<Integer> removed = new ArrayList<>();
-            for (Placed p : savedObjects) if (!objects.contains(p)) removed.add(TmxPatcher.idOf(p.block));
-            List<Placed> added = new ArrayList<>(objects);
-            added.removeIf(savedObjects::contains);
-            List<Integer> removedWalls = new ArrayList<>();
-            for (Wall w : savedWalls) if (!walls.contains(w)) removedWalls.add(TmxPatcher.idOf(w.block));
-            List<Wall> addedWalls = new ArrayList<>(walls);
-            addedWalls.removeIf(savedWalls::contains);
-
             // Patch what is on disk now, not what we loaded, so edits saved from Tiled survive.
-            TmxPatcher.Result result = TmxPatcher.apply(TmxPatcher.read(file), tiles, removed,
-                added.stream().map(p -> p.block).toList());
-            TmxPatcher.Result walled = TmxPatcher.applyObjects(result.text(), isWallLayer(),
-                gp.tileM.collisionObjectLayers.iterator().next(), removedWalls,
-                addedWalls.stream().map(w -> w.block).toList());
-            TmxPatcher.write(file, walled.text());
-
-            for (int i = 0; i < added.size(); i++) added.get(i).block = result.addedBlocks().get(i);
-            for (int i = 0; i < addedWalls.size(); i++) addedWalls.get(i).block = walled.addedBlocks().get(i);
+            Patched patched = patch(TmxPatcher.read(file));
+            TmxPatcher.write(file, patched.text);
+            patched.blocks.forEach((p, block) -> {
+                p.block = block;
+                if (p.live != null) p.live.tmxId = TmxPatcher.idOf(block);
+            });
+            patched.wallBlocks.forEach((w, block) -> w.block = block);
             savedObjects.clear();
             savedObjects.addAll(objects);
             savedWalls.clear();
             savedWalls.addAll(walls);
             savedCells.clear();
             ResourceCache.invalidateXml(tmxPath); // so re-entering the map reads the new file
-            say("Saved " + file.getName());
-            System.out.println("[MapEditor] saved " + file + ": " + tiles.size() + " tiles, objects +" + added.size()
-                + " -" + removed.size() + ", walls +" + addedWalls.size() + " -" + removedWalls.size());
+            gp.worldGuide.forget();
+            long open = objects.stream().filter(p -> Things.isWay(p.type) && Things.destination(p.type, p.block).isEmpty()).count();
+            say("Saved" + (open == 0 ? " " + file.getName() : open == 1 ? ". One exit leads nowhere yet" : ". " + open + " exits lead nowhere yet"));
+            System.out.println("[MapEditor] saved " + file + ": " + patched.summary);
             return true;
         } catch (IOException | RuntimeException e) {
             say("NOT SAVED: " + e.getMessage());
             System.out.println("[MapEditor] save failed for " + file);
             e.printStackTrace(System.out);
             return false;
+        }
+    }
+
+    /** A map's text with all unsaved edits in it, and how each added object was written down. */
+    private static final class Patched {
+        String text, summary;
+        final Map<Placed, String> blocks = new LinkedHashMap<>();
+        final Map<Wall, String> wallBlocks = new LinkedHashMap<>();
+    }
+
+    private Patched patch(String text) throws IOException {
+        Patched out = new Patched();
+        List<TmxPatcher.TileEdit> tiles = new ArrayList<>();
+        for (long key : savedCells.keySet()) {
+            int l = (int) (key >> 40), col = (int) (key >> 20) & 0xFFFFF, row = (int) key & 0xFFFFF;
+            tiles.add(new TmxPatcher.TileEdit(gp.tileM.layerIds.get(l), col, row, gp.tileM.getRawGid(l, col, row)));
+        }
+        out.text = TmxPatcher.apply(text, tiles, List.of(), List.of()).text();
+        int gone = 0;
+        for (String group : Things.GROUPS) {
+            List<Integer> removed = new ArrayList<>();
+            List<Placed> added = new ArrayList<>();
+            for (Placed p : savedObjects) if (p.group.equals(group) && !objects.contains(p)) removed.add(TmxPatcher.idOf(p.block));
+            for (Placed p : objects) if (p.group.equals(group) && !savedObjects.contains(p)) added.add(p);
+            TmxPatcher.Result r = TmxPatcher.applyObjects(out.text, Things.inGroup(group), group, removed,
+                added.stream().map(p -> p.block).toList());
+            out.text = r.text();
+            for (int i = 0; i < added.size(); i++) out.blocks.put(added.get(i), r.addedBlocks().get(i));
+            gone += removed.size();
+        }
+        List<Integer> removed = new ArrayList<>();
+        List<Wall> added = new ArrayList<>(walls);
+        for (Wall w : savedWalls) if (!walls.contains(w)) removed.add(TmxPatcher.idOf(w.block));
+        added.removeIf(savedWalls::contains);
+        TmxPatcher.Result r = TmxPatcher.applyObjects(out.text, isWallLayer(),
+            gp.tileM.collisionObjectLayers.iterator().next(), removed, added.stream().map(w -> w.block).toList());
+        out.text = r.text();
+        for (int i = 0; i < added.size(); i++) out.wallBlocks.put(added.get(i), r.addedBlocks().get(i));
+        out.summary = tiles.size() + " tiles, objects +" + out.blocks.size() + " -" + gone
+            + ", walls +" + added.size() + " -" + removed.size();
+        return out;
+    }
+
+    /** Make new and changed exits work in the running game, saved or not. */
+    private void refreshEvents() {
+        if (!eventsStale || !sessionIsCurrent()) return;
+        eventsStale = false;
+        try {
+            // The map loader reads this text as if it were the file, until the map is saved or reloaded.
+            ResourceCache.preloadXml(tmxPath, patch(TmxPatcher.read(file)).text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            gp.eHandler.reset();
+            gp.aSetter.loadEventsFromTMX();
+            gp.worldGuide.forget();
+        } catch (Exception e) {
+            say("Exits not updated: " + e.getMessage());
+            e.printStackTrace(System.out);
         }
     }
 
@@ -380,40 +453,110 @@ public final class MapEditor {
         for (int i = 0; i < list.size(); i++) list.get(i).shapes = shapes.get(i);
     }
 
-    /** Create the live instance of {@code p}. False if the object array is full. */
+    private Entity[] liveArray(String group) {
+        return switch (group) {
+            case "NPCs" -> gp.npc;
+            case "Monsters" -> gp.monster;
+            case "Objects" -> gp.obj;
+            default -> gp.iTile;
+        };
+    }
+
+    /** Create the live instance of {@code p}. False if this map has no room for more of its kind. */
     private boolean spawn(Placed p) {
         p.live = null;
-        for (int i = 0; i < gp.iTile.length; i++) {
-            if (gp.iTile[i] != null) continue;
-            p.live = build(p.block);
-            gp.iTile[i] = p.live;
-            return p.live != null;
+        if (p.isEvent()) {
+            p.area = areaOf(p.block);
+            eventsStale = true;
+            return true;
+        }
+        return putInWorld(p, build(p.group, p.block));
+    }
+
+    private boolean putInWorld(Placed p, Entity e) {
+        if (e == null) return false;
+        Entity[] all = liveArray(p.group);
+        for (int i = 0; i < all.length; i++) {
+            if (all[i] != null) continue;
+            all[i] = p.live = e;
+            return true;
         }
         return false;
     }
 
-    private interactiveTile build(String block) {
+    private Entity build(String group, String block) {
         try {
-            return gp.mapObjectLoader.buildInteractiveTile(TmxPatcher.parse(block));
+            return gp.mapObjectLoader.buildEntity(group, TmxPatcher.parse(block));
         } catch (IOException e) {
             System.out.println("[MapEditor] bad object: " + e.getMessage());
             return null;
         }
     }
 
+    private Rect areaOf(String block) {
+        try {
+            return gp.mapObjectLoader.eventArea(TmxPatcher.parse(block));
+        } catch (IOException e) {
+            return new Rect(0, 0, gp.tileSize, gp.tileSize);
+        }
+    }
+
     private void despawn(Placed p) {
+        if (p.isEvent()) eventsStale = true;
         if (p.live == null) return;
-        for (int i = 0; i < gp.iTile.length; i++) if (gp.iTile[i] == p.live) gp.iTile[i] = null;
+        Entity[] all = liveArray(p.group);
+        for (int i = 0; i < all.length; i++) if (all[i] == p.live) all[i] = null;
         p.live = null;
     }
 
-    /** Make the world show exactly our object list, whatever was cut or broken while playing. */
+    /**
+     * Make the world show our object list. Plants and crates come back whatever was cut or broken. People,
+     * monsters and chests that are still there keep their state and only return to their place.
+     */
     private void respawnObjects() {
         for (int i = 0; i < gp.iTile.length; i++) {
             interactiveTile t = gp.iTile[i];
-            if (t != null && MANAGED.contains(t.getClass().getSimpleName())) gp.iTile[i] = null;
+            if (t != null && PLANTS_AND_PROPS.contains(t.getClass().getSimpleName())) gp.iTile[i] = null;
         }
-        for (Placed p : objects) spawn(p);
+        for (Placed p : objects) {
+            if (p.isEvent()) continue;
+            if ("InteractiveTiles".equals(p.group) || !stillThere(p)) spawn(p);
+        }
+    }
+
+    /** These were made anew from the saved map; ours may hold changes that are not saved yet. */
+    public void onEntitiesRebuilt(java.util.Collection<String> groups) {
+        if (!sessionIsCurrent()) return;
+        for (Placed p : objects) {
+            if (p.isEvent() || !groups.contains(p.group) || !stillThere(p)) continue;
+            despawn(p);
+            spawn(p);
+        }
+    }
+
+    private boolean stillThere(Placed p) {
+        Entity[] all = liveArray(p.group);
+        int id = TmxPatcher.idOf(p.block);
+        for (int i = 0; i < all.length; i++) {
+            Entity e = all[i];
+            if (e == null || e != p.live && (id == 0 || e.tmxId != id)) continue;
+            if (!e.alive || e.dying) {
+                all[i] = null;
+                return false;
+            }
+            p.live = e;
+            sendHome(p, e);
+            return true;
+        }
+        return false;
+    }
+
+    /** Back to where the map file says it stands. */
+    private void sendHome(Placed p, Entity e) {
+        Rect home = areaOf(p.block);
+        boolean grid = "Monster".equals(p.type);
+        e.worldX = grid ? cell(home.x) * gp.tileSize : home.x;
+        e.worldY = grid ? cell(home.y) * gp.tileSize : home.y;
     }
 
     private void apply(Edit e, boolean forward) {
@@ -433,6 +576,10 @@ public final class MapEditor {
         walls.addAll(forward ? e.wallsAdded : e.wallsRemoved);
         if (e.touchesWalls()) rebuildWalls();
         if (!e.cells.isEmpty()) gp.tileM.rebuildReflectiveTilePositions();
+        if (selected != null && !objects.contains(selected)) { // stay with the same thing, as it is now
+            List<Placed> now = forward ? e.added : e.removed;
+            selected = now.size() == 1 && tool.placesSingles() && tool.types().contains(now.get(0).type) ? now.get(0) : null;
+        }
     }
 
     void undo() { step(undo, redo, false); }
@@ -453,6 +600,7 @@ public final class MapEditor {
     private void endStroke() {
         if (stroke == null) return;
         if (action == Action.WALL) finishWall();
+        if (action == Action.BOX) finishBox();
         if (action == Action.MOVE) finishMove();
         Edit e = stroke;
         stroke = null;
@@ -479,6 +627,7 @@ public final class MapEditor {
         if (!sessionIsCurrent()) { // reloaded underneath us (Ctrl+R)
             try {
                 beginSession();
+                panel.refreshItems(grounds);
                 respawnObjects();
             } catch (IOException | RuntimeException e) {
                 endSession();
@@ -499,6 +648,13 @@ public final class MapEditor {
         boolean overMenu = panel.ui.covers(m.gameX, m.gameY);
         int wx = worldX(m.gameX), wy = worldY(m.gameY);
 
+        if (errand != null) { // on another map, only to say where an exit arrives
+            setGhost("", "");
+            wasLeft = left;
+            wasRight = right;
+            if (newLeft && inMap(cell(wx), cell(wy))) finishErrand(cell(wx), cell(wy));
+            return;
+        }
         if (usingPanel) {
             panel.drag(m.gameX, m.gameY);
         } else if (stroke == null && overMenu && (newLeft || newRight)) {
@@ -516,7 +672,7 @@ public final class MapEditor {
 
         if (stroke != null) {
             // Dragging on under the menu paints nothing there, but walls and moved things may pass it.
-            if (!overMenu || action == Action.WALL || action == Action.MOVE) dragTo(wx, wy);
+            if (!overMenu || action == Action.WALL || action == Action.BOX || action == Action.MOVE) dragTo(wx, wy);
             if (strokeWithLeft ? !left : !right) endStroke();
         }
         wasLeft = left;
@@ -525,12 +681,43 @@ public final class MapEditor {
     }
 
     private void panCamera() {
-        if (isDown(Input.Keys.CONTROL_LEFT) || isDown(Input.Keys.CONTROL_RIGHT)) return; // Ctrl+S is not "down"
+        if (ctrlDown()) return; // Ctrl+S is not "down"
         int dx = held(Input.Keys.D, Input.Keys.RIGHT) - held(Input.Keys.A, Input.Keys.LEFT);
         int dy = held(Input.Keys.S, Input.Keys.DOWN) - held(Input.Keys.W, Input.Keys.UP);
-        gp.cameraWorldX = clamp(gp.cameraWorldX + dx * PAN_SPEED, 0, gp.tileM.currentMapCols * gp.tileSize);
-        gp.cameraWorldY = clamp(gp.cameraWorldY + dy * PAN_SPEED, 0, gp.tileM.currentMapRows * gp.tileSize);
+        if (dx == 0 && dy == 0) return;
+        double speed = PAN_SPEED / gp.viewZoom; // the same on screen at every zoom
+        moveCamera(gp.cameraWorldX + dx * speed, gp.cameraWorldY + dy * speed);
     }
+
+    private void moveCamera(double x, double y) {
+        gp.cameraWorldX = clamp((int) Math.round(x), 0, gp.tileM.currentMapCols * gp.tileSize);
+        gp.cameraWorldY = clamp((int) Math.round(y), 0, gp.tileM.currentMapRows * gp.tileSize);
+        if (zoom == NORMAL_ZOOM) return;
+        int step = gp.viewZoom < 0.5f ? 4 : 2; // start on a whole screen pixel and art pixel, or it shimmers
+        gp.cameraWorldX -= Math.floorMod(gp.viewLeft(), step);
+        gp.cameraWorldY -= Math.floorMod(gp.viewTop(), step);
+    }
+
+    /** One step closer (1) or further away (-1). What is under the mouse stays there. */
+    void zoomBy(int dir) { zoomTo(clamp(zoom + dir, 0, ZOOMS.length - 1)); }
+
+    void resetZoom() { zoomTo(NORMAL_ZOOM); }
+
+    private void zoomTo(int next) {
+        if (next == zoom) return;
+        int mx = gp.mouseH.gameX, my = gp.mouseH.gameY;
+        if (panel.ui.covers(mx, my)) {
+            mx = gp.screenWidth / 2;
+            my = gp.screenHeight / 2;
+        }
+        double wx = gp.viewLeft() + mx / gp.viewZoom, wy = gp.viewTop() + my / gp.viewZoom;
+        zoom = next;
+        gp.viewZoom = ZOOMS[zoom];
+        moveCamera(gp.cameraWorldX + wx - (gp.viewLeft() + mx / gp.viewZoom),
+                   gp.cameraWorldY + wy - (gp.viewTop() + my / gp.viewZoom));
+    }
+
+    String zoomText() { return Math.round(ZOOMS[zoom] * 100) + "%"; }
 
     /** What pressing a mouse button on the map does with the current tool; null = no drag action. */
     private Action actionFor(boolean left) {
@@ -538,14 +725,17 @@ public final class MapEditor {
             return switch (tool) {
                 case BRUSH, BUCKET -> Action.SWEEP_TILES;
                 case WALL -> Action.SWEEP_WALLS;
-                case FLOWER, TREE, CRATE, HAND -> Action.SWEEP_THINGS;
+                case FLOWER, TREE, CRATE, HAND, PERSON, MONSTER, CHEST, DOOR -> Action.SWEEP_THINGS;
+                case PATH -> Action.UNGROUND;
                 case BROOM, DROPPER -> null;
             };
         }
         return switch (tool) {
             case BRUSH -> Action.PAINT;
             case BUCKET -> Action.FILL;
-            case FLOWER, TREE, CRATE -> Action.PLACE;
+            case FLOWER, TREE, CRATE, PERSON, MONSTER, CHEST -> Action.PLACE;
+            case DOOR -> drawsBox(panel.item(tool)) ? Action.BOX : Action.PLACE;
+            case PATH -> Action.GROUND;
             case WALL -> Action.WALL;
             case HAND -> Action.MOVE;
             case BROOM -> new Action[]{ Action.SWEEP_THINGS, Action.SWEEP_TILES, Action.SWEEP_WALLS }[broomTarget];
@@ -560,6 +750,14 @@ public final class MapEditor {
         }
         Action next = actionFor(left);
         if (next == null) return;
+        if (left && tool.placesSingles()) {
+            selected = thingAt(wx, wy, tool);
+            if (selected != null) next = Action.MOVE; // or just a click, which shows its settings
+        }
+        if ((next == Action.GROUND || next == Action.UNGROUND) && grounds.isEmpty()) {
+            say("This map has no terrain sets yet");
+            return;
+        }
         if ((next == Action.PAINT || next == Action.FILL) && !panel.hasTiles()) {
             say("Choose a tile in the menu first");
             return;
@@ -570,14 +768,17 @@ public final class MapEditor {
             if (strokeLayer < 0) return;
         }
         if (next == Action.MOVE) {
-            grabbed = thingAt(wx, wy, MANAGED);
+            grabbed = thingAt(wx, wy, tool);
             if (grabbed == null) {
                 say("Nothing to grab here");
                 return;
             }
-            grabDx = grabbed.live.worldX - wx;
-            grabDy = grabbed.live.worldY - wy;
-            despawn(grabbed); // the ghost stands in for it until it is dropped
+            // Plants stand on their tile's corner, whatever the file says; everything else exactly where it says.
+            boolean plant = "InteractiveTiles".equals(grabbed.group);
+            grabDx = (plant ? grabbed.live.worldX : toWorld(grabbed.block, "x")) - wx;
+            grabDy = (plant ? grabbed.live.worldY : toWorld(grabbed.block, "y")) - wy;
+            grabbedLive = grabbed.live;
+            if (!grabbed.isEvent()) despawn(grabbed); // the ghost stands in for it until it is dropped
         }
         stroke = new Edit();
         action = next;
@@ -592,7 +793,7 @@ public final class MapEditor {
 
         if (next == Action.FILL) {
             long[][] stamp = panel.stamp();
-            for (int[] c : fillArea(strokeCol, strokeRow)) paintStamp(stamp, c[0], c[1]);
+            for (int[] c : fillArea(strokeCol, strokeRow)) scatterTile(stamp, c[0], c[1]);
         }
         int top = topLayerAt(wx, wy);
         if (next == Action.PAINT && top > strokeLayer) {
@@ -608,10 +809,11 @@ public final class MapEditor {
             int x = lastWorldX + (wx - lastWorldX) * i / steps, y = lastWorldY + (wy - lastWorldY) * i / steps;
             switch (action) {
                 case PAINT, SWEEP_TILES -> dabTiles(x, y);
-                case PLACE -> placeObjects(x, y);
+                case PLACE -> { if (strokeTool.placesSingles()) placeSingle(x, y); else placeObjects(x, y); }
+                case GROUND, UNGROUND -> dabGround(x, y);
                 case SWEEP_THINGS -> sweepThings(x, y);
                 case SWEEP_WALLS -> sweepWall(x, y);
-                case FILL, WALL, MOVE -> { } // decided by where the drag starts and ends
+                case FILL, WALL, BOX, MOVE -> { } // decided by where the drag starts and ends
             }
         }
         lastWorldX = wx;
@@ -647,7 +849,7 @@ public final class MapEditor {
     private int layerShiftY(int l) { return Math.round(gp.tileM.layerOffsetY.get(l)); }
 
     /** The layer tiles are painted on. */
-    private int layer() { return chosenLayer >= 0 ? chosenLayer : autoLayer; }
+    private int layer() { return chosenLayer >= 0 ? chosenLayer : tool == Tool.PATH ? groundLayer : autoLayer; }
 
     /** Topmost layer with a tile at this world point, or -1. */
     private int topLayerAt(int wx, int wy) {
@@ -667,7 +869,7 @@ public final class MapEditor {
         fillKey = "";
         if (gp.tileM.mapLayers.isEmpty()) return;
         Set<Integer> gids = new HashSet<>();
-        for (long[] column : panel.stamp()) for (long gid : column) if (gid != 0) gids.add((int) gid);
+        for (long gid : panel.tiles()) gids.add((int) gid);
         autoLayer = busiestLayer(gids::contains);
         TileManager.Tileset ts = panel.tileset();
         if (autoLayer < 0 && ts != null) {
@@ -717,7 +919,11 @@ public final class MapEditor {
         long[][] stamp = panel.stamp();
         int w = stamp.length, h = stamp[0].length;
         if (size() > 1) {
-            for (int[] c : brushCells(wx, wy)) paintStamp(stamp, c[0], c[1]);
+            for (int[] c : brushCells(wx, wy)) scatterTile(stamp, c[0], c[1]);
+            return;
+        }
+        if (panel.isRandom()) {
+            if (inMap(cell(wx), cell(wy)) && strokeCells.add(cellKey(0, cell(wx), cell(wy)))) paintRandom(cell(wx), cell(wy));
             return;
         }
         // Step in whole stamps from where the drag began, so dragging repeats the pattern seamlessly.
@@ -728,8 +934,23 @@ public final class MapEditor {
         }
     }
 
-    /** Paint one cell of the stamp repeated endlessly from where the stroke began. */
-    private void paintStamp(long[][] stamp, int col, int row) {
+    private int fill(Tool t) { return AMOUNTS[amounts.get(t)]; }
+
+    private void paintRandom(int col, int row) {
+        paintCell(col, row, panel.tile());
+        panel.shuffleTile();
+    }
+
+    /**
+     * Paint one cell, or leave it out if less than 100% should be filled. Each cell gets one roll of
+     * the dice per stroke. The stamp repeats endlessly from where the stroke began.
+     */
+    private void scatterTile(long[][] stamp, int col, int row) {
+        if (!strokeCells.add(cellKey(0, col, row)) || random.nextInt(100) >= fill(strokeTool)) return;
+        if (panel.isRandom()) {
+            paintRandom(col, row);
+            return;
+        }
         long gid = stamp[Math.floorMod(col - strokeCol, stamp.length)][Math.floorMod(row - strokeRow, stamp[0].length)];
         if (gid != 0) paintCell(col, row, gid);
     }
@@ -766,83 +987,169 @@ public final class MapEditor {
         return fillArea;
     }
 
+    // ── Ground ───────────────────────────────────────────────────────────────
+
+    /** The ground chosen for the path tool, or null if this map has none. */
+    private Terrain.Ground ground() {
+        EditorPanel.Item it = grounds.isEmpty() ? null : panel.item(Tool.PATH);
+        return it == null ? null : grounds.get(Math.min(grounds.size() - 1, Integer.parseInt(it.value())));
+    }
+
+    /** The layer this ground already lies on, else the first one above the main ground. */
+    void onGroundChanged() {
+        Terrain.Ground g = ground();
+        if (g == null) return;
+        groundLayer = busiestLayer(g.points()::containsKey);
+        if (groundLayer < 0) groundLayer = decorationLayer("path");
+    }
+
+    private void dabGround(int wx, int wy) {
+        List<int[]> cells = new ArrayList<>();
+        for (int[] c : brushCells(wx - layerShiftX(strokeLayer), wy - layerShiftY(strokeLayer))) {
+            if (strokeCells.add(cellKey(0, c[0], c[1]))) cells.add(c);
+        }
+        if (cells.isEmpty()) return;
+        int[][] tiles = gp.tileM.mapLayers.get(strokeLayer);
+        Terrain.paint(ground(), grounds, new Terrain.Grid() {
+            @Override public int get(int col, int row) { return inMap(col, row) ? tiles[col][row] : -1; }
+            @Override public void set(int col, int row, int gid) { paintCell(col, row, gid); }
+        }, cells, action == Action.GROUND, random);
+    }
+
     // ── Objects ──────────────────────────────────────────────────────────────
 
     private boolean free() { return !snap || shiftDown(); }
 
     private void placeObjects(int wx, int wy) {
-        EditorPanel.Item item = panel.item(strokeTool);
+        EditorPanel.Item item = panel.item(strokeTool); // with several chosen, a new random one after each
         int ts = gp.tileSize;
         if (size() == 1 && free()) {
             if (Math.hypot(wx - lastFreeX, wy - lastFreeY) < ts * 0.6) return;
             lastFreeX = wx;
             lastFreeY = wy;
             if (inMap(cell(wx), cell(wy))) add(item, wx - ts / 2, wy - ts / 2, true);
+            panel.shuffle(strokeTool);
             return;
         }
+        Set<String> types = panel.chosenTypes(strokeTool);
         for (int[] c : brushCells(wx, wy)) {
             // Each cell gets one roll of the dice per stroke, so holding still does not fill it in.
-            if (!strokeCells.add(cellKey(0, c[0], c[1])) || occupied(item.type(), c[0], c[1])) continue;
+            if (!strokeCells.add(cellKey(0, c[0], c[1])) || occupied(types, c[0], c[1])) continue;
+            item = panel.item(strokeTool);
             int x = c[0] * ts, y = c[1] * ts;
             if (size() == 1) {
                 add(item, x, y, false);
-            } else if (random.nextInt(100) < AMOUNTS[amounts.get(strokeTool)]) {
+            } else if (random.nextInt(100) < fill(strokeTool)) {
                 int jitter = item.scatter() || free() ? ts / 3 : 0;
                 add(item, x + random.nextInt(jitter * 2 + 1) - jitter, y + random.nextInt(jitter * 2 + 1) - jitter, jitter > 0);
+            } else {
+                continue;
             }
+            panel.shuffle(strokeTool);
         }
     }
 
-    /** Whether an object of this type already stands in the cell. */
-    private boolean occupied(String type, int col, int row) {
+    /** Whether an object of these types already stands in the cell. */
+    private boolean occupied(Set<String> types, int col, int row) {
         int half = gp.tileSize / 2;
         for (Placed p : objects) {
-            if (p.live != null && p.type.equals(type)
+            if (p.live != null && types.contains(p.type)
                 && cell(p.live.worldX + half) == col && cell(p.live.worldY + half) == row) return true;
         }
         return false;
     }
 
     private void add(EditorPanel.Item item, int worldX, int worldY, boolean free) {
-        Placed p = new Placed(blockFor(item, Math.max(0, worldX), Math.max(0, worldY), free), item.type(), item.value());
+        add(item, blockFor(item, Math.max(0, worldX), Math.max(0, worldY), free));
+    }
+
+    private Placed add(EditorPanel.Item item, String block) {
+        Placed p = new Placed(block, item.type(), item.value());
         if (!spawn(p)) {
-            say("This map is full (" + gp.iTile.length + " things)");
-            return;
+            boolean full = java.util.Arrays.stream(liveArray(p.group)).noneMatch(java.util.Objects::isNull);
+            say(full ? "This map is full (" + liveArray(p.group).length + " is the most)" : "Could not make this one, see the console");
+            return null;
         }
         objects.add(p);
         stroke.added.add(p);
+        return p;
+    }
+
+    /** One person, monster, chest or item per click; it is chosen right away so it can be set up. */
+    private void placeSingle(int wx, int wy) {
+        if (!strokeCells.isEmpty() || !inMap(cell(wx), cell(wy))) return;
+        strokeCells.add(0L);
+        EditorPanel.Item item = panel.item(strokeTool);
+        int[] at = singleSpot(item, wx, wy);
+        String block = blockFor(item, Math.max(0, at[0]), Math.max(0, at[1]), false);
+        if ("SpawnPoint".equals(item.type())) block = TmxPatcher.withProperty(block, "id", null, freeSpotName("spot"));
+        selected = add(item, block);
+    }
+
+    /** Where a click here puts one thing: monsters and doors always on the grid. */
+    private int[] singleSpot(EditorPanel.Item item, int wx, int wy) {
+        int ts = gp.tileSize;
+        boolean grid = !free() || Set.of("Monster", "Door", "SpawnPoint").contains(item.type());
+        return grid ? new int[]{ cell(wx) * ts, cell(wy) * ts } : new int[]{ wx - ts / 2, wy - ts / 2 };
+    }
+
+    /** An arrival spot name this map does not have yet. */
+    private String freeSpotName(String stem) {
+        Set<String> used = new HashSet<>();
+        for (Placed p : objects) if ("SpawnPoint".equals(p.type)) used.add(Things.spotName(p.block));
+        String name = stem;
+        for (int n = 2; used.contains(name); n++) name = stem + "_" + n;
+        return name;
+    }
+
+    private static boolean drawsBox(EditorPanel.Item item) {
+        return "MapTransition".equals(item.type()) || "Door".equals(item.type()) && "hidden".equals(item.value());
+    }
+
+    private void finishBox() {
+        Rect r = wallRect(startX, startY, lastWorldX, lastWorldY);
+        if (r.width < 8 || r.height < 8) {
+            say("Too small: drag a bigger box");
+            return;
+        }
+        EditorPanel.Item item = panel.item(strokeTool);
+        selected = add(item, Things.block(item, toMap(r.x), toMap(r.y), toMap(r.width), toMap(r.height), false));
+        if (selected != null) say("Now choose where it leads, in the menu");
+    }
+
+    /** Whether a tool deals with this thing. Hidden ones only with the tools that show them. */
+    private static boolean reaches(Tool t, Placed p) {
+        return t.types() == null ? t == Tool.HAND || !p.isHidden() : t.types().contains(p.type);
     }
 
     /**
      * The object whose picture is under this point. Where several overlap, the smallest wins, so
      * grass in front of a tree can still be reached; between equals, the one nearest the viewer.
      */
-    private Placed thingAt(int wx, int wy, Set<String> types) {
+    private Placed thingAt(int wx, int wy, Tool with) {
         Placed best = null;
-        long bestArea = 0;
+        Rect found = null;
         for (Placed p : objects) {
-            if (p.live == null || !types.contains(p.type)) continue;
-            Rect r = p.live.artBounds();
-            if (!r.contains(wx, wy)) continue;
-            long area = (long) r.width * r.height;
-            if (best == null || area < bestArea || area == bestArea && p.live.worldY > best.live.worldY) {
+            Rect r = reaches(with, p) ? p.bounds() : null;
+            if (r == null || !r.contains(wx, wy)) continue;
+            long area = (long) r.width * r.height, least = found == null ? 0 : (long) found.width * found.height;
+            if (found == null || area < least || area == least && r.y > found.y) {
                 best = p;
-                bestArea = area;
+                found = r;
             }
         }
         return best;
     }
 
     private void sweepThings(int wx, int wy) {
-        Set<String> types = strokeTool.types();
         if (size() == 1) {
-            Placed p = thingAt(wx, wy, types);
+            Placed p = thingAt(wx, wy, strokeTool);
             if (p != null) remove(p);
             return;
         }
         double reach = (size() - 0.5) * gp.tileSize, half = gp.tileSize / 2.0;
         for (Placed p : new ArrayList<>(objects)) {
-            if (p.live == null || !types.contains(p.type)) continue;
+            if (p.live == null || !reaches(strokeTool, p)) continue;
             if (Math.hypot(p.live.worldX + half - wx, p.live.worldY + half - wy) <= reach) remove(p);
         }
     }
@@ -853,27 +1160,9 @@ public final class MapEditor {
         stroke.removed.add(p);
     }
 
-    /** The {@code <object>} element Tiled itself would write for this item. */
     private String blockFor(EditorPanel.Item item, int worldX, int worldY, boolean free) {
-        StringBuilder b = new StringBuilder("<object id=\"0\" name=\"").append(escape(item.label()))
-            .append("\" type=\"").append(item.type())
-            .append("\" x=\"").append(toMap(worldX))
-            .append("\" y=\"").append(toMap(worldY)).append("\">\n");
-        boolean flag = free && !"Breakable".equals(item.type()); // crates always use their exact position
-        if (flag || item.prop() != null) {
-            b.append("   <properties>\n");
-            if (flag) b.append("    <property name=\"freePlace\" type=\"bool\" value=\"true\"/>\n");
-            if (item.prop() != null) {
-                b.append("    <property name=\"").append(item.prop())
-                    .append("\" value=\"").append(escape(item.value())).append("\"/>\n");
-            }
-            b.append("   </properties>\n");
-        }
-        return b.append("   <point/>\n  </object>").toString();
-    }
-
-    private static String escape(String s) {
-        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+        long size = Set.of("Chest", "Item", "Door").contains(item.type()) ? toMap(gp.tileSize) : 0;
+        return Things.block(item, toMap(worldX), toMap(worldY), size, size, free);
     }
 
     // ── Moving ───────────────────────────────────────────────────────────────
@@ -882,35 +1171,148 @@ public final class MapEditor {
     private String movedBlock(int wx, int wy) {
         int x = wx + grabDx, y = wy + grabDy, ts = gp.tileSize;
         // Crates and scattered plants already sit off the grid; snapping those would shift them.
-        boolean crate = "Breakable".equals(grabbed.type);
-        boolean exact = free() || crate || grabbed.block.contains("\"freePlace\"");
+        boolean crate = "Breakable".equals(grabbed.type), plant = "InteractiveTiles".equals(grabbed.group);
+        boolean exact = free() && !"Monster".equals(grabbed.type) || crate || grabbed.block.contains("\"freePlace\"");
         if (!exact) {
             x = Math.round(x / (float) ts) * ts;
             y = Math.round(y / (float) ts) * ts;
         }
         x = clamp(x, 0, (gp.tileM.currentMapCols - 1) * ts);
         y = clamp(y, 0, (gp.tileM.currentMapRows - 1) * ts);
-        return TmxPatcher.moved(grabbed.block, toMap(x), toMap(y), exact && !crate);
+        return TmxPatcher.moved(grabbed.block, toMap(x), toMap(y), exact && plant && !crate);
     }
 
     private void finishMove() {
         boolean dragged = Math.hypot(lastWorldX - startX, lastWorldY - startY) >= 2;
         Placed old = grabbed, moved = dragged ? new Placed(movedBlock(lastWorldX, lastWorldY), old.type, old.value) : null;
         grabbed = null;
-        if (moved == null || !spawn(moved)) {
-            spawn(old); // put it back where it was
+        if (moved == null || !spawn(moved)) { // put it back where it was
+            if (old.isEvent() || "InteractiveTiles".equals(old.group)) {
+                spawn(old);
+            } else {
+                sendHome(old, grabbedLive);
+                putInWorld(old, grabbedLive);
+            }
             return;
         }
+        if (old.isEvent()) eventsStale = true;
+        if (selected == old) selected = moved;
         objects.remove(old);
         objects.add(moved);
         stroke.removed.add(old);
         stroke.added.add(moved);
     }
 
+    // ── Settings of one thing ────────────────────────────────────────────────
+
+    /** Rows for the chosen thing; empty when none is chosen. */
+    List<Setting> selectedSettings() {
+        if (selected == null || stroke != null) return List.of();
+        return things.settings(selected.type, selected.block, selected.live, this::changeSelected, this::say);
+    }
+
+    /** What the chosen thing is called, or null when none is chosen. */
+    String selectedName() {
+        if (selected == null) return null;
+        return switch (selected.type) {
+            case "SpawnPoint" -> Things.spotName(selected.block).isEmpty() ? "Arrival spot" : Things.readable(Things.spotName(selected.block));
+            case "MapTransition" -> "Walk through";
+            case "Door" -> "hidden".equals(selected.value) ? "Press to enter" : "Visible door";
+            case "Chest" -> "Chest";
+            default -> Things.readable(selected.value);
+        };
+    }
+
+    /** Swap the chosen thing for the same one with other properties, as one step to undo. */
+    private void changeSelected(String block) {
+        Placed old = selected;
+        if (old == null || block.equals(old.block)) return;
+        Edit e = new Edit();
+        e.removed.add(old);
+        e.added.add(new Placed(block, old.type, old.value));
+        apply(e, true);
+        undo.add(e);
+        if (undo.size() > MAX_UNDO) undo.remove(0);
+        redo.clear();
+    }
+
+    /** True if the chosen exit leads to another map, so a spot to arrive at can be made there. */
+    boolean canMakeSpot() {
+        if (selected == null || !Things.isWay(selected.type)) return false;
+        String map = Things.destination(selected.type, selected.block);
+        return !map.isEmpty() && !map.equals(gp.mapManager.currentMapId) && things.fileOf(map) != null;
+    }
+
+    boolean onErrand() { return errand != null; }
+
+    /** Go to the map the chosen exit leads to, to click where the player should appear. */
+    void startErrand() {
+        if (!canMakeSpot() || !save()) return;
+        String to = Things.destination(selected.type, selected.block);
+        errand = new Errand(gp.mapManager.currentMapId, TmxPatcher.idOf(selected.block), gp.player.worldX, gp.player.worldY,
+            gp.cameraWorldX, gp.cameraWorldY, gp.mapManager.retrySpawnCol, gp.mapManager.retrySpawnRow);
+        travel(to);
+        gp.cameraWorldX = gp.player.worldX;
+        gp.cameraWorldY = gp.player.worldY;
+    }
+
+    private void finishErrand(int col, int row) {
+        EditorPanel.Item spot = new EditorPanel.Item("Arrival spot", "SpawnPoint", null, "", false);
+        String name = freeSpotName("from_" + errand.map);
+        stroke = new Edit();
+        add(spot, TmxPatcher.withProperty(blockFor(spot, col * gp.tileSize, row * gp.tileSize, false), "id", null, name));
+        stroke = null;
+        if (save()) comeBack(name);
+    }
+
+    private void comeBack(String spot) {
+        Errand from = errand;
+        errand = null;
+        if (spot == null) endSession(); // leave without the spot, whatever was tried
+        travel(from.map);
+        gp.player.worldX = from.playerX;
+        gp.player.worldY = from.playerY;
+        gp.player.snapCamera();
+        gp.mapManager.retrySpawnCol = from.retryCol;
+        gp.mapManager.retrySpawnRow = from.retryRow;
+        gp.cameraWorldX = from.cameraX;
+        gp.cameraWorldY = from.cameraY;
+        for (Placed p : objects) {
+            if (!Things.isWay(p.type) || TmxPatcher.idOf(p.block) != from.exitId) continue;
+            selected = p;
+            break;
+        }
+        if (spot == null || selected == null) return;
+        changeSelected(Things.arriveAt(selected.type, selected.block, spot));
+        if (save()) say("Done: this exit now arrives there");
+    }
+
+    private void travel(String map) {
+        endSession();
+        gp.mapManager.changeMap(map, -1, -1);
+        try {
+            beginSession();
+            panel.refreshItems(grounds);
+            respawnObjects();
+        } catch (IOException | RuntimeException e) { // update() will try again, and close the editor if it must
+            endSession();
+            e.printStackTrace(System.out);
+        }
+    }
+
     // ── Walls ────────────────────────────────────────────────────────────────
 
     private double mapScale() { return (double) gp.tileSize / gp.tileM.getMapTileSize(); }
     private long toMap(int world) { return Math.round(world / mapScale()); }
+
+    /** The x or y an {@code <object>} element says, in world pixels. */
+    private int toWorld(String block, String axis) {
+        try {
+            return (int) (Double.parseDouble(TmxPatcher.parse(block).getAttribute(axis)) * mapScale());
+        } catch (IOException | NumberFormatException e) {
+            return 0;
+        }
+    }
 
     /** World rectangle between the two corners of a wall drag, grown outwards to the snap grid. */
     private Rect wallRect(int x0, int y0, int x1, int y1) {
@@ -968,7 +1370,7 @@ public final class MapEditor {
 
     /** Dropper: take whatever is under the mouse, and the tool that places it. */
     private void pick(int wx, int wy) {
-        Placed p = thingAt(wx, wy, MANAGED);
+        Placed p = thingAt(wx, wy, Tool.DROPPER);
         Tool owner = p == null ? null : panel.selectItem(p.type, p.value);
         if (owner != null) {
             setTool(owner);
@@ -987,10 +1389,14 @@ public final class MapEditor {
         say("Copied a tile from \"" + gp.tileM.layerNames.get(l) + "\"");
     }
 
+    /** Stop working on the chosen thing. */
+    void letGo() { selected = null; }
+
     void setTool(Tool next) {
         endStroke();
         if (next == tool) return;
         tool = next;
+        selected = null;
         panel.onToolChanged();
     }
 
@@ -1001,17 +1407,17 @@ public final class MapEditor {
             out.add(new Setting("Clean", BROOM_TARGETS[broomTarget], d -> broomTarget = Math.floorMod(broomTarget + d, 3)));
         }
         if (hasSize()) out.add(new Setting("Size", String.valueOf(size()), this::changeSize));
-        if (tool.placesObjects() && size() > 1) { // a single tile always gets its one object
+        if (amounts.containsKey(tool) && (size() > 1 || tool == Tool.BUCKET)) { // a single tile always gets its one object
             int i = amounts.get(tool);
             out.add(new Setting("Fill", AMOUNTS[i] + "%", d -> amounts.put(tool, clamp(i + d, 0, AMOUNTS.length - 1))));
         }
-        if (tool.placesObjects() || tool == Tool.HAND) {
+        if (tool.placesObjects() || tool == Tool.HAND || tool == Tool.PERSON || tool == Tool.CHEST) {
             out.add(new Setting("Snap", snap ? "Grid" : "Free", d -> snap = !snap));
         }
-        if (tool == Tool.WALL) {
+        if (tool == Tool.WALL || tool == Tool.DOOR) {
             out.add(new Setting("Snap", WALL_SNAPS[wallSnap], d -> wallSnap = Math.floorMod(wallSnap + d, 3)));
         }
-        if (tool.paintsTiles()) {
+        if (tool.paintsTiles() || tool == Tool.PATH && !grounds.isEmpty()) {
             int n = gp.tileM.layerNames.size();
             out.add(new Setting("Layer", chosenLayer < 0 ? "Auto" : gp.tileM.layerNames.get(chosenLayer), d -> {
                 chosenLayer = Math.floorMod(chosenLayer + 1 + d, n + 1) - 1;
@@ -1022,19 +1428,30 @@ public final class MapEditor {
     }
 
     private boolean hasSize() {
-        return tool == Tool.BRUSH || tool.placesObjects() || tool == Tool.BROOM && broomTarget != 2;
+        return tool == Tool.BRUSH || tool == Tool.PATH || tool.placesObjects() || tool == Tool.BROOM && broomTarget != 2;
     }
 
     private void changeSize(int dir) { sizes.put(tool, clamp(size() + dir, 1, MAX_SIZE)); }
 
     /** Where the tool's work goes, when that is not obvious from looking. */
-    String targetText() { return tool.paintsTiles() ? "On: " + gp.tileM.layerNames.get(layer()) : null; }
+    String targetText() { return tool.paintsTiles() || tool == Tool.PATH && !grounds.isEmpty() ? "On: " + gp.tileM.layerNames.get(layer()) : null; }
 
     String status() { return statusTimer > 0 ? status : null; }
 
     // ── Keys and wheel ───────────────────────────────────────────────────────
 
     public void handleKey(int code, boolean ctrl) {
+        switch (code) {
+            case Input.Keys.EQUALS, Input.Keys.PLUS, Input.Keys.NUMPAD_ADD -> { zoomBy(1); return; }
+            case Input.Keys.MINUS, Input.Keys.NUMPAD_SUBTRACT -> { zoomBy(-1); return; }
+            case Input.Keys.NUM_0, Input.Keys.NUMPAD_0 -> { resetZoom(); return; }
+            default -> { }
+        }
+        if (errand != null) {
+            if (code == Input.Keys.ESCAPE) comeBack(null);
+            if (code == Input.Keys.L) fullBright = !fullBright;
+            return;
+        }
         if (ctrl) {
             switch (code) {
                 case Input.Keys.E -> close();
@@ -1055,7 +1472,7 @@ public final class MapEditor {
             return;
         }
         switch (code) {
-            case Input.Keys.ESCAPE -> close();
+            case Input.Keys.ESCAPE -> { if (selected != null) letGo(); else close(); }
             case Input.Keys.TAB -> panel.open = !panel.open;
             case Input.Keys.L -> fullBright = !fullBright;
             case Input.Keys.G -> showGrid = !showGrid;
@@ -1067,72 +1484,154 @@ public final class MapEditor {
     public void scroll(int dir) {
         if (panel.ui.covers(gp.mouseH.gameX, gp.mouseH.gameY)) {
             panel.wheel(gp.mouseH.gameX, gp.mouseH.gameY, dir, shiftDown());
-        } else if (hasSize()) {
+        } else if (hasSize() && errand == null && !ctrlDown()) {
             changeSize(-dir);
+        } else {
+            zoomBy(-dir);
         }
     }
 
     private static boolean isDown(int key) { return Gdx.input != null && Gdx.input.isKeyPressed(key); }
     private static int held(int key, int alt) { return isDown(key) || isDown(alt) ? 1 : 0; }
-    private static boolean shiftDown() { return isDown(Input.Keys.SHIFT_LEFT) || isDown(Input.Keys.SHIFT_RIGHT); }
+    static boolean shiftDown() { return isDown(Input.Keys.SHIFT_LEFT) || isDown(Input.Keys.SHIFT_RIGHT); }
+    static boolean ctrlDown() { return isDown(Input.Keys.CONTROL_LEFT) || isDown(Input.Keys.CONTROL_RIGHT); }
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 
-    private void say(String msg) {
+    public void say(String msg) {
         status = msg;
         statusTimer = 180;
     }
 
     // ── Drawing ──────────────────────────────────────────────────────────────
 
-    private int worldX(int screenX) { return screenX + gp.getCamWorldX() - gp.player.screenX; }
-    private int worldY(int screenY) { return screenY + gp.getCamWorldY() - gp.player.screenY; }
-    private int sx(int worldX) { return worldX - gp.getCamWorldX() + gp.player.screenX; }
-    private int sy(int worldY) { return worldY - gp.getCamWorldY() + gp.player.screenY; }
+    // From the mouse to the world, and from the world to where drawWorld puts it. Those two only differ
+    // by the zoom: everything in drawWorld is in world pixels, which are then enlarged together.
+    private int worldX(int screenX) { return (int) Math.floor(screenX / gp.viewZoom) + gp.viewLeft(); }
+    private int worldY(int screenY) { return (int) Math.floor(screenY / gp.viewZoom) + gp.viewTop(); }
+    private int sx(int worldX) { return worldX - gp.viewLeft(); }
+    private int sy(int worldY) { return worldY - gp.viewTop(); }
 
-    private void setGhost(String block) {
-        if (block.equals(ghostBlock)) return;
+    /** Width of a line that should look this thick on screen at any zoom. */
+    private int line(int screenPixels) { return Math.max(1, (int) Math.ceil(screenPixels / gp.viewZoom)); }
+
+    private void setGhost(String group, String block) {
+        if (block.equals(ghostBlock) && (ghost == null) == block.isEmpty()) return;
         ghostBlock = block;
-        ghost = block.isEmpty() ? null : build(block);
+        ghost = block.isEmpty() ? null : build(group, block);
     }
 
     private void updateGhost(int wx, int wy, boolean overMenu) {
         int ts = gp.tileSize;
-        if (action == Action.MOVE) {
-            setGhost(movedBlock(wx, wy));
+        if (action == Action.MOVE && !"InteractiveTiles".equals(grabbed.group)) {
+            ghostBlock = "";
+            ghost = grabbedLive; // the thing itself follows the mouse; exits have none, only their box
+            int[] at = movedTo(wx, wy);
+            if (ghost != null) {
+                ghost.worldX = at[0];
+                ghost.worldY = at[1];
+            }
+        } else if (action == Action.MOVE) {
+            setGhost(grabbed.group, movedBlock(wx, wy));
+        } else if (tool.placesSingles()) {
+            EditorPanel.Item item = panel.item(tool);
+            if (overMenu || stroke != null || Things.groupOf(item.type()).equals("Events") || drawsBox(item) || thingAt(wx, wy, tool) != null) {
+                setGhost("", "");
+                return;
+            }
+            setGhost(Things.groupOf(item.type()), blockFor(item, 0, 0, false)); // made once, then only moved: people take long to make
+            if (ghost == null) return;
+            int[] at = singleSpot(item, wx, wy);
+            ghost.worldX = at[0];
+            ghost.worldY = at[1];
         } else if (!tool.placesObjects() || overMenu || size() > 1 || stroke != null && action != Action.PLACE) {
-            setGhost("");
+            setGhost("", "");
         } else if (free()) {
-            setGhost(blockFor(panel.item(tool), wx - ts / 2, wy - ts / 2, true));
+            setGhost("InteractiveTiles", blockFor(panel.item(tool), wx - ts / 2, wy - ts / 2, true));
         } else {
-            setGhost(blockFor(panel.item(tool), cell(wx) * ts, cell(wy) * ts, false));
+            setGhost("InteractiveTiles", blockFor(panel.item(tool), cell(wx) * ts, cell(wy) * ts, false));
         }
     }
 
-    public void draw(GdxRenderer g2) {
+    /** Where a drag would put the grabbed thing, in world pixels. */
+    private int[] movedTo(int wx, int wy) {
+        String b = movedBlock(wx, wy);
+        return new int[]{ toWorld(b, "x"), toWorld(b, "y") };
+    }
+
+    public void drawMenu(GdxRenderer g2) { panel.draw(g2); }
+
+    /** Grid, boxes and previews on the map itself; zoomed along with it. */
+    public void drawWorld(GdxRenderer g2) {
         g2.setAlpha(1f);
         int mx = gp.mouseH.gameX, my = gp.mouseH.gameY;
         if (sessionIsCurrent()) {
             if (showGrid) drawGrid(g2);
+            if (errand != null) {
+                drawMarkers(g2);
+                int c = cell(worldX(mx)), r = cell(worldY(my)), ts = gp.tileSize;
+                if (inMap(c, r)) frame(g2, new Rect(c * ts, r * ts, ts, ts), GOLD);
+                return;
+            }
+            if (tool == Tool.DOOR || tool == Tool.HAND) drawMarkers(g2);
+            if (selected != null && selected.bounds() != null && action == null) frame(g2, selected.bounds(), Color.WHITE);
             if (tool == Tool.WALL || tool == Tool.BROOM && broomTarget == 2) {
                 for (Wall w : walls) drawWall(g2, w);
             }
             if (stroke != null || !panel.ui.covers(mx, my)) {
                 drawCursor(g2, worldX(mx), worldY(my));
-                // The tool itself, as if held by the pointer.
-                Sprite icon = PixelUi.iconSprite(tool.icon);
-                if (icon != null) g2.drawImage(icon, mx + 12, my - 40, 32, 32);
             }
         }
-        panel.draw(g2);
+    }
+
+    /** The icon the mouse pointer should look like: what it would do here. Null for the plain pointer. */
+    public String cursor() {
+        if (!active || stroke == null && panel.ui.covers(gp.mouseH.gameX, gp.mouseH.gameY)) return null;
+        if (errand != null) return "spot";
+        if (action != null) {
+            switch (action) {
+                case SWEEP_THINGS, SWEEP_TILES, SWEEP_WALLS, UNGROUND -> { return Tool.BROOM.icon; }
+                case MOVE -> { return "grab"; }
+                default -> { }
+            }
+        }
+        return tool == Tool.DOOR ? EditorPanel.wayIcon(panel.item(tool)) : tool.icon;
     }
 
     private void drawGrid(GdxRenderer g2) {
         int ts = gp.tileSize;
         int left = Math.max(0, sx(0)), right = Math.min(gp.screenWidth, sx(gp.tileM.currentMapCols * ts));
         int top = Math.max(0, sy(0)), bottom = Math.min(gp.screenHeight, sy(gp.tileM.currentMapRows * ts));
+        int t = line(2);
         g2.setColor(GRID);
-        for (int x = left + Math.floorMod(sx(0) - left, ts); x <= right; x += ts) g2.fillRect(x - 1, top, 2, bottom - top);
-        for (int y = top + Math.floorMod(sy(0) - top, ts); y <= bottom; y += ts) g2.fillRect(left, y - 1, right - left, 2);
+        for (int x = left + Math.floorMod(sx(0) - left, ts); x <= right; x += ts) g2.fillRect(x - t / 2, top, t, bottom - top);
+        for (int y = top + Math.floorMod(sy(0) - top, ts); y <= bottom; y += ts) g2.fillRect(left, y - t / 2, right - left, t);
+    }
+
+    /** Exits and arrival spots are invisible in the game: a box for each. */
+    private void drawMarkers(GdxRenderer g2) {
+        for (Placed p : objects) {
+            Rect r = p.isHidden() && p != grabbed ? p.bounds() : null;
+            if (r == null) continue;
+            boolean spot = "SpawnPoint".equals(p.type);
+            g2.setColor(spot ? SPOT_FILL : WAY_FILL);
+            g2.fillRect(sx(r.x), sy(r.y), r.width, r.height);
+            frame(g2, r, spot ? SPOT : WAY);
+        }
+    }
+
+    /** What is written on those boxes; the menu calls this, as it has the pixel font. */
+    void labelMarkers() {
+        if (errand == null && tool != Tool.DOOR && tool != Tool.HAND) return;
+        for (Placed p : objects) {
+            Rect r = p.isHidden() && p != grabbed ? p.bounds() : null;
+            if (r == null) continue;
+            int x = Math.round((sx(r.x) + r.width / 2) * gp.viewZoom), y = Math.round(sy(r.y) * gp.viewZoom);
+            if (x < 0 || y < 0 || x > gp.screenWidth || y > gp.screenHeight) continue;
+            boolean spot = "SpawnPoint".equals(p.type);
+            String map = spot ? "" : Things.destination(p.type, p.block);
+            String text = spot ? Things.readable(Things.spotName(p.block)) : map.isEmpty() ? "To: ?" : "To: " + things.mapLabel(map);
+            if (!text.isEmpty()) panel.tag(text, x, y, spot ? SPOT : WAY);
+        }
     }
 
     private void drawWall(GdxRenderer g2, Wall w) {
@@ -1146,7 +1645,7 @@ public final class MapEditor {
     }
 
     private void frame(GdxRenderer g2, Rect r, Color c) {
-        EditorPanel.frame(g2, sx(r.x), sy(r.y), r.width, r.height, 2, c);
+        EditorPanel.frame(g2, sx(r.x), sy(r.y), r.width, r.height, line(2), c);
     }
 
     /** Preview of what a click here would do. */
@@ -1158,16 +1657,39 @@ public final class MapEditor {
         }
         Action now = action != null ? action : actionFor(true);
         int ts = gp.tileSize;
+        if (action == null && tool.placesSingles()) {
+            Placed p = thingAt(wx, wy, tool);
+            if (p != null) { // a click chooses it instead of placing another
+                if (p != selected) frame(g2, p.bounds(), GOLD);
+                return;
+            }
+        }
         if (now == null) { // dropper
-            Placed p = thingAt(wx, wy, MANAGED);
-            if (p != null) frame(g2, p.live.artBounds(), GOLD);
+            Placed p = thingAt(wx, wy, tool);
+            if (p != null) frame(g2, p.bounds(), GOLD);
             else if (inMap(cell(wx), cell(wy))) frame(g2, new Rect(cell(wx) * ts, cell(wy) * ts, ts, ts), GOLD);
             return;
         }
         switch (now) {
             case MOVE -> {
-                Placed p = action == null ? thingAt(wx, wy, MANAGED) : null;
-                if (p != null) frame(g2, p.live.artBounds(), GOLD);
+                Placed p = action == null ? thingAt(wx, wy, tool) : null;
+                if (p != null) frame(g2, p.bounds(), GOLD);
+                if (action != null && grabbed.isHidden()) {
+                    int[] at = movedTo(wx, wy);
+                    Rect r = areaOf(grabbed.block);
+                    frame(g2, new Rect(r.x + at[0] - toWorld(grabbed.block, "x"), r.y + at[1] - toWorld(grabbed.block, "y"), r.width, r.height), GOLD);
+                }
+            }
+            case BOX -> {
+                Rect r = action == null ? wallRect(wx, wy, wx, wy) : wallRect(startX, startY, wx, wy);
+                g2.setColor(WAY_FILL);
+                g2.fillRect(sx(r.x), sy(r.y), r.width, r.height);
+                if (r.width > 4 && r.height > 4) frame(g2, r, WAY);
+            }
+            case GROUND, UNGROUND -> {
+                int l = action != null ? strokeLayer : layer(), ox = layerShiftX(l), oy = layerShiftY(l);
+                boolean off = now == Action.UNGROUND;
+                if (!grounds.isEmpty()) outline(g2, brushCells(wx - ox, wy - oy), ox, oy, off ? RED : GOLD, off ? RED_FILL : GOLD_FILL);
             }
             case WALL -> {
                 Rect r = action == null ? wallRect(wx, wy, wx, wy) : wallRect(startX, startY, wx, wy);
@@ -1183,8 +1705,8 @@ public final class MapEditor {
                 if (size() > 1) {
                     outline(g2, brushCells(wx, wy), 0, 0, RED, RED_FILL);
                 } else {
-                    Placed p = thingAt(wx, wy, (action == null ? tool : strokeTool).types());
-                    if (p != null) frame(g2, p.live.artBounds(), RED);
+                    Placed p = thingAt(wx, wy, action == null ? tool : strokeTool);
+                    if (p != null) frame(g2, p.bounds(), RED);
                 }
             }
             case PLACE -> {
@@ -1214,7 +1736,7 @@ public final class MapEditor {
         if (!inMap(col, row)) return;
         Rect r = new Rect(col * ts + ox, row * ts + oy, ts, ts);
         if (!erase) {
-            long[][] stamp = panel.stamp();
+            long[][] stamp = panel.isRandom() ? new long[][]{ { panel.tile() } } : panel.stamp();
             r.setSize(stamp.length * ts, stamp[0].length * ts);
             g2.setAlpha(0.75f);
             for (int c = 0; c < stamp.length; c++) {
@@ -1232,7 +1754,7 @@ public final class MapEditor {
     private void outline(GdxRenderer g2, List<int[]> cells, int ox, int oy, Color line, Color fill) {
         Set<Long> inside = new HashSet<>();
         for (int[] c : cells) inside.add(cellKey(0, c[0], c[1] + 1)); // +1 keeps the row above 0 valid
-        int ts = gp.tileSize, t = 4;
+        int ts = gp.tileSize, t = line(4);
         for (int[] c : cells) {
             int x = sx(c[0] * ts + ox), y = sy(c[1] * ts + oy);
             if (x + ts < 0 || y + ts < 0 || x > gp.screenWidth || y > gp.screenHeight) continue;

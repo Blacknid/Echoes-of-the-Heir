@@ -54,6 +54,12 @@ public class AssetSetter {
         }
     }
 
+    /** Load one kind again, such as "NPCs", leaving the others as they are. Clear its array first. */
+    public void loadEntitiesFromTMX(String group) {
+        String tmxPath = gp.mapManager.mapRegistry.get(gp.mapManager.currentMapId);
+        if (tmxPath != null) gp.mapObjectLoader.loadEntities(tmxPath, group);
+    }
+
     /** Load events (map transitions, healing pools) from TMX for the current map. */
     public void loadEventsFromTMX() {
         String tmxPath = gp.mapManager.mapRegistry.get(gp.mapManager.currentMapId);

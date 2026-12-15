@@ -41,6 +41,13 @@ public class GameState implements Serializable {
     public int[] mapObjectWorldY;
     public String[] mapObjectLootName;
     public boolean[] mapObjectOpened;
+    /** Each object's id in the map file, 0 if it was dropped there by something. */
+    public int[] mapObjectIds;
+    /**
+     * Every object the map file had when this was saved, after a leading 0. One that is in here but not in
+     * mapObjectIds was picked up; one that is missing here was added to the map later. Null in older saves.
+     */
+    public int[] mapObjectsKnown;
 
     public ArrayList<String> collectedFragmentIds = new ArrayList<>();
     public int totalFragmentsCollected;

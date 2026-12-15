@@ -64,6 +64,14 @@ public class Player extends Entity {
     private static final float CAM_LERP = 0.15f;
     public float getCamScreenX() { return camScreenX; }
     public float getCamScreenY() { return camScreenY; }
+
+    /** Move the spot on screen the camera position is drawn at, while the world is drawn at another size. */
+    public void setAnchor(int x, int y, float camX, float camY) {
+        screenX = x;
+        screenY = y;
+        camScreenX = camX;
+        camScreenY = camY;
+    }
     public ArrayList<Entity> inventory = new ArrayList<>();
     public int hasKey = 0;
     public int hasArtefact = 0;

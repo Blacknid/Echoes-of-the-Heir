@@ -229,6 +229,8 @@ public class SaveLoad {
         gs.mapObjectWorldY  = new int[size];
         gs.mapObjectLootName = new String[size];
         gs.mapObjectOpened  = new boolean[size];
+        gs.mapObjectIds     = new int[size];
+        gs.mapObjectsKnown  = knownObjects();
 
         for (int i = 0; i < size; i++) {
             if (gp.obj[i] == null) {
@@ -240,6 +242,7 @@ public class SaveLoad {
             gs.mapObjectWorldX[i] = gp.obj[i].worldX;
             gs.mapObjectWorldY[i] = gp.obj[i].worldY;
             gs.mapObjectOpened[i] = gp.obj[i].opened;
+            gs.mapObjectIds[i] = gp.obj[i].tmxId;
             gs.mapObjectLootName[i] = gp.obj[i].loot != null ? serializeEntityId(gp.obj[i].loot) : "NA";
         }
 
@@ -319,12 +322,15 @@ public class SaveLoad {
 
             int size = gp.obj.length;
             sb.append("obj.size=").append(size).append('\n');
+            sb.append("obj.known=").append(java.util.Arrays.stream(knownObjects()).mapToObj(String::valueOf)
+                    .collect(java.util.stream.Collectors.joining(","))).append('\n');
             for (int i = 0; i < size; i++) {
                 if (gp.obj[i] == null) {
                     sb.append("obj.").append(i).append(".name=NA\n");
                     continue;
                 }
                 sb.append("obj.").append(i).append(".name=").append(serializeEntityId(gp.obj[i])).append('\n');
+                sb.append("obj.").append(i).append(".id=").append(gp.obj[i].tmxId).append('\n');
                 sb.append("obj.").append(i).append(".worldX=").append(gp.obj[i].worldX).append('\n');
                 sb.append("obj.").append(i).append(".worldY=").append(gp.obj[i].worldY).append('\n');
                 sb.append("obj.").append(i).append(".opened=").append(gp.obj[i].opened).append('\n');
@@ -589,16 +595,21 @@ public class SaveLoad {
 
             int objSize = parseInt(map, "obj.size", 0);
             String[] names = new String[objSize], loot = new String[objSize];
-            int[] xs = new int[objSize], ys = new int[objSize];
+            int[] xs = new int[objSize], ys = new int[objSize], ids = new int[objSize];
             boolean[] opened = new boolean[objSize];
             for (int i = 0; i < objSize; i++) {
                 names[i] = map.get("obj." + i + ".name");
+                ids[i] = parseInt(map, "obj." + i + ".id", 0);
                 xs[i] = parseInt(map, "obj." + i + ".worldX", 0);
                 ys[i] = parseInt(map, "obj." + i + ".worldY", 0);
                 opened[i] = Boolean.parseBoolean(map.get("obj." + i + ".opened"));
                 loot[i] = map.get("obj." + i + ".loot");
             }
-            restoreObjects(names, xs, ys, opened, loot);
+            int[] known = null;
+            if (map.containsKey("obj.known")) {
+                known = java.util.Arrays.stream(map.get("obj.known").split(",")).mapToInt(Integer::parseInt).toArray();
+            }
+            restoreObjects(names, xs, ys, opened, loot, ids, known);
 
             if (gp.memoryJournal != null) {
                 int fragSize = parseInt(map, "fragments.size", 0);
@@ -777,7 +788,7 @@ public class SaveLoad {
         gp.player.getPlayerAttackImages();
 
         restoreObjects(state.mapObjectNames, state.mapObjectWorldX, state.mapObjectWorldY,
-                state.mapObjectOpened, state.mapObjectLootName);
+                state.mapObjectOpened, state.mapObjectLootName, state.mapObjectIds, state.mapObjectsKnown);
 
         if (gp.memoryJournal != null && state.collectedFragmentIds != null) {
             for (String fid : state.collectedFragmentIds) {
@@ -823,15 +834,19 @@ public class SaveLoad {
      * kept and updated, never rebuilt by name: that turned every hidden building entrance into a visible,
      * locked door leading nowhere, and made chests forget which key they need.
      */
-    private void restoreObjects(String[] names, int[] xs, int[] ys, boolean[] opened, String[] loot) {
+    private void restoreObjects(String[] names, int[] xs, int[] ys, boolean[] opened, String[] loot, int[] ids, int[] known) {
         if (names == null) return;
         boolean[] used = new boolean[names.length];
+        java.util.Set<Integer> before = new java.util.HashSet<>();
+        if (known != null) for (int id : known) before.add(id);
         for (int i = 0; i < gp.obj.length; i++) {
             Entity e = gp.obj[i];
             if (e == null || e.eventLayerLight) continue;
             int at = -1;
             for (int k = 0; k < names.length && at < 0; k++) {
-                if (!used[k] && serializeEntityId(e).equals(names[k]) && e.worldX == getAt(xs, k, 0) && e.worldY == getAt(ys, k, 0)) at = k;
+                if (used[k]) continue;
+                int id = getAt(ids, k, 0);
+                if (id != 0 && e.tmxId != 0 ? id == e.tmxId : serializeEntityId(e).equals(names[k]) && e.worldX == getAt(xs, k, 0) && e.worldY == getAt(ys, k, 0)) at = k;
             }
             if (at >= 0) {
                 used[at] = true;
@@ -841,12 +856,14 @@ public class SaveLoad {
                     if (e.image1 != null) e.down1 = e.image1;
                 }
             } else if (e.type != Entity.TYPE_OBSTACLE || (e instanceof OBJ_Door door && door.requiresKey)) {
+                if (known != null && e.tmxId != 0 && !before.contains(e.tmxId)) continue; // new on the map since then
                 gp.obj[i] = null; // picked up, or a door opened with its key
             }
         }
         // What is left lay on the ground without being part of the map, such as something an enemy dropped.
         for (int k = 0; k < names.length; k++) {
             if (used[k] || names[k] == null || names[k].equals("Door") || names[k].equals("Chest")) continue;
+            if (getAt(ids, k, 0) != 0) continue; // the map had it then, and has been edited since
             Entity e = getObject(names[k]); // null for "NA", an empty slot
             if (e == null) continue;
             e.worldX = getAt(xs, k, 0);
@@ -854,6 +871,13 @@ public class SaveLoad {
             e.loot = getObject(getAt(loot, k, "NA"));
             for (int i = 0; i < gp.obj.length; i++) if (gp.obj[i] == null) { gp.obj[i] = e; break; }
         }
+    }
+
+    /** The ids of everything the current map's file puts on the ground, after a 0 so the list is never empty. */
+    private int[] knownObjects() {
+        String path = gp.mapManager.mapRegistry.getOrDefault(gp.mapManager.currentMapId, gp.mapManager.currentMapId);
+        java.util.List<Integer> ids = gp.mapObjectLoader.objectIds(path);
+        return java.util.stream.IntStream.concat(java.util.stream.IntStream.of(0), ids.stream().mapToInt(i -> i)).toArray();
     }
 
     private static String getAt(String[] arr, int index, String fallback) {
@@ -958,6 +982,9 @@ public class SaveLoad {
             gs.mapObjectWorldY = toIntArray(extractJsonIntArray(json, "mapObjectWorldY"));
             gs.mapObjectLootName = extractJsonStringArray(json, "mapObjectLootName").toArray(String[]::new);
             gs.mapObjectOpened = toBooleanArray(extractJsonBooleanArray(json, "mapObjectOpened"));
+            gs.mapObjectIds = toIntArray(extractJsonIntArray(json, "mapObjectIds"));
+            gs.mapObjectsKnown = toIntArray(extractJsonIntArray(json, "mapObjectsKnown"));
+            if (gs.mapObjectsKnown.length == 0) gs.mapObjectsKnown = null; // an older save
 
             // QUESTS
             gs.questIds = extractJsonStringArray(json, "questIds");

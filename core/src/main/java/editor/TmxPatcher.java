@@ -120,15 +120,35 @@ public final class TmxPatcher {
      */
     public static String moved(String block, long x, long y, boolean freePlace) {
         String b = setAttr(setAttr(block, "x", String.valueOf(x)), "y", String.valueOf(y));
-        if (!freePlace || b.contains("\"freePlace\"")) return b;
-        String prop = "\n    <property name=\"freePlace\" type=\"bool\" value=\"true\"/>";
-        int props = b.indexOf("<properties>");
-        if (props >= 0) return b.substring(0, props + 12) + prop + b.substring(props + 12);
-        prop = "\n   <properties>" + prop + "\n   </properties>";
-        int tagEnd = b.indexOf('>');
-        return b.charAt(tagEnd - 1) == '/'
-            ? b.substring(0, tagEnd - 1) + ">" + prop + "\n  </object>"
-            : b.substring(0, tagEnd + 1) + prop + b.substring(tagEnd + 1);
+        return freePlace && !b.contains("\"freePlace\"") ? withProperty(b, "freePlace", "bool", "true") : b;
+    }
+
+    /**
+     * The same object with one custom property set, or taken away if {@code value} is null. All others stay as written.
+     *
+     * @param type Tiled's type ("int", "bool"...), or null for a string
+     */
+    public static String withProperty(String block, String name, String type, String value) {
+        String line = value == null ? "" : "\n    <property name=\"" + name + "\""
+            + (type == null ? "" : " type=\"" + type + "\"") + " value=\"" + escape(value) + "\"/>";
+        Matcher old = Pattern.compile("(?:\\r?\\n)?[ \\t]*<property\\s+name=\"" + Pattern.quote(name)
+            + "\"(?:[^>]*/>|[^>]*>.*?</property>)", Pattern.DOTALL).matcher(block);
+        if (old.find()) {
+            return (block.substring(0, old.start()) + line + block.substring(old.end()))
+                .replaceFirst("(?:\\r?\\n)?[ \\t]*<properties>\\s*</properties>", "");
+        }
+        if (value == null) return block;
+        int props = block.indexOf("<properties>");
+        if (props >= 0) return block.substring(0, props + 12) + line + block.substring(props + 12);
+        line = "\n   <properties>" + line + "\n   </properties>";
+        int tagEnd = block.indexOf('>');
+        return block.charAt(tagEnd - 1) == '/'
+            ? block.substring(0, tagEnd - 1) + ">" + line + "\n  </object>"
+            : block.substring(0, tagEnd + 1) + line + block.substring(tagEnd + 1);
+    }
+
+    static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     private static String patchLayer(String text, int layerId, List<TileEdit> edits) throws IOException {
@@ -224,12 +244,25 @@ public final class TmxPatcher {
     // ── Writing ──────────────────────────────────────────────────────────────
 
     /** Replace {@code file}, but only once the new text is fully on disk and known to parse. */
+    private static final java.util.Map<Path, String> written = new java.util.HashMap<>();
+
+    /** True if this file holds what the editor itself last wrote there. */
+    public static boolean isOurWriting(File file) {
+        String ours = written.get(file.toPath().toAbsolutePath().normalize());
+        try {
+            return ours != null && ours.equals(read(file));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public static void write(File file, String text) throws IOException {
         parse(text);
         Path target = file.toPath();
         Path tmp = target.resolveSibling(file.getName() + ".tmp");
         try {
             Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+            written.put(target.toAbsolutePath().normalize(), text);
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(tmp);

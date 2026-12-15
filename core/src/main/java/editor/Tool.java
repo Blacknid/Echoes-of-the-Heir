@@ -17,7 +17,12 @@ enum Tool {
     WALL   ("wall",    "Stop sign", "Block the way",   "Drag a wall", "Remove"),
     HAND   ("hand",    "Glove",   "Move things",       "Grab & drag", "Remove"),
     BROOM  ("broom",   "Broom",   "Clean up",          "Sweep",       null),
-    DROPPER("dropper", "Dropper", "Copy from map",     "Copy",        null);
+    DROPPER("dropper", "Dropper", "Copy from map",     "Copy",        null),
+    PATH   ("path",    "Path",    "Roads & ground",    "Paint",       "Erase"),
+    PERSON ("person",  "People",  "Characters",        "Place or choose", "Remove"),
+    MONSTER("monster", "Monsters", "Monsters",         "Place or choose", "Remove"),
+    CHEST  ("chest",   "Treasure", "Chests & items",   "Place or choose", "Remove"),
+    DOOR   ("door",    "Ways",    "Doors & exits",     "Place or choose", "Remove");
 
     final String icon, title, job;
     /** What each mouse button does, for the on-screen hint. Null if it does nothing. */
@@ -33,15 +38,23 @@ enum Tool {
 
     boolean paintsTiles() { return this == BRUSH || this == BUCKET; }
 
+    /** Scatters objects under a brush. */
     boolean placesObjects() { return this == FLOWER || this == TREE || this == CRATE; }
 
-    /** Object types this tool places and removes; the glove and broom handle all of them. */
+    /** Places one thing at a time, which can be chosen again later to change it. */
+    boolean placesSingles() { return this == PERSON || this == MONSTER || this == CHEST || this == DOOR; }
+
+    /** Object types this tool places and removes; null for the tools that handle all of them. */
     Set<String> types() {
         return switch (this) {
             case FLOWER -> Set.of("IT_GrassPatch", "IT_Grass");
             case TREE -> Set.of("IT_Prop");
             case CRATE -> Set.of("Breakable");
-            default -> MapEditor.MANAGED;
+            case PERSON -> Set.of("NPC_Generic");
+            case MONSTER -> Set.of("Monster");
+            case CHEST -> Set.of("Chest", "Item");
+            case DOOR -> Set.of("Door", "MapTransition", "SpawnPoint");
+            default -> null;
         };
     }
 }

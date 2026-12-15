@@ -326,6 +326,10 @@ public final class ResourceCache {
      * instead of calling {@code getResourceAsStream} directly.
      */
     public static InputStream openClasspathStream(String path) {
+        if (devSourceDir != null) { // the file being worked on, not the copy made when the game was built
+            java.io.File devFile = new java.io.File(devSourceDir, path);
+            if (devFile.isFile()) return new FileHandle(devFile).read();
+        }
         String assetPath = path.startsWith("/") ? path.substring(1) : path;
         FileHandle fh = Gdx.files.internal(assetPath);
         return fh.exists() ? fh.read() : null;
@@ -362,6 +366,45 @@ public final class ResourceCache {
         document.getDocumentElement().normalize();
         xmlCache.put(path, document);
         missingXmlCache.remove(path);
+    }
+
+    public enum Reload { UNUSED, SAME_SIZE, RESIZED, BROKEN }
+
+    /**
+     * Read a picture's file again. Every sprite cut from it shows the new pixels at once, unless its size
+     * changed: then it is only forgotten, and whoever holds a piece of it has to load it anew.
+     */
+    public static synchronized Reload reloadImage(String path) {
+        missingImageCache.removeIf(p -> sameImage(p, path));
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (String key : imageCache.keySet()) if (sameImage(key, path)) keys.add(key);
+        Reload result = Reload.UNUSED;
+        for (String key : keys) {
+            Texture texture = imageCache.get(key).texture();
+            if (texture == null) continue;
+            try {
+                var data = new com.badlogic.gdx.graphics.glutils.FileTextureData(
+                    new FileHandle(new java.io.File(devSourceDir, path)), null, null, false);
+                data.prepare();
+                if (data.getWidth() == texture.getWidth() && data.getHeight() == texture.getHeight()) {
+                    texture.load(data);
+                    if (result == Reload.UNUSED) result = Reload.SAME_SIZE;
+                } else {
+                    data.consumePixmap().dispose();
+                    invalidateImage(key);
+                    result = Reload.RESIZED;
+                }
+            } catch (com.badlogic.gdx.utils.GdxRuntimeException e) {
+                System.out.println("[ResourceCache] cannot reload " + path + ": " + e);
+                return Reload.BROKEN;
+            }
+        }
+        return result;
+    }
+
+    /** Paths in the code may lack the ending, or differ in case where the file system does not mind. */
+    private static boolean sameImage(String key, String file) {
+        return key.equalsIgnoreCase(file) || (key + ".png").equalsIgnoreCase(file);
     }
 
     public static synchronized void invalidateImage(String path) {

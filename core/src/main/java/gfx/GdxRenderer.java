@@ -834,7 +834,8 @@ public class GdxRenderer {
             if (sceneFbo != null) sceneFbo.dispose();
             sceneFbo = new com.badlogic.gdx.graphics.glutils.FrameBuffer(
                 com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888, Math.max(1, screenW), Math.max(1, screenH), false);
-            sceneFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            // Nearest when enlarged, so the pixel art stays sharp.
+            sceneFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Nearest);
             sceneFboW = screenW; sceneFboH = screenH;
         }
         sceneFbo.begin();
@@ -938,6 +939,32 @@ public class GdxRenderer {
     private int worldVpX, worldVpY, worldVpW, worldVpH;
     public void setWorldViewport(int x, int y, int w, int h) {
         worldVpX = x; worldVpY = y; worldVpW = w; worldVpH = h;
+    }
+
+    private int fullVpX, fullVpY, fullVpW, fullVpH;
+
+    /** Draw as if the screen were w by h pixels, each {@code scale} real ones wide. Pair with {@link #endView}. */
+    public void beginView(int w, int h, float scale) {
+        fullVpX = worldVpX; fullVpY = worldVpY; fullVpW = worldVpW; fullVpH = worldVpH;
+        // It may stick out a little past the right and bottom edge, which keeps all pixels the same size.
+        int vw = Math.round(w * scale), vh = Math.round(h * scale);
+        setWorldViewport(fullVpX, fullVpY + fullVpH - vh, vw, vh);
+        resizeView(w, h);
+    }
+
+    public void endView(int w, int h) {
+        setWorldViewport(fullVpX, fullVpY, fullVpW, fullVpH);
+        resizeView(w, h);
+    }
+
+    private void resizeView(int w, int h) {
+        flush();
+        screenW = w;
+        screenH = h;
+        camera.setToOrtho(true, w, h);
+        camera.update();
+        Gdx.gl.glViewport(worldVpX, worldVpY, worldVpW, worldVpH);
+        applyProjection();
     }
 
     // ── Text (SpriteBatch + BitmapFont) ───────────────────────────────────────

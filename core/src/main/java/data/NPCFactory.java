@@ -97,6 +97,21 @@ public class NPCFactory {
         }
     }
 
+    /** Read the file again. If nothing usable is in it the old definitions stay, and this is false. */
+    public static boolean reload() {
+        HashMap<String, NPCDef> old = new HashMap<>(npcDefs);
+        loaded = false;
+        loadDefinitions();
+        if (!npcDefs.isEmpty()) return true;
+        npcDefs.putAll(old);
+        return false;
+    }
+
+    public static java.util.List<String> getRegisteredIds() {
+        if (!loaded) loadDefinitions();
+        return new java.util.ArrayList<>(npcDefs.keySet());
+    }
+
     /** Check if a definition exists for the given id. */
     public static boolean has(String id) {
         if (!loaded) loadDefinitions();

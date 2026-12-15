@@ -414,7 +414,7 @@ public class MapManager {
         // Show map-entry dialogue trigger message if one was defined.
         // Skip during save-game loading so stale map messages don't pop up.
         if (!pendingDialogueTrigger.isEmpty()) {
-            if (!loadingGame) {
+            if (!loadingGame && !gp.mapEditor.isActive()) {
                 gp.ui.addMessage(pendingDialogueTrigger, new gfx.Color(255, 240, 180), pendingDialogueTriggerDuration);
             }
             pendingDialogueTrigger = "";
@@ -424,7 +424,7 @@ public class MapManager {
         // If actTitleNewGameOnly=true, skip here, the New Game cutscene will show it instead.
         // Skip during save-game loading for the same reason.
         if (!pendingActTitle.isEmpty()) {
-            if (!loadingGame && !pendingActTitleNewGameOnly && !shownActTitles.contains(currentMapId)) {
+            if (!loadingGame && !gp.mapEditor.isActive() && !pendingActTitleNewGameOnly && !shownActTitles.contains(currentMapId)) {
                 shownActTitles.add(currentMapId);
                 gp.ui.showActTitle(pendingActTitle);
             }
@@ -439,7 +439,7 @@ public class MapManager {
         doorEntryRow = -1;
 
         // Notify quest manager so "go" steps complete on map arrival
-        if (gp.questManager != null) {
+        if (gp.questManager != null && !gp.mapEditor.isActive()) { // the editor only visits
             gp.questManager.notifyMapEntered(currentMapId);
         }
         } catch (Throwable t) {
@@ -564,6 +564,17 @@ public class MapManager {
      * (or debug reload) spawns entities fresh from the TMX/JSON definitions
      * rather than restoring whatever state they were saved in.
      */
+    /** Make the people or monsters of every visited map anew, after their art or data changed. */
+    public void rebuildEntities(java.util.Collection<String> groups) {
+        for (String group : groups) {
+            boolean people = "NPCs".equals(group);
+            gp.mapObjectLoader.rebuild(people ? gp.npc : gp.monster, group, mapRegistry.get(currentMapId));
+            (people ? savedNPCs : savedMonsters).forEach((id, saved) -> {
+                if (!id.equals(currentMapId) && mapRegistry.containsKey(id)) gp.mapObjectLoader.rebuild(saved, group, mapRegistry.get(id));
+            });
+        }
+    }
+
     public void clearSavedMapEntities(String mapId) {
         savedObjects.remove(mapId);
         savedNPCs.remove(mapId);

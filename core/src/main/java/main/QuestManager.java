@@ -148,6 +148,28 @@ public class QuestManager {
         }
     }
 
+    /** Read quests.json again. If nothing usable is in it the old quests stay, and this is false. */
+    public static boolean reload() {
+        ArrayList<QuestDef> old = new ArrayList<>(registry);
+        registryLoaded = false;
+        loadRegistry();
+        if (!registry.isEmpty()) return true;
+        registry.addAll(old);
+        return false;
+    }
+
+    /** Give the started quests the steps and texts quests.json has now; how far they are stays. */
+    public void refreshQuests() {
+        ArrayList<QuestState> states = getQuestStates();
+        clearQuests();
+        for (QuestState s : states) {
+            QuestDef def = findDef(s.id);
+            String name = def == null ? s.name : strVal(def.props, "name", s.name);
+            String text = def == null ? s.description : strVal(def.props, "description", s.description);
+            restoreQuest(s.id, name, text, s.target, s.current, s.currentStep, s.stepProgress);
+        }
+    }
+
     /** Look up a quest template by id. Returns null if not in the registry. */
     private static QuestDef findDef(String id) {
         loadRegistry();

@@ -84,6 +84,7 @@ public class MichiGame extends ApplicationAdapter {
         gp.config.loadConfig();
         gp.applyFpsTarget(gp.config.fpsTarget);
         gp.setupGame();
+        if (util.ResourceCache.getDevSourceDir() != null) gp.liveReload = new util.LiveReload(gp, util.ResourceCache.getDevSourceDir());
         gp.startGameThread(); // no-op now; kept for API parity
 
         // MOD BOOT: fire the "ready" event with the live GamePanel so mods can do world-dependent
@@ -206,6 +207,7 @@ public class MichiGame extends ApplicationAdapter {
         renderer.end();
 
         if (touchOverlay != null) touchOverlay.draw();
+        gp.cursor.update();
     }
 
     @Override

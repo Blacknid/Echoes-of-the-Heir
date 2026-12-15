@@ -337,6 +337,7 @@ public class Entity {
     public int aggroRange = 160;        // aggro distance in pixels (default ~2.5 tiles)
     public int interactRange = 0;       // if > 0, player can interact when within this radius (facing the NPC)
     public int depthSortYOffset = 0;    // added to entityY in depth sort, positive pushes entity to draw in front of lower tiles
+    public int tmxId = 0;               // this entity's object id in the map file; 0 = it did not come from there
     public int wanderRadius = 0;        // max wander pixel offset from spawn (0 = free)
     public Rect confinementZone = null; // if set, monster cannot leave this rectangle (world pixels)
     public boolean staticNPC = false;   // NPC never wanders or follows paths, stays in place
@@ -1116,11 +1117,32 @@ public class Entity {
 
     private static final Color TELEGRAPH_TINT = new Color(255, 60, 60);
 
+    /** The picture to show for this entity in a menu, also for someone who only has activity sheets. */
+    public Sprite portraitSprite() {
+        Sprite s = resolveCurrentSprite();
+        if (s != null || activityAnimations == null) return s;
+        for (Sprite[][] directions : activityAnimations.values()) {
+            for (Sprite[] frames : directions) {
+                if (frames != null && frames.length > 0 && frames[0] != null) return frames[0];
+            }
+        }
+        return null;
+    }
+
+    /** The area the picture covers in the world; what the map editor lets you click on. */
+    public gfx.geom.Rect artBounds() {
+        Sprite s = portraitSprite();
+        int w = (int) (gp.tileSize * spriteScale);
+        int h = s == null || s.getWidth() == 0 ? w : Math.round(w * (s.getHeight() / (float) s.getWidth()));
+        return new gfx.geom.Rect(worldX - (w - gp.tileSize) / 2, worldY - (h - gp.tileSize), w, h); // as in draw()
+    }
+
     /**
- * Resolve the sprite frame this entity would draw THIS frame, activity → idle → walk fallback,
+     * Resolve the sprite frame this entity would draw THIS frame, activity → idle → walk fallback,
      * mirroring the selection order in {@link #draw}. Extracted so the shadow-occluder pass casts the
      * exact silhouette the entity renders (same pose, same facing), keeping shadow and sprite in sync.
      */
+
     protected Sprite resolveCurrentSprite() {
         Sprite s = null;
         if (entityIdle && currentActivity != null && activityAnimations != null) {

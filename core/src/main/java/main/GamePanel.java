@@ -138,6 +138,8 @@ public class GamePanel {
     public environment.WindField windField = new environment.WindField(this);
     public environment.WindPainter windPainter = new environment.WindPainter(this);
     public editor.MapEditor mapEditor = new editor.MapEditor(this);
+    public ui.GameCursor cursor = new ui.GameCursor(this);
+    public util.LiveReload liveReload; // null unless running from the project
     public environment.CloudLayer cloudLayer = new environment.CloudLayer(this);
     public environment.DustFogLayer dustFogLayer = new environment.DustFogLayer(this);
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
@@ -291,8 +293,8 @@ public class GamePanel {
     // 20, not 10, Canvas_Village_rework.tmx alone places 11 NPC_Generic objects; the old cap of 10
     // silently dropped the 11th (MapObjectLoader logs a warning, but it's easy to miss), so nothing
     // appeared for it even though its JSON/sprite/placement were all otherwise correct.
-    public Entity npc[] = new Entity[20];
-    public Entity monster[] = new Entity[20];
+    public Entity npc[] = new Entity[64];
+    public Entity monster[] = new Entity[64];
     public interactiveTile iTile[] = new interactiveTile[1024]; // room for grass painted in the map editor
     public ArrayList<Entity> projectilesList = new ArrayList<>();
     public ArrayList<Entity> particleList = new ArrayList<>();
@@ -685,6 +687,7 @@ public class GamePanel {
         }
 
         // PENDING DEBUG RELOADS, executed here on the game-loop thread to avoid race conditions
+        if (liveReload != null)    liveReload.update();
         if (pendingReloadAll)      { pendingReloadAll      = false; doReloadAll(); }
         if (pendingReloadNPCs)     { pendingReloadNPCs     = false; doReloadNPCs(); }
         if (pendingReloadMonsters) { pendingReloadMonsters = false; doReloadMonsters(); }
@@ -1084,11 +1087,55 @@ public class GamePanel {
     }
 
     private void updateViewportCache() {
-        vpMinX = getCamWorldX() - player.screenX;
-        vpMaxX = vpMinX + screenWidth;
-        vpMinY = getCamWorldY() - player.screenY;
-        vpMaxY = vpMinY + screenHeight;
+        vpMinX = viewLeft();
+        vpMaxX = vpMinX + (inView ? screenWidth : viewSize(screenWidth));
+        vpMinY = viewTop();
+        vpMaxY = vpMinY + (inView ? screenHeight : viewSize(screenHeight));
         vpCacheValid = true;
+    }
+
+    // ── World zoom (map editor) ──
+    // While the world is drawn, the screen pretends to be bigger or smaller, so everything that asks for
+    // its size shows more or less of the map. The menus are drawn after, at their normal size.
+
+    /** How big the world is drawn; only the map editor changes it. */
+    public float viewZoom = 1f;
+    private boolean inView = false;
+    private int fullW, fullH, fullAnchorX, fullAnchorY;
+    private float fullCamX, fullCamY;
+
+    /** Even, so that at every zoom step it covers a whole number of screen pixels. */
+    private int viewSize(int screen) { return viewZoom == 1f ? screen : 2 * (int) Math.ceil(screen / (2 * viewZoom)); }
+
+    /** World position of the left and top edge of the screen. */
+    public int viewLeft() { return getCamWorldX() - (inView ? player.screenX : Math.round(player.screenX / viewZoom)); }
+    public int viewTop()  { return getCamWorldY() - (inView ? player.screenY : Math.round(player.screenY / viewZoom)); }
+
+    public void beginView(GdxRenderer g2) {
+        if (inView || viewZoom == 1f) return;
+        fullW = screenWidth;
+        fullH = screenHeight;
+        fullAnchorX = player.screenX;
+        fullAnchorY = player.screenY;
+        fullCamX = player.getCamScreenX();
+        fullCamY = player.getCamScreenY();
+        int ax = Math.round(fullAnchorX / viewZoom), ay = Math.round(fullAnchorY / viewZoom);
+        player.setAnchor(ax, ay, ax, ay);
+        screenWidth = viewSize(fullW);
+        screenHeight = viewSize(fullH);
+        inView = true;
+        vpCacheValid = false;
+        g2.beginView(screenWidth, screenHeight, viewZoom * pixelScale);
+    }
+
+    public void endView(GdxRenderer g2) {
+        if (!inView) return;
+        g2.endView(fullW, fullH);
+        screenWidth = fullW;
+        screenHeight = fullH;
+        player.setAnchor(fullAnchorX, fullAnchorY, fullCamX, fullCamY);
+        inView = false;
+        vpCacheValid = false;
     }
 
     public boolean isEntityInViewport(Entity entity, int margin) {
@@ -1279,6 +1326,13 @@ public class GamePanel {
     private void doReloadAll() {
         if (mapManager == null) return;
         if (mapEditor.blockIfUnsaved()) return;
+        reloadMap();
+        ui.addMessage("Map fully reloaded", new gfx.Color(100, 255, 140), 120);
+        playSE(SFX.MENU_SELECT);
+    }
+
+    /** Load the current map anew from its file. The player stays where they are. */
+    public void reloadMap() {
         data.NPCFactory.invalidateCache();
         String mapId = mapManager.currentMapId;
         String path = mapManager.mapRegistry.getOrDefault(mapId, mapId);
@@ -1307,8 +1361,6 @@ public class GamePanel {
         if (minimap != null) {
             minimap.mapChanged();
         }
-        ui.addMessage("Map fully reloaded", new gfx.Color(100, 255, 140), 120);
-        playSE(SFX.MENU_SELECT);
     }
 
     private void doReloadNPCs() {
@@ -1316,8 +1368,7 @@ public class GamePanel {
         data.NPCFactory.invalidateCache();
         mapManager.clearSavedMapEntities(mapManager.currentMapId);
         for (int i = 0; i < npc.length; i++) npc[i] = null;
-        aSetter.setNPC();
-        aSetter.loadEntitiesFromTMX();
+        aSetter.loadEntitiesFromTMX("NPCs");
         ui.addMessage("NPCs reloaded", new gfx.Color(100, 200, 255), 120);
         playSE(SFX.MENU_SELECT);
     }
@@ -1327,8 +1378,7 @@ public class GamePanel {
         mapManager.clearSavedMapEntities(mapManager.currentMapId);
         for (int i = 0; i < monster.length; i++) monster[i] = null;
         projectilesList.clear();
-        aSetter.setMonster();
-        aSetter.loadEntitiesFromTMX();
+        aSetter.loadEntitiesFromTMX("Monsters");
         ui.addMessage("Monsters reloaded", new gfx.Color(255, 120, 120), 120);
         playSE(SFX.MENU_SELECT);
     }
@@ -1341,7 +1391,8 @@ public class GamePanel {
         for (int i = 0; i < iTile.length; i++) iTile[i] = null;
         aSetter.setObject();
         aSetter.setInteractiveTile();
-        aSetter.loadEntitiesFromTMX();
+        aSetter.loadEntitiesFromTMX("Objects");
+        aSetter.loadEntitiesFromTMX("InteractiveTiles");
         ui.addMessage("Objects reloaded", new gfx.Color(255, 220, 100), 120);
         playSE(SFX.MENU_SELECT);
     }

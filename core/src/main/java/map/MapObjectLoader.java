@@ -129,6 +129,7 @@ import util.ResourceCache;
  *   QuestTrigger    questId (String), progress (int), oneShot (bool)
  *   QuestDefinition questId (String), questName (String), questDesc (String), target (int)
  *   SpawnPoint      id (String) named spawn location referenced by door spawnId
+ *                   arrivalOnly (bool) not where the map starts you by default; set by the map editor
  *   CameraShake     intensity: "light"|"medium"|"heavy"
  *   SpawnZone       monster (String, default "MON_monster"), maxAmount (int, default 5),
  *                   interval (int frames, default 300 = 5 s at 60 fps)
@@ -175,13 +176,18 @@ public class MapObjectLoader {
 
     /** Parse entity objectgroups (Objects, Monsters, NPCs, InteractiveTiles). */
     public void loadEntities(String tmxPath) {
-        load(tmxPath, true, false);
+        load(tmxPath, null, false);
+    }
+
+    /** Parse one kind of entity: "Objects", "Monsters", "NPCs" or "InteractiveTiles". */
+    public void loadEntities(String tmxPath, String group) {
+        load(tmxPath, group, false);
     }
 
     /** Parse only the Events objectgroup (MapTransitions, HealingPools, etc.). */
     public void loadEvents(String tmxPath) {
         clearEventLayerLights();
-        load(tmxPath, false, true);
+        load(tmxPath, null, true);
     }
 
     /**
@@ -190,23 +196,132 @@ public class MapObjectLoader {
      * Returns the canonical name or "Unknown" if unrecognized.
      */
     private String resolveObjectGroupName(String layerName) {
-        if (layerName == null || layerName.isEmpty()) return "Unknown";
-        String lower = layerName.trim().toLowerCase();
-        return switch (lower) {
+        String name = groupName(layerName);
+        if ("Unknown".equals(name) && layerName != null && !layerName.isEmpty()) {
+            System.out.println("MapObjectLoader WARN: Unrecognized objectgroup '" + layerName + "', skipping");
+        }
+        return name;
+    }
+
+    public static String groupName(String layerName) {
+        if (layerName == null) return "Unknown";
+        return switch (layerName.trim().toLowerCase()) {
             case "objects", "object"                                -> "Objects";
             case "monsters", "monster", "mobs", "mob", "enemies"   -> "Monsters";
             case "npcs", "npc"                                     -> "NPCs";
             case "interactivetiles", "interacttiles", "interactive" -> "InteractiveTiles";
             case "events", "event", "triggers"                     -> "Events";
             case "collision"                                       -> "Collision";
-            default -> {
-                System.out.println("MapObjectLoader WARN: Unrecognized objectgroup '" + layerName + "', skipping");
-                yield "Unknown";
-            }
+            default -> "Unknown";
         };
     }
 
-    private void load(String tmxPath, boolean entities, boolean events) {
+    /** Where an object lies, in world pixels. {@code shaped}: worked out from a rotation or a drawn line. */
+    private record Area(int x, int y, int w, int h, boolean shaped, boolean line) { }
+
+    private static Area areaOf(Element obj, double sf) {
+        double pixelX = Double.parseDouble(obj.getAttribute("x"));
+        double pixelY = Double.parseDouble(obj.getAttribute("y"));
+        String wAttr = obj.getAttribute("width");
+        String hAttr = obj.getAttribute("height");
+        double objW = wAttr.isEmpty() ? 0 : Double.parseDouble(wAttr);
+        double objH = hAttr.isEmpty() ? 0 : Double.parseDouble(hAttr);
+
+        int worldX = (int)(pixelX * sf);
+        int worldY = (int)(pixelY * sf);
+        int areaW  = (int)(objW * sf);
+        int areaH  = (int)(objH * sf);
+        boolean shaped = false;
+
+        // Handle rotation for rectangle objects (explicit width/height)
+        if (areaW > 0 && areaH > 0) {
+            String rotStr = obj.getAttribute("rotation");
+            double rotDeg = (rotStr != null && !rotStr.isEmpty())
+                ? Double.parseDouble(rotStr) : 0.0;
+            if (rotDeg != 0.0) {
+                double rad = Math.toRadians(rotDeg);
+                double cosR = Math.cos(rad);
+                double sinR = Math.sin(rad);
+                double[][] corners = {{0,0},{objW,0},{objW,objH},{0,objH}};
+                double minPX = Double.MAX_VALUE, minPY = Double.MAX_VALUE;
+                double maxPX = -Double.MAX_VALUE, maxPY = -Double.MAX_VALUE;
+                for (double[] c : corners) {
+                    double rx = c[0] * cosR - c[1] * sinR;
+                    double ry = c[0] * sinR + c[1] * cosR;
+                    if (rx < minPX) minPX = rx;
+                    if (rx > maxPX) maxPX = rx;
+                    if (ry < minPY) minPY = ry;
+                    if (ry > maxPY) maxPY = ry;
+                }
+                worldX += (int)(minPX * sf);
+                worldY += (int)(minPY * sf);
+                areaW = (int)((maxPX - minPX) * sf);
+                areaH = (int)((maxPY - minPY) * sf);
+                shaped = true;
+            }
+        }
+
+        // Expand area from polyline/polygon child if present and no explicit size
+        boolean isPolyline = false;
+        if (areaW == 0 && areaH == 0) {
+            String polyPoints = null;
+            NodeList polylines = obj.getElementsByTagName("polyline");
+            if (polylines.getLength() > 0) {
+                polyPoints = ((Element) polylines.item(0)).getAttribute("points");
+                isPolyline = true;
+            }
+            if (polyPoints == null || polyPoints.isEmpty()) {
+                NodeList polygons = obj.getElementsByTagName("polygon");
+                if (polygons.getLength() > 0)
+                    polyPoints = ((Element) polygons.item(0)).getAttribute("points");
+                isPolyline = false;
+            }
+            if (polyPoints != null && !polyPoints.isEmpty()) {
+                // Tiled stores rotation in degrees, clockwise in screen space (y-down).
+                // We need to rotate each point before computing the bounding box so
+                // that rotated event objects (e.g. LevelGate rotation="270") register
+                // the correct tiles instead of the unrotated axis-aligned tiles.
+                String rotStr = obj.getAttribute("rotation");
+                double rotDeg = (rotStr != null && !rotStr.isEmpty())
+                    ? Double.parseDouble(rotStr) : 0.0;
+                boolean hasRotation = rotDeg != 0.0;
+                double cosR = 1, sinR = 0;
+                if (hasRotation) {
+                    double rad = Math.toRadians(rotDeg);
+                    cosR = Math.cos(rad);
+                    sinR = Math.sin(rad);
+                }
+                double minPX = Double.MAX_VALUE, minPY = Double.MAX_VALUE;
+                double maxPX = -Double.MAX_VALUE, maxPY = -Double.MAX_VALUE;
+                for (String pt : polyPoints.trim().split("\\s+")) {
+                    String[] xy = pt.split(",");
+                    if (xy.length < 2) continue;
+                    double px = Double.parseDouble(xy[0]);
+                    double py = Double.parseDouble(xy[1]);
+                    if (hasRotation) {
+                        // CW rotation in y-down screen space: x'=x·cos-y·sin, y'=x·sin+y·cos
+                        double rx = px * cosR - py * sinR;
+                        double ry = px * sinR + py * cosR;
+                        px = rx; py = ry;
+                    }
+                    if (px < minPX) minPX = px;
+                    if (px > maxPX) maxPX = px;
+                    if (py < minPY) minPY = py;
+                    if (py > maxPY) maxPY = py;
+                }
+                areaW = (int)((maxPX - minPX) * sf);
+                areaH = (int)((maxPY - minPY) * sf);
+                // Adjust origin to top-left of bounding box
+                worldX += (int)(minPX * sf);
+                worldY += (int)(minPY * sf);
+                shaped = true;
+            }
+        }
+        return new Area(worldX, worldY, areaW, areaH, shaped, isPolyline);
+    }
+
+    private void load(String tmxPath, String only, boolean events) {
+        boolean entities = !events;
         try {
             Document doc = parseXmlResource(tmxPath);
             if (doc == null) {
@@ -246,6 +361,7 @@ public class MapObjectLoader {
                 Element og = (Element) objectGroups.item(g);
                 String layerName = og.getAttribute("name");
                 if ("Collision".equalsIgnoreCase(layerName)) continue;
+                if (only != null && !only.equals(groupName(layerName))) continue;
 
                 NodeList objects = og.getElementsByTagName("object");
                 for (int j = 0; j < objects.getLength(); j++) {
@@ -262,106 +378,12 @@ public class MapObjectLoader {
                     String yAttr = obj.getAttribute("y");
                     if (xAttr.isEmpty() || yAttr.isEmpty()) continue;
 
-                    double pixelX = Double.parseDouble(xAttr);
-                    double pixelY = Double.parseDouble(yAttr);
-                    String wAttr = obj.getAttribute("width");
-                    String hAttr = obj.getAttribute("height");
-                    double objW = wAttr.isEmpty() ? 0 : Double.parseDouble(wAttr);
-                    double objH = hAttr.isEmpty() ? 0 : Double.parseDouble(hAttr);
-
-                    int col    = (int)(pixelX / mapTileSize);
-                    int row    = (int)(pixelY / mapTileSize);
-                    int worldX = (int)(pixelX * sf) + offsetX;
-                    int worldY = (int)(pixelY * sf) + offsetY;
-                    int areaW  = (int)(objW * sf);
-                    int areaH  = (int)(objH * sf);
-
-                    // Handle rotation for rectangle objects (explicit width/height)
-                    if (areaW > 0 && areaH > 0) {
-                        String rotStr = obj.getAttribute("rotation");
-                        double rotDeg = (rotStr != null && !rotStr.isEmpty())
-                            ? Double.parseDouble(rotStr) : 0.0;
-                        if (rotDeg != 0.0) {
-                            double rad = Math.toRadians(rotDeg);
-                            double cosR = Math.cos(rad);
-                            double sinR = Math.sin(rad);
-                            double[][] corners = {{0,0},{objW,0},{objW,objH},{0,objH}};
-                            double minPX = Double.MAX_VALUE, minPY = Double.MAX_VALUE;
-                            double maxPX = -Double.MAX_VALUE, maxPY = -Double.MAX_VALUE;
-                            for (double[] c : corners) {
-                                double rx = c[0] * cosR - c[1] * sinR;
-                                double ry = c[0] * sinR + c[1] * cosR;
-                                if (rx < minPX) minPX = rx;
-                                if (rx > maxPX) maxPX = rx;
-                                if (ry < minPY) minPY = ry;
-                                if (ry > maxPY) maxPY = ry;
-                            }
-                            worldX += (int)(minPX * sf);
-                            worldY += (int)(minPY * sf);
-                            areaW = (int)((maxPX - minPX) * sf);
-                            areaH = (int)((maxPY - minPY) * sf);
-                            col = worldX / gp.tileSize;
-                            row = worldY / gp.tileSize;
-                        }
-                    }
-
-                    // Expand area from polyline/polygon child if present and no explicit size
-                    boolean isPolyline = false;
-                    if (areaW == 0 && areaH == 0) {
-                        String polyPoints = null;
-                        NodeList polylines = obj.getElementsByTagName("polyline");
-                        if (polylines.getLength() > 0) {
-                            polyPoints = ((Element) polylines.item(0)).getAttribute("points");
-                            isPolyline = true;
-                        }
-                        if (polyPoints == null || polyPoints.isEmpty()) {
-                            NodeList polygons = obj.getElementsByTagName("polygon");
-                            if (polygons.getLength() > 0)
-                                polyPoints = ((Element) polygons.item(0)).getAttribute("points");
-                            isPolyline = false;
-                        }
-                        if (polyPoints != null && !polyPoints.isEmpty()) {
-                            // Tiled stores rotation in degrees, clockwise in screen space (y-down).
-                            // We need to rotate each point before computing the bounding box so
-                            // that rotated event objects (e.g. LevelGate rotation="270") register
-                            // the correct tiles instead of the unrotated axis-aligned tiles.
-                            String rotStr = obj.getAttribute("rotation");
-                            double rotDeg = (rotStr != null && !rotStr.isEmpty())
-                                ? Double.parseDouble(rotStr) : 0.0;
-                            boolean hasRotation = rotDeg != 0.0;
-                            double cosR = 1, sinR = 0;
-                            if (hasRotation) {
-                                double rad = Math.toRadians(rotDeg);
-                                cosR = Math.cos(rad);
-                                sinR = Math.sin(rad);
-                            }
-                            double minPX = Double.MAX_VALUE, minPY = Double.MAX_VALUE;
-                            double maxPX = -Double.MAX_VALUE, maxPY = -Double.MAX_VALUE;
-                            for (String pt : polyPoints.trim().split("\\s+")) {
-                                String[] xy = pt.split(",");
-                                if (xy.length < 2) continue;
-                                double px = Double.parseDouble(xy[0]);
-                                double py = Double.parseDouble(xy[1]);
-                                if (hasRotation) {
-                                    // CW rotation in y-down screen space: x'=x·cos-y·sin, y'=x·sin+y·cos
-                                    double rx = px * cosR - py * sinR;
-                                    double ry = px * sinR + py * cosR;
-                                    px = rx; py = ry;
-                                }
-                                if (px < minPX) minPX = px;
-                                if (px > maxPX) maxPX = px;
-                                if (py < minPY) minPY = py;
-                                if (py > maxPY) maxPY = py;
-                            }
-                            areaW = (int)((maxPX - minPX) * sf);
-                            areaH = (int)((maxPY - minPY) * sf);
-                            // Adjust origin to top-left of bounding box
-                            worldX += (int)(minPX * sf);
-                            worldY += (int)(minPY * sf);
-                            col = worldX / gp.tileSize;
-                            row = worldY / gp.tileSize;
-                        }
-                    }
+                    Area area = areaOf(obj, sf);
+                    boolean isPolyline = area.line();
+                    int worldX = area.x() + offsetX, worldY = area.y() + offsetY;
+                    int areaW = area.w(), areaH = area.h();
+                    int col = area.shaped() ? worldX / gp.tileSize : (int) (Double.parseDouble(xAttr) / mapTileSize);
+                    int row = area.shaped() ? worldY / gp.tileSize : (int) (Double.parseDouble(yAttr) / mapTileSize);
 
                     String resolvedGroup = resolveObjectGroupName(layerName);
                     switch (resolvedGroup) {
@@ -605,6 +627,22 @@ public class MapObjectLoader {
         
     }
 
+    /** The ids of everything in the map's Objects layers, as the file has them. */
+    public java.util.List<Integer> objectIds(String tmxPath) {
+        java.util.List<Integer> out = new java.util.ArrayList<>();
+        try {
+            Document doc = parseXmlResource(tmxPath);
+            NodeList objects = doc == null ? null : doc.getElementsByTagName("object");
+            for (int i = 0; objects != null && i < objects.getLength(); i++) {
+                Element o = (Element) objects.item(i), layer = (Element) o.getParentNode();
+                if ("Objects".equals(groupName(layer.getAttribute("name")))) out.add(Integer.parseInt(o.getAttribute("id")));
+            }
+        } catch (Exception e) {
+            System.out.println("MapObjectLoader: cannot list the objects of " + tmxPath + " (" + e.getMessage() + ")");
+        }
+        return out;
+    }
+
     private Entity createObject(String type, Element obj) {
         String itemId = getFirstStringProperty(obj, null, "itemId", "factoryId");
         if (itemId != null && !itemId.isBlank()) {
@@ -689,9 +727,9 @@ public class MapObjectLoader {
         }
     }
 
-    private Entity createMonster(String type, int col, int row, Element obj) {
-        // Accept both legacy TMX class names (deprecated) and JSON ids
-        String id = switch (type) {
+    /** Accepts both legacy TMX class names (deprecated) and JSON ids. */
+    public static String monsterId(String type) {
+        return switch (type) {
             case "MON_monster"         -> "painted_crab";
             case "MON_SkeletonArcher"  -> "drowned_sketch";
             case "MON_Shade"           -> "shade_wolf";
@@ -700,6 +738,10 @@ public class MapObjectLoader {
             case "BOSS_Phantom"        -> "phantom";
             default                    -> type;
         };
+    }
+
+    private Entity createMonster(String type, int col, int row, Element obj) {
+        String id = monsterId(type);
         Entity m = MonsterFactory.create(gp, id, col, row);
         if (m == null) {
             System.out.println("MapObjectLoader WARNING: Unknown monster type '" + type + "' (resolved: '" + id + "') — skipped");
@@ -1028,6 +1070,67 @@ public class MapObjectLoader {
         return t;
     }
 
+    /**
+     * The same for any entity: what one {@code <object>} of this object layer would become. Null if the
+     * type is unknown or the layer holds no entities (events, collision).
+     */
+    public Entity buildEntity(String group, Element obj) {
+        if ("InteractiveTiles".equals(group)) return buildInteractiveTile(obj);
+        Area a = areaOf(obj, mapScale());
+        String type = obj.getAttribute("class").isEmpty() ? obj.getAttribute("type") : obj.getAttribute("class");
+        Entity e = switch (group) {
+            case "NPCs" -> createNPC(type, obj, a.x(), a.y());
+            case "Monsters" -> createMonster(type, a.x() / gp.tileSize, a.y() / gp.tileSize, obj);
+            case "Objects" -> createObject(type, obj);
+            default -> null;
+        };
+        if (e == null) return null;
+        if (!"Monsters".equals(group)) applyLoadedWorldPosition(e, type, obj, a.x(), a.y());
+        if (e instanceof object.OBJ_Door door && a.w() > 0 && a.h() > 0) door.setSize(a.w(), a.h());
+        applyCommonProperties(e, obj);
+        return e;
+    }
+
+    /**
+     * Make these anew from their map file, after their art or data changed. They keep their place and
+     * wounds. Bosses and whatever the map file does not know are left alone.
+     */
+    public void rebuild(Entity[] live, String group, String tmxPath) {
+        java.util.Map<Integer, Element> byId = new java.util.HashMap<>();
+        try {
+            Document doc = parseXmlResource(tmxPath);
+            NodeList all = doc == null ? null : doc.getElementsByTagName("object");
+            for (int i = 0; all != null && i < all.getLength(); i++) {
+                Element o = (Element) all.item(i);
+                if (group.equals(groupName(((Element) o.getParentNode()).getAttribute("name")))) byId.put(Integer.parseInt(o.getAttribute("id")), o);
+            }
+        } catch (Exception e) {
+            System.out.println("MapObjectLoader: cannot rebuild " + group + " of " + tmxPath + " (" + e.getMessage() + ")");
+        }
+        for (int i = 0; i < live.length; i++) {
+            Entity old = live[i];
+            if (old == null || old.dying || !old.alive || old instanceof entity.Boss || !byId.containsKey(old.tmxId)) continue;
+            Entity now = buildEntity(group, byId.get(old.tmxId));
+            if (now == null) continue;
+            now.worldX = old.worldX;
+            now.worldY = old.worldY;
+            now.direction = old.direction;
+            if (old.life < old.maxLife) now.life = Math.min(old.life, now.maxLife);
+            live[i] = now;
+        }
+    }
+
+    /** The world area an event object covers, one tile if it has no size of its own. */
+    public gfx.geom.Rect eventArea(Element obj) {
+        Area a = areaOf(obj, mapScale());
+        int w = a.w(), h = a.h(), thin = a.line() ? gp.tileSize / 2 : 0;
+        if (w <= 0 && h <= 0) w = h = gp.tileSize;
+        int wide = Math.max(w, thin), tall = Math.max(h, thin);
+        return new gfx.geom.Rect(a.x() - (wide - w) / 2, a.y() - (tall - h) / 2, wide, tall);
+    }
+
+    private double mapScale() { return (double) gp.tileSize / gp.tileM.getMapTileSize(); }
+
     /** Objects flagged freePlace keep their exact position; all others stay snapped to the tile grid. */
     private void applyFreePlacement(Entity entity, Element obj, int worldX, int worldY) {
         if (!getBoolProperty(obj, "freePlace", false)) return;
@@ -1078,6 +1181,8 @@ public class MapObjectLoader {
     }
 
     private void applyCommonProperties(Entity entity, Element obj) {
+        String tmxId = obj.getAttribute("id");
+        if (!tmxId.isEmpty()) entity.tmxId = Integer.parseInt(tmxId);
         String facing = getStringProperty(obj, "facing", null);
         if (facing != null && !facing.isBlank()) entity.direction = parseDirection(facing);
         String id = getStringProperty(obj, "id", null);
@@ -1169,7 +1274,8 @@ public class MapObjectLoader {
                 // Otherwise it only overwrites the default if no newGame spawn has been set yet.
                 boolean isNewGameSpawn = getBoolProperty(obj, "newGame", false);
                 boolean hasNewGameSpawn = gp.mapManager.hasNewGameSpawn;
-                if (isNewGameSpawn || !hasNewGameSpawn) {
+                boolean arrivalOnly = getBoolProperty(obj, "arrivalOnly", false) && gp.mapManager.defaultSpawnCol >= 0;
+                if (isNewGameSpawn || !hasNewGameSpawn && !arrivalOnly) {
                     gp.mapManager.defaultSpawnCol = col;
                     gp.mapManager.defaultSpawnRow = row;
                     if (isNewGameSpawn) gp.mapManager.hasNewGameSpawn = true;
