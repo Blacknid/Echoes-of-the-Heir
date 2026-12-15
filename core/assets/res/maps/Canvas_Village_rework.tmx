@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="78" nextobjectid="450">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="78" nextobjectid="451">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
   <property name="ambientLight" type="float" value="0"/>
@@ -15203,9 +15203,6 @@
   </object>
  </objectgroup>
  <objectgroup id="75" name="InteractiveTiles">
-  <object id="388" name="Tree" type="IT_Prop" x="3008" y="1760">
-   <point/>
-  </object>
   <object id="389" name="Tree" type="IT_Prop" x="1824" y="2752">
    <point/>
   </object>
@@ -15393,6 +15390,9 @@
    <properties>
     <property name="variant" value="Yellow"/>
    </properties>
+   <point/>
+  </object>
+  <object id="450" name="Tree" type="IT_Prop" x="3008" y="1696">
    <point/>
   </object>
  </objectgroup>

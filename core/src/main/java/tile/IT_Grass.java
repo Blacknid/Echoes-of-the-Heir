@@ -39,13 +39,11 @@ public class IT_Grass extends interactiveTile {
 
         // Load blade images once
         if (imgBlade1 == null) {
-            Sprite raw1 = ResourceCache.loadImageIfPresent("/res/interactive/Grass_Blade1.png");
-            Sprite raw2 = ResourceCache.loadImageIfPresent("/res/interactive/Grass_Blade2.png");
-            System.out.println("[IT_Grass] blade1=" + raw1 + " blade2=" + raw2 + " tileSize=" + gp.tileSize);
+            Sprite raw1 = ResourceCache.loadImageIfPresent("/res/Interactive/Grass_Blade1.png");
+            Sprite raw2 = ResourceCache.loadImageIfPresent("/res/Interactive/Grass_Blade2.png");
             if (raw1 != null) imgBlade1 = UtilityTool.scaleImage(raw1, gp.tileSize, gp.tileSize);
             if (raw2 != null) imgBlade2 = UtilityTool.scaleImage(raw2, gp.tileSize, gp.tileSize);
         }
-        System.out.println("[IT_Grass] spawned at col=" + col + " row=" + row + " worldX=" + worldX + " worldY=" + worldY);
 
         // Randomise phase/speed per tile so neighbours don't sync
         float seed = (col * 7 + row * 13) & 0xFF; // 0..255
@@ -92,7 +90,6 @@ public class IT_Grass extends interactiveTile {
 
     @Override
     public void draw(GdxRenderer g2) {
-        System.out.println("[IT_Grass] draw called imgBlade1=" + imgBlade1 + " imgBlade2=" + imgBlade2);
         if (imgBlade1 == null && imgBlade2 == null) return;
 
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;

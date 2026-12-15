@@ -790,6 +790,17 @@ public class KeyHandler implements InputProcessor {
     }
 
     private void handlePlayState(int code) {
+        // The map editor owns the whole keyboard while it is open.
+        if (gp.mapEditor.isActive()) {
+            gp.mapEditor.handleKey(code, ctrlDown());
+            return;
+        }
+        // Ctrl+E, open the map editor (debug mode only)
+        if (ctrlDown() && code == Input.Keys.E) {
+            gp.mapEditor.open();
+            return;
+        }
+
         // Ctrl+D, enable / disable debug mode entirely
         if (ctrlDown() && code == Input.Keys.D) {
             gp.debugModeEnabled = !gp.debugModeEnabled;
@@ -863,10 +874,12 @@ public class KeyHandler implements InputProcessor {
  * input. */
     private void pollGameplayActions() {
         if (gp.gameState != GamePanel.playState) return;
+        if (gp.mapEditor.isActive()) return;
         if (gp.debugMenuOpen) return;
         if (gp.windPainter != null && gp.windPainter.isActive()) return;
 
-        if (gp.actions.consumePressed(InputBindings.MINIMAP) && gp.minimap != null && !isOverlayOpen()) {
+        boolean mapPressed = gp.actions.consumePressed(InputBindings.MINIMAP); // reading it uses the press up
+        if (mapPressed && gp.minimap != null && !isOverlayOpen()) {
             gp.minimap.toggleWorldMap();
             if (gp.minimap.isWorldMapOpen()) {
                 // Prevent movement carry-over when entering map mode
@@ -880,9 +893,13 @@ public class KeyHandler implements InputProcessor {
 
         // Close map first if it's open
         if (gp.minimap != null && gp.minimap.isWorldMapOpen()) {
-            if (gp.actions.consumePressed(InputBindings.OPTIONS) || gp.actions.consumePressed(InputBindings.MINIMAP)) {
+            if (mapPressed || gp.actions.consumePressed(InputBindings.OPTIONS)) {
                 gp.minimap.toggleWorldMap();
+                gp.actions.clearAllPending(); // what was pressed over the map must not happen now
             }
+            int dx = (gp.actions.isDown(InputBindings.MOVE_RIGHT) ? 1 : 0) - (gp.actions.isDown(InputBindings.MOVE_LEFT) ? 1 : 0);
+            int dy = (gp.actions.isDown(InputBindings.MOVE_DOWN) ? 1 : 0) - (gp.actions.isDown(InputBindings.MOVE_UP) ? 1 : 0);
+            gp.minimap.pan(dx * 2, dy * 2);
             return;
         }
 
@@ -1046,7 +1063,6 @@ public class KeyHandler implements InputProcessor {
             } else if (!gp.player.skillTree.unlockSelected(gp.player)) {
                 gp.playSE(SFX.PLAYER_HIT);
             } else {
-                gp.ui.invalidateSkillTreeConnectorCache();
                 // Persist immediately, a skill unlock is real player progress, and waiting for a
                 // manual Save Game meant it could silently vanish on the next Continue (see
                 // dashUnlocked bug: unlock WINDSTEP, reload, dash is gone with no error shown).

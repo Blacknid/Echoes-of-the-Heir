@@ -2399,7 +2399,7 @@ public class Player extends Entity {
         g2.setAlpha(1f);
     }
 
-    private Sprite getIdleFrame(int dir, int frame) {
+    public Sprite getIdleFrame(int dir, int frame) {
         if (idleFrames != null && dir >= 0 && dir < idleFrames.length && idleFrames[dir] != null) {
             int idx = frame - 1;
             if (idx >= 0 && idx < idleFrames[dir].length) return idleFrames[dir][idx];
@@ -2669,7 +2669,7 @@ public class Player extends Entity {
     }
 
     // Stored stat keys for level-up application
-    private String[] levelUpStatKeys;
+    public String[] levelUpStatKeys;
 
     /** Apply the selected level-up stat boost. Called from KeyHandler / MouseHandler. */
     public void applyLevelUpChoice() {

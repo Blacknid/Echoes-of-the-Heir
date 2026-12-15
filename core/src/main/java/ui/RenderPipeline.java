@@ -68,10 +68,7 @@ public class RenderPipeline {
         switch (gp.gameState) {
             case GamePanel.titleState:
                 invalidateWorldCache();
-                gp.ui.draw(g2);
-                break;
-            case GamePanel.levelUpState:
-                // Level-up screen draws its own opaque overlay, skip expensive world render
+                if (gp.titleScene.isLive()) drawWorldLayers(g2);
                 gp.ui.draw(g2);
                 break;
             default:
@@ -186,7 +183,8 @@ public class RenderPipeline {
             gp.drawRemotePlayers(g2);
         }
 
-        gp.drawLocalPlayerNametag(g2);
+        boolean title = gp.gameState == GamePanel.titleState; // scenery only: no player, no hints
+        if (!title) gp.drawLocalPlayerNametag(g2);
 
         gp.tileM.drawForeground(g2);
 
@@ -194,8 +192,10 @@ public class RenderPipeline {
 
         clearRenderableEntities();
 
-        drawNPCInteractIndicators(g2);
-        drawEnemyAlertIndicators(g2);
+        if (!title) {
+            drawNPCInteractIndicators(g2);
+            drawEnemyAlertIndicators(g2);
+        }
 
         for (int i = 0; i < gp.damageNumbers.size(); i++) {
             entity.DamageNumber dn = gp.damageNumbers.get(i);
@@ -222,7 +222,8 @@ public class RenderPipeline {
         }
 
         boolean suppressLights = gp.gameState == GamePanel.cutsceneState
-                && gp.csManager.suppressAmbientLights();
+                && gp.csManager.suppressAmbientLights()
+                || gp.mapEditor.isFullBright();
         if (!suppressLights) {
             gp.eManager.draw(g2);
 
@@ -262,6 +263,12 @@ public class RenderPipeline {
     }
 
     private void drawWorldOverlays(GdxRenderer g2) {
+        // Drawn after lighting so it stays readable on dark maps, and instead of the gameplay HUD.
+        if (gp.mapEditor.isActive() && gp.gameState == GamePanel.playState) {
+            gp.mapEditor.draw(g2);
+            return;
+        }
+
         // Cinematic letterbox bars for dialogue, drawn over the (now-unzoomed) world but under the
         // HUD/dialogue box below. Height eases in/out with the dialogue camera via gp.dlgBars.
         if (gp.dlgBars > 0.01f) {
@@ -270,6 +277,8 @@ public class RenderPipeline {
             g2.fillRect(0, 0, gp.screenWidth, h);
             g2.fillRect(0, gp.screenHeight - h, gp.screenWidth, h);
         }
+
+        if (gp.minimap != null && gp.gameState == GamePanel.playState) gp.minimap.drawPinInWorld(g2);
 
         gp.ui.draw(g2);
 
@@ -586,7 +595,7 @@ public class RenderPipeline {
     private void collectRenderableEntities() {
         entityListIndex = 0;
 
-        addToRenderList(gp.player);
+        if (gp.gameState != GamePanel.titleState) addToRenderList(gp.player);
 
         for (int i = 0; i < gp.npc.length; i++) {
             if (gp.npc[i] != null) addToRenderList(gp.npc[i]);

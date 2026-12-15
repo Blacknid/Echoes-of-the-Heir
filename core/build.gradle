@@ -73,6 +73,16 @@ tasks.register('runModSelfTest', JavaExec) {
     workingDir = rootProject.projectDir
 }
 
+// Verify the in-game map editor's .tmx saving on temporary copies of every map.
+// Usage: ./gradlew :core:runEditorSelfTest
+tasks.register('runEditorSelfTest', JavaExec) {
+    group = 'verification'
+    description = 'Check that map editor saves change only what was edited.'
+    mainClass = 'editor.EditorSelfTest'
+    classpath = sourceSets.main.runtimeClasspath
+    workingDir = rootProject.projectDir
+}
+
 // ── Authoritative gameplay engine as a single runnable jar. ──
 // This is the "gameplay" server the Python multiplayer server launches as a child process and
 // talks to over stdin/stdout (see server.EngineServer and SERVERS/multiplayer_server/game_engine.py).

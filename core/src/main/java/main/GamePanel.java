@@ -128,6 +128,7 @@ public class GamePanel {
     public AssetSetter aSetter = new AssetSetter(this);
     public MapObjectLoader mapObjectLoader = new MapObjectLoader(this);
     public UI ui = new UI(this);
+    public final TitleScene titleScene = new TitleScene(this);
     public EventHandler eHandler = new EventHandler(this);
     public Config config = new Config(this);
     public CutsceneManager csManager = new CutsceneManager(this);
@@ -136,6 +137,7 @@ public class GamePanel {
     public EnvironmentManager eManager = new EnvironmentManager(this);
     public environment.WindField windField = new environment.WindField(this);
     public environment.WindPainter windPainter = new environment.WindPainter(this);
+    public editor.MapEditor mapEditor = new editor.MapEditor(this);
     public environment.CloudLayer cloudLayer = new environment.CloudLayer(this);
     public environment.DustFogLayer dustFogLayer = new environment.DustFogLayer(this);
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
@@ -205,6 +207,8 @@ public class GamePanel {
 
     public java.util.Set<String> openedGates = new java.util.HashSet<>();
     public java.util.Set<String> metNPCs      = new java.util.HashSet<>();
+    public final map.Travels travels = new map.Travels(this);
+    public final map.WorldGuide worldGuide = new map.WorldGuide(this);
     /** Remaining stock for shops with finite stock, keyed "shopId:itemId". Absent = full/infinite. */
     public java.util.Map<String, Integer> shopStock = new java.util.HashMap<>();
 
@@ -289,7 +293,7 @@ public class GamePanel {
     // appeared for it even though its JSON/sprite/placement were all otherwise correct.
     public Entity npc[] = new Entity[20];
     public Entity monster[] = new Entity[20];
-    public interactiveTile iTile[] = new interactiveTile[100];
+    public interactiveTile iTile[] = new interactiveTile[1024]; // room for grass painted in the map editor
     public ArrayList<Entity> projectilesList = new ArrayList<>();
     public ArrayList<Entity> particleList = new ArrayList<>();
     public ObjectPool<Projectile> projectilePool;
@@ -421,12 +425,11 @@ public class GamePanel {
         15, 10
     );
 
-    // Purely visual: the minimap bakes a terrain texture, which is GPU work the simulation never
+    // Purely visual: the map screen paints a picture of the map, which is GPU work the simulation never
     // consults. The authoritative server skips it (see main.Headless) and leaves the field null
     // safe because every caller already null-checks it (KeyHandler, RenderPipeline, reloadMap).
     if (!Headless.isEnabled()) {
         minimap = new Minimap(this);
-        minimap.bakeTerrainImage();
     }
 
     questManager = new QuestManager(this);
@@ -496,6 +499,7 @@ public class GamePanel {
         mapManager.shownActTitles.clear();
         openedGates.clear();
         metNPCs.clear();
+        travels.clear();
         boss1Defeated = boss2Defeated = boss3Defeated = boss4Defeated = false;
         storyAct = 0;
         endingChosen = 0;
@@ -670,6 +674,7 @@ public class GamePanel {
                 playMusic(SFX.MAIN_THEME);
             } else if (previousGameState == titleState) {
                 stopMusic();
+                titleScene.stop();
             }
             // Whatever key/click closed the previous screen may have left a bound action's
             // one-shot "pending press" flag stale (e.g. E read via a raw key check instead of
@@ -711,6 +716,7 @@ public class GamePanel {
         if (gameState == titleState && platform.NfcLaunch.consumeLaunchedViaNfc()) {
             ui.startJoinGameFromNfcLaunch();
         }
+        if (gameState == titleState) titleScene.update();
 
         // Player keeps idling (breathing/blinking sprite animation) instead of freezing on a single
         // frame while dialogue or the inventory/character screen has their input. Player uses its own
@@ -753,6 +759,17 @@ public class GamePanel {
             // playState frames after it ends (targets reset to neutral) so the zoom-out animates.
             updateDialogueCamera();
 
+            // Map editor open: the world is paused, only the editor and the scenery run.
+            if (mapEditor.isActive()) {
+                mapEditor.update();
+                vpCacheValid = false; // the editor may have panned the camera
+                tileM.update();
+                windField.update();
+                cloudLayer.update();
+                dustFogLayer.update();
+                return;
+            }
+
             if (globalHitstopTimer > 0) {
                 globalHitstopTimer--;
                 for (int i = particleList.size() - 1; i >= 0; i--) {
@@ -780,6 +797,7 @@ public class GamePanel {
             // its sprite animating in place); everything below still simulates.
             if (gameState == playState) {
                 player.update();
+                travels.update();
             }
             for (int i = 0; i < obj.length; i++) {
                 if (obj[i] instanceof object.OBJ_Door door && door.doorOpening) {
@@ -1043,6 +1061,28 @@ public class GamePanel {
     private int vpMinX, vpMaxX, vpMinY, vpMaxY;
     private boolean vpCacheValid = false;
 
+    /** The scenery alone, without anyone acting: used behind the title menu. */
+    void tickScenery() {
+        vpCacheValid = false;
+        updateViewportCache();
+        for (Entity e : npc) if (e != null && isEntityInViewport(e, tileSize * 2)) e.tickAnimations();
+        for (tile.interactiveTile t : iTile) if (t != null && isEntityInViewport(t, tileSize * 4)) t.update();
+        eManager.update();
+        windField.update();
+        cloudLayer.update();
+        fireflyLayer.update();
+        tileM.update();
+        if (eManager.lightning != null) {
+            eManager.lightning.clearLights();
+            float flicker = System.nanoTime() * 0.000000003f;
+            addColoredGlows(obj, flicker, 0f);
+            addColoredGlows(npc, flicker, 100f);
+            fireflyLayer.addLights(eManager.lightning);
+        }
+        if (mapShader != null) mapShader.update();
+        if (tileParticleEmitter != null) tileParticleEmitter.update();
+    }
+
     private void updateViewportCache() {
         vpMinX = getCamWorldX() - player.screenX;
         vpMaxX = vpMinX + screenWidth;
@@ -1238,6 +1278,7 @@ public class GamePanel {
     // ── Actual reload implementations, MUST be called from the game-loop thread ──
     private void doReloadAll() {
         if (mapManager == null) return;
+        if (mapEditor.blockIfUnsaved()) return;
         data.NPCFactory.invalidateCache();
         String mapId = mapManager.currentMapId;
         String path = mapManager.mapRegistry.getOrDefault(mapId, mapId);
@@ -1264,8 +1305,7 @@ public class GamePanel {
         aSetter.loadEventsFromTMX();
         cChecker.updateCollisionRectsCache();
         if (minimap != null) {
-            minimap.invalidateTerrainCache(mapId);
-            minimap.bakeTerrainImage();
+            minimap.mapChanged();
         }
         ui.addMessage("Map fully reloaded", new gfx.Color(100, 255, 140), 120);
         playSE(SFX.MENU_SELECT);
@@ -1295,6 +1335,7 @@ public class GamePanel {
 
     private void doReloadObjects() {
         if (mapManager == null) return;
+        if (mapEditor.blockIfUnsaved()) return;
         mapManager.clearSavedMapEntities(mapManager.currentMapId);
         for (int i = 0; i < obj.length; i++) obj[i] = null;
         for (int i = 0; i < iTile.length; i++) iTile[i] = null;

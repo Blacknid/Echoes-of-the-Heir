@@ -61,6 +61,7 @@ import util.ResourceCache;
  *   facing        (String)  up|down|left|right
  *   id            (String)  persistent object ID for save state
  *   invisible     (bool)    skip draw (for hidden triggers)
+ *   freePlace     (bool)    InteractiveTiles: use the exact x/y instead of snapping to the tile grid
  *
  * MONSTER PROPERTIES:
  *   level         (int)     scales HP (+50%/level) and ATK (+25%/level)
@@ -427,6 +428,7 @@ public class MapObjectLoader {
                             tile.interactiveTile tile =
                                 createInteractiveTile(type, col, row, obj, worldX, worldY, areaW, areaH);
                             if (tile != null) {
+                                applyFreePlacement(tile, obj, worldX, worldY);
                                 applyCommonProperties(tile, obj);
                                 gp.iTile[iTileIdx++] = tile;
                             }
@@ -1003,6 +1005,34 @@ public class MapObjectLoader {
             }
         }
         npc.choiceResultKey = getStringProperty(obj, "choiceResultKey", null);
+    }
+
+    /**
+     * Build the interactive tile a single TMX {@code <object>} describes, exactly as a map load would,
+     * without adding it to the world. Used by the in-game map editor. Null if the type is unknown.
+     */
+    public tile.interactiveTile buildInteractiveTile(Element obj) {
+        String type = obj.getAttribute("class");
+        if (type.isEmpty()) type = obj.getAttribute("type");
+        int mapTileSize = gp.tileM.getMapTileSize();
+        double sf = (double) gp.tileSize / mapTileSize;
+        double px = Double.parseDouble(obj.getAttribute("x"));
+        double py = Double.parseDouble(obj.getAttribute("y"));
+        int worldX = (int) (px * sf), worldY = (int) (py * sf);
+        tile.interactiveTile t = createInteractiveTile(type, (int) (px / mapTileSize), (int) (py / mapTileSize),
+                obj, worldX, worldY, 0, 0);
+        if (t != null) {
+            applyFreePlacement(t, obj, worldX, worldY);
+            applyCommonProperties(t, obj);
+        }
+        return t;
+    }
+
+    /** Objects flagged freePlace keep their exact position; all others stay snapped to the tile grid. */
+    private void applyFreePlacement(Entity entity, Element obj, int worldX, int worldY) {
+        if (!getBoolProperty(obj, "freePlace", false)) return;
+        entity.worldX = worldX;
+        entity.worldY = worldY;
     }
 
     private tile.interactiveTile createInteractiveTile(String type, int col, int row,

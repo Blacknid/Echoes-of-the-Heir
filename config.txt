@@ -3,6 +3,6 @@ musicVolume=5
 seVolume=3
 vsync=On
 fpsTarget=60
-graphicsQuality=2
+graphicsQuality=0
 stretchToFill=Off
 playerUsername=Andy

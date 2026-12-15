@@ -95,11 +95,44 @@ public class TileManager {
         String sourcePath;
         int firstGID;
         int tileCount;
+        int columns;
         boolean waterEffect;
         int renderOrder;
         boolean depthSort;
         boolean foreground;
         Tile[] tiles;
+
+        public String name()    { return name; }
+        public int firstGID()   { return firstGID; }
+        public int tileCount()  { return tileCount; }
+        public int columns()    { return columns; }
+        /** Image of the tile at this local index, or null if the sheet has none there. */
+        public Sprite image(int index) {
+            return index >= 0 && index < tiles.length && tiles[index] != null ? tiles[index].image : null;
+        }
+    }
+
+    /** Tilesets of the loaded map, in TMX order. */
+    public java.util.List<Tileset> getTilesets() { return java.util.Collections.unmodifiableList(tilesets); }
+
+    /** Native tile size of the loaded TMX (its tilewidth), in map pixels. */
+    public int getMapTileSize() { return mapTileSize; }
+
+    /** The cell exactly as a TMX stores it: GID plus Tiled's flip bits. 0 = empty. */
+    public long getRawGid(int layer, int col, int row) {
+        long raw = mapLayers.get(layer)[col][row];
+        byte flip = mapFlipLayers.get(layer)[col][row];
+        if ((flip & 1) != 0) raw |= GID_FLIP_H;
+        if ((flip & 2) != 0) raw |= GID_FLIP_V;
+        if ((flip & 4) != 0) raw |= GID_FLIP_D;
+        return raw;
+    }
+
+    /** Change one cell of the live map. {@code rawGid} uses the TMX encoding (see getRawGid). */
+    public void setRawGid(int layer, int col, int row, long rawGid) {
+        mapLayers.get(layer)[col][row] = (int) (rawGid & GID_MASK);
+        mapFlipLayers.get(layer)[col][row] = extractFlipFlags(rawGid);
+        lastVisMinCol = -99; // force prepareVisibleTiles to rebuild its cached tile list
     }
 
     private static class VisibleTileDraw {
@@ -182,6 +215,8 @@ public class TileManager {
     public ArrayList<int[][]>  mapLayers = new ArrayList<>();
     public ArrayList<byte[][]> mapFlipLayers = new ArrayList<>();  // parallel flip-flag arrays
     public ArrayList<String> layerNames = new ArrayList<>();
+    /** TMX layer id per entry of mapLayers. Names can repeat within a map, ids cannot. */
+    public ArrayList<Integer> layerIds = new ArrayList<>();
     public ArrayList<Float> layerParallaxX = new ArrayList<>();
     public ArrayList<Float> layerParallaxY = new ArrayList<>();
     public ArrayList<Boolean> layerBackground = new ArrayList<>();
@@ -244,15 +279,15 @@ public class TileManager {
         int rows = gp.maxWorldRow;
         tileSolid = new boolean[cols][rows];
         if (collisionShapes.isEmpty()) return;
-        double ts = gp.tileSize;
-        for (int col = 0; col < cols; col++) {
-            double tx = col * ts;
-            for (int row = 0; row < rows; row++) {
-                double ty = row * ts;
-                for (int s = 0, n = collisionShapes.size(); s < n; s++) {
-                    if (collisionShapes.get(s).intersects(tx, ty, ts, ts)) {
+        int ts = gp.tileSize;
+        for (Shape shape : collisionShapes) {
+            Rect b = shape.getBounds(); // only tiles near the shape can touch it
+            int minCol = Math.max(0, Math.floorDiv(b.x, ts) - 1), maxCol = Math.min(cols - 1, Math.floorDiv(b.x + b.width, ts) + 1);
+            int minRow = Math.max(0, Math.floorDiv(b.y, ts) - 1), maxRow = Math.min(rows - 1, Math.floorDiv(b.y + b.height, ts) + 1);
+            for (int col = minCol; col <= maxCol; col++) {
+                for (int row = minRow; row <= maxRow; row++) {
+                    if (!tileSolid[col][row] && shape.intersects((double) col * ts, (double) row * ts, ts, ts)) {
                         tileSolid[col][row] = true;
-                        break;
                     }
                 }
             }
@@ -393,6 +428,7 @@ public class TileManager {
             ts.sourcePath = path;
             ts.firstGID = firstGID;
             ts.tileCount = safeTileCount;
+            ts.columns = safeColumns;
             ts.waterEffect = isWaterTileset(name, path);
             ts.renderOrder = renderOrder;
             ts.depthSort = depthSort;
@@ -581,6 +617,7 @@ public class TileManager {
             mapLayers.clear();
             mapFlipLayers.clear();
             layerNames.clear();
+            layerIds.clear();
             layerParallaxX.clear();
             layerParallaxY.clear();
             layerBackground.clear();
@@ -873,6 +910,7 @@ public class TileManager {
         mapLayers.add(layerMap);
         mapFlipLayers.add(flipMap);
         layerNames.add(layerName);
+        layerIds.add((int) getFloatAttribute(layer, "id", -1f));
         layerParallaxX.add(parallaxX);
         layerParallaxY.add(parallaxY);
         layerBackground.add(isBackground);
@@ -1051,6 +1089,46 @@ public class TileManager {
     }
 
     /**
+     * Replace the map's collision with these Tiled objects and refresh everything derived from it.
+     * Used by the in-game map editor, so walls block (and cast shadows) without reloading the map.
+     *
+     * @return the shapes each object produced, in the same order (empty for templates and bad objects)
+     */
+    public java.util.List<java.util.List<Shape>> rebuildCollision(java.util.List<Element> objects) {
+        collisionShapes.clear();
+        collisionBounds.clear();
+        lightOccluderRects.clear();
+        Map<String, Element> templates = new HashMap<>();
+        for (Element obj : objects) {
+            if ("true".equalsIgnoreCase(getObjectProperty(obj, "isCollisionTemplate"))) {
+                templates.put(obj.getAttribute("name"), obj);
+            }
+        }
+        java.util.List<java.util.List<Shape>> out = new ArrayList<>();
+        for (Element obj : objects) {
+            int first = collisionShapes.size();
+            if (!templates.containsValue(obj)) {
+                Element template = templates.get(getObjectProperty(obj, "collisionTemplate"));
+                // A polyline adds its own segments to the collision lists and returns null.
+                Shape shape = template != null ? parseCollisionObjectAtPosition(template, obj) : parseCollisionObject(obj);
+                if (shape != null) {
+                    collisionShapes.add(shape);
+                    collisionBounds.add(shape.getBounds());
+                    if (isAxisAlignedCollisionRect(template != null ? template : obj)) lightOccluderRects.add(shape.getBounds());
+                }
+            }
+            out.add(new ArrayList<>(collisionShapes.subList(first, collisionShapes.size())));
+        }
+        initTileSolid();
+        gp.cChecker.updateCollisionRectsCache();
+        return out;
+    }
+
+    /** World pixels added to every Tiled object position on this map. */
+    public int getMapOffsetPixelsX() { return mapOffsetPixelsX; }
+    public int getMapOffsetPixelsY() { return mapOffsetPixelsY; }
+
+    /**
      * Returns true when a Tiled collision object is a plain axis-aligned rectangle (no rotation,
      * no polygon/ellipse/polyline child). Only these shapes are safe to use as light occluders;
      * bounding boxes of non-rectangular shapes are too large and cause false shadows.
@@ -1215,13 +1293,6 @@ public class TileManager {
 
     // OPTIMIZATION: Direct GID-indexed arrays for O(1) tile lookups (replaces per-tile linear tileset scans)
     private Tile[]    gidToTile;
-    // Cache of sampled minimap colours per GID. sampleTileColor() decodes a tileset PNG into a
-    // native Pixmap on the first sample of each GID; without this cache the minimap bake decodes
-    // the same tilesets once *per tile cell* (tens of thousands of full-PNG decodes → multi-second
-    // black screens and native OOM crashes). NULL_COLOR marks GIDs sampled as transparent/missing
-    // so they are not re-decoded either. Cleared whenever gidToTile is rebuilt (per map load).
-    private final Map<Integer, Color> gidColorCache = new HashMap<>();
-    private static final Color NULL_COLOR = new Color(0, 0, 0, 0);
     private int[]     gidToRenderOrder;
     private boolean[] gidToDepthSort;
     private boolean[] gidToForeground;
@@ -1668,7 +1739,6 @@ public class TileManager {
         }
 
         // Build O(1) direct GID lookup arrays, eliminates per-tile linear tileset scan
-        gidColorCache.clear(); // GIDs are remapped per map; drop stale minimap colour samples
         gidToTile          = new Tile[maxGIDValue + 1];
         gidToRenderOrder   = new int[maxGIDValue + 1];
         gidToDepthSort     = new boolean[maxGIDValue + 1];
@@ -1728,30 +1798,6 @@ public class TileManager {
     private boolean isWaterTileset(String name, String path) {
         String normalized = (name + " " + path).toLowerCase();
         return normalized.contains("water");
-    }
-
-    /**
-     * Sample the center pixel colour of the tile image for a given GID.
-     * Returns the Color of the center pixel, or null if the GID is invalid or has no image.
-     * Samples the actual tile art for accurate terrain representation.
-     */
-    public Color sampleTileColor(int gid) {
-        if (gid <= 0 || gidToTile == null || gid >= gidToTile.length) return null;
-
-        // Cached? (NULL_COLOR means "sampled, but transparent/missing", don't re-decode.)
-        Color cached = gidColorCache.get(gid);
-        if (cached != null) return cached == NULL_COLOR ? null : cached;
-
-        Tile t = gidToTile[gid];
-        if (t == null || t.image == null) { gidColorCache.put(gid, NULL_COLOR); return null; }
-        int cx = t.image.getWidth() / 2;
-        int cy = t.image.getHeight() / 2;
-        int argb = t.image.getRGB(cx, cy);
-        // Skip fully transparent pixels
-        if ((argb >>> 24) < 10) { gidColorCache.put(gid, NULL_COLOR); return null; }
-        Color color = new Color(argb, true);
-        gidColorCache.put(gid, color);
-        return color;
     }
 
     /**

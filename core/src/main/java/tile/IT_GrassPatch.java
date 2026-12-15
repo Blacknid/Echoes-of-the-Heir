@@ -18,8 +18,9 @@ import util.ResourceCache;
  * of the world). Any weapon breaks it into a small burst of grass-colored debris particles cut from
  * its own image.
  *
- * To add a new grass look: add one line to VARIANTS with a path to the new .png, then set the
- * Tiled object's "variant" property to that key (Tiled type = "IT_GrassPatch").
+ * To add a new grass or flower look: drop foo.png in assets/res/Interactive/Patches/, then pick it in
+ * the in-game map editor, or set the Tiled object's "variant" property to "foo" (Tiled type =
+ * "IT_GrassPatch"). VARIANTS is only needed for art that lives somewhere else.
  */
 public class IT_GrassPatch extends interactiveTile {
 
@@ -29,6 +30,17 @@ public class IT_GrassPatch extends interactiveTile {
     private static final Map<String, String> VARIANTS = new HashMap<>();
     static {
         VARIANTS.put(DEFAULT_VARIANT, "/res/Interactive/grass.png");
+    }
+
+    /** Any PNG dropped in this folder is a variant named after the file. */
+    public static final String PATCH_DIR = "/res/Interactive/Patches/";
+
+    /** The sprite for a variant, falling back to the default grass if its PNG is missing. */
+    public static Sprite spriteFor(String variantId) {
+        String path = VARIANTS.getOrDefault(variantId, PATCH_DIR + variantId + ".png");
+        Sprite s = IMAGE_CACHE.computeIfAbsent(path, ResourceCache::loadImageIfPresent);
+        return s != null ? s
+            : IMAGE_CACHE.computeIfAbsent(VARIANTS.get(DEFAULT_VARIANT), ResourceCache::loadImageIfPresent);
     }
 
     // Loaded once per variant path and shared by every instance using it.
@@ -50,8 +62,7 @@ public class IT_GrassPatch extends interactiveTile {
         destructible = true;
         collision = false; // grass doesn't block movement
 
-        String path = VARIANTS.getOrDefault(variantId, VARIANTS.get(DEFAULT_VARIANT));
-        image = IMAGE_CACHE.computeIfAbsent(path, ResourceCache::loadImageIfPresent);
+        image = spriteFor(variantId);
 
         if (image != null) {
             drawWidth = (int) Math.round(image.getWidth() * gp.scale);
@@ -105,6 +116,9 @@ public class IT_GrassPatch extends interactiveTile {
         // (same as every other tile), not the raw PNG pixel size.
         g2.drawImage(image, screenX, screenY, drawWidth, drawHeight);
     }
+
+    @Override
+    public gfx.geom.Rect artBounds() { return new gfx.geom.Rect(worldX, worldY, drawWidth, drawHeight); }
 
     /** Small burst of the grass's own sprite, cut into a few tumbling/fading debris particles. */
     public void spawnDestroyBurst() {

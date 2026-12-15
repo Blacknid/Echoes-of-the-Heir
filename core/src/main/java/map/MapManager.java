@@ -291,6 +291,7 @@ public class MapManager {
      * Begin a smooth fade-to-black → map load → fade-from-black transition.
      */
     public void startTransition(String mapId, int spawnCol, int spawnRow) {
+        if (gp.mapEditor.blockIfUnsaved()) return; // leaving would drop unsaved map edits
         nextMapId = mapId;
         nextCol = spawnCol;
         nextRow = spawnRow;
@@ -330,7 +331,7 @@ public class MapManager {
         gp.tileM.initTileLitMap();
         gp.mapObjectLoader.loadMapProperties(path);
         gp.cChecker.updateCollisionRectsCache();
-        if (gp.minimap != null) gp.minimap.bakeTerrainImage();
+        if (gp.minimap != null) gp.minimap.mapChanged();
 
         saveMapEntities(previousMapId);
 
@@ -499,6 +500,7 @@ public class MapManager {
         gp.deathSoundPlayed = false;
 
         if (restart) {
+            gp.titleScene.stop();
             currentMapId = "awakening_cave";
             String path = mapRegistry.getOrDefault(currentMapId, "/res/maps/Awakening_Cave.tmx");
             gp.tileM.mapLayers.clear();
@@ -507,7 +509,7 @@ public class MapManager {
             gp.tileM.initTileLitMap();
             gp.mapObjectLoader.loadMapProperties(path);
             gp.cChecker.updateCollisionRectsCache();
-            if (gp.minimap != null) gp.minimap.bakeTerrainImage();
+            if (gp.minimap != null) gp.minimap.mapChanged();
 
             savedObjects.clear();
             savedNPCs.clear();
@@ -521,6 +523,16 @@ public class MapManager {
             gp.projectilesList.clear();
             gp.particleList.clear();
             gp.eHandler.reset();
+
+            // Nothing of the map we are leaving may linger in the new game.
+            gp.cloudLayer.clearAll();
+            gp.dustFogLayer.clearAll();
+            gp.fireflyLayer.clearAll();
+            gp.tensionBeats.reset();
+            gp.ui.npc = null; // or an unfinished talk would go on over the intro
+            if (gp.eManager.lightning != null) gp.eManager.lightning.clearShadowCaches();
+            if (gp.renderPipeline != null) gp.renderPipeline.invalidateWorldCache();
+            gp.windField.loadForMap(currentMapId, gp.tileM.currentMapCols, gp.tileM.currentMapRows);
 
             gp.player.setDefaultValues();
             // Note: setObject() and setInteractiveTile() are called in the common block

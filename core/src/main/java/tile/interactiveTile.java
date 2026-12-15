@@ -59,4 +59,7 @@ public class interactiveTile extends Entity {
             g2.drawImage(down1, screenX, screenY, gp.tileSize, gp.tileSize);
         }
     }
+
+    /** The area the picture covers in the world; what the map editor lets you click on. */
+    public gfx.geom.Rect artBounds() { return new gfx.geom.Rect(worldX, worldY, gp.tileSize, gp.tileSize); }
 }

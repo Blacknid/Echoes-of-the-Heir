@@ -298,6 +298,19 @@ public class EventHandler {
                                targetMap, targetCol, targetRow, spawnId)));
     }
 
+    /** Every event on this map that leads to another one. Doors are objects, not events. */
+    public List<WorldGuide.Exit> exits() {
+        List<WorldGuide.Exit> out = new ArrayList<>();
+        for (var e : mapTransitions) addExit(out, e.hitbox, e.data.mapId);
+        for (var e : memoryGates)    addExit(out, e.hitbox, e.data.targetMap);
+        for (var e : levelGates)     addExit(out, e.hitbox, e.data.targetMap);
+        return out;
+    }
+
+    private static void addExit(List<WorldGuide.Exit> out, Rect box, String map) {
+        if (map != null && !map.isBlank()) out.add(new WorldGuide.Exit(map, box.x + box.width / 2, box.y + box.height / 2));
+    }
+
     /** Returns the {col, row} of a named spawn point, or null if not found. */
     public int[] getNamedSpawnPoint(String id) {
         return namedSpawnPoints.get(id);

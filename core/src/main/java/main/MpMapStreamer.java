@@ -336,7 +336,7 @@ public class MpMapStreamer {
             // cache is built from objectgroups already; this is here in case
             // future caches depend on the now-populated tile grids).
             gp.cChecker.updateCollisionRectsCache();
-            if (gp.minimap != null) gp.minimap.bakeTerrainImage();
+            if (gp.minimap != null) gp.minimap.mapChanged();
             gp.tileM.rebuildReflectiveTilePositions();
             // Apply the per-player authoritative spawn from the welcome packet now
             // that the world is fully loaded. This overrides the generic TMX default

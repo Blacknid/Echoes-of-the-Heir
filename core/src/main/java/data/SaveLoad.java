@@ -259,6 +259,9 @@ public class SaveLoad {
         gs.openedGates = new java.util.ArrayList<>(gp.openedGates);
         gs.metNPCs    = new java.util.ArrayList<>(gp.metNPCs);
 
+        gs.exploredMaps = new java.util.ArrayList<>(gp.travels.saveMaps());
+        gs.mapPin = gp.travels.savePin();
+
         gs.shopStock = new java.util.ArrayList<>();
         for (var e : gp.shopStock.entrySet()) {
             gs.shopStock.add(e.getKey() + "=" + e.getValue());
@@ -357,6 +360,13 @@ public class SaveLoad {
             for (int i = 0; i < metList.size(); i++) {
                 sb.append("metNPCs.").append(i).append('=').append(metList.get(i)).append('\n');
             }
+
+            java.util.List<String> explored = gp.travels.saveMaps();
+            sb.append("explored.size=").append(explored.size()).append('\n');
+            for (int i = 0; i < explored.size(); i++) {
+                sb.append("explored.").append(i).append('=').append(explored.get(i)).append('\n');
+            }
+            sb.append("mapPin=").append(gp.travels.savePin()).append('\n');
 
             // Remaining shop stock, only present for listings with a finite "stock" in npcs.json
             // (see ui.ShopListing.infinite()); most shops never touch this.
@@ -578,37 +588,17 @@ public class SaveLoad {
             gp.player.getPlayerAttackImages();
 
             int objSize = parseInt(map, "obj.size", 0);
-            for (int i = 0; i < Math.min(objSize, gp.obj.length); i++) {
-                // Event-layer lights (Tiled "Lighting" objects) are transient, reloadSavedMap() already
-                // recreated them fresh from the TMX just above, and they're never serialized into the
-                // save (serializeEntityId would just save their shared "Light" name, which getObject()
-                // can't reconstruct anyway). Skip these slots entirely so the save-state restore doesn't
-                // null them back out, this was why Tiled lights disappeared on Continue until a debug
-                // map reload (R) recreated them again with no save-restore afterward to wipe them.
-                if (gp.obj[i] != null && gp.obj[i].eventLayerLight) continue;
-
-                String name = map.get("obj." + i + ".name");
-                if (name == null || name.equals("NA")) {
-                    gp.obj[i] = null;
-                    continue;
-                }
-                gp.obj[i] = getObject(name);
-                if (gp.obj[i] == null) continue;
-
-                gp.obj[i].worldX = parseInt(map, "obj." + i + ".worldX", 0);
-                gp.obj[i].worldY = parseInt(map, "obj." + i + ".worldY", 0);
-                gp.obj[i].opened = Boolean.parseBoolean(map.getOrDefault("obj." + i + ".opened", "false"));
-
-                String lootName = map.get("obj." + i + ".loot");
-                if (gp.obj[i].opened || lootName == null || lootName.equals("NA")) {
-                    gp.obj[i].loot = null;
-                } else {
-                    gp.obj[i].loot = getObject(lootName);
-                }
-                if (gp.obj[i].opened) {
-                    gp.obj[i].down1 = gp.obj[i].image1;
-                }
+            String[] names = new String[objSize], loot = new String[objSize];
+            int[] xs = new int[objSize], ys = new int[objSize];
+            boolean[] opened = new boolean[objSize];
+            for (int i = 0; i < objSize; i++) {
+                names[i] = map.get("obj." + i + ".name");
+                xs[i] = parseInt(map, "obj." + i + ".worldX", 0);
+                ys[i] = parseInt(map, "obj." + i + ".worldY", 0);
+                opened[i] = Boolean.parseBoolean(map.get("obj." + i + ".opened"));
+                loot[i] = map.get("obj." + i + ".loot");
             }
+            restoreObjects(names, xs, ys, opened, loot);
 
             if (gp.memoryJournal != null) {
                 int fragSize = parseInt(map, "fragments.size", 0);
@@ -640,6 +630,10 @@ public class SaveLoad {
                 String mid = map.get("metNPCs." + i);
                 if (mid != null && !mid.isBlank()) gp.metNPCs.add(mid);
             }
+
+            java.util.List<String> explored = new ArrayList<>();
+            for (int i = 0, n = parseInt(map, "explored.size", 0); i < n; i++) explored.add(map.getOrDefault("explored." + i, ""));
+            gp.travels.load(explored, map.get("mapPin"));
 
             int stockSize = parseInt(map, "shopStock.size", 0);
             gp.shopStock.clear();
@@ -782,38 +776,8 @@ public class SaveLoad {
         gp.player.getDefense();
         gp.player.getPlayerAttackImages();
 
-        for (int i = 0; i < gp.obj.length; i++) {
-            // Event-layer lights (Tiled "Lighting" objects) are transient, reloadSavedMap() already
-            // recreated them fresh from the TMX just above, and they're never meaningfully serialized
-            // (serializeEntityId only saves their shared "Light" name, which getObject() can't
-            // reconstruct). Skip these slots so the save-state restore doesn't null them back out
-            // this was why Tiled lights disappeared on Continue until a debug map reload (R) recreated
-            // them again with no save-restore afterward to wipe them.
-            if (gp.obj[i] != null && gp.obj[i].eventLayerLight) continue;
-
-            String name = getAt(state.mapObjectNames, i, "NA");
-            if (name == null || name.equals("NA")) {
-                gp.obj[i] = null;
-                continue;
-            }
-
-            gp.obj[i] = getObject(name);
-            if (gp.obj[i] == null) continue;
-
-            gp.obj[i].worldX = getAt(state.mapObjectWorldX, i, 0);
-            gp.obj[i].worldY = getAt(state.mapObjectWorldY, i, 0);
-            gp.obj[i].opened = getAt(state.mapObjectOpened, i, false);
-
-            String lootName = getAt(state.mapObjectLootName, i, "NA");
-            if (gp.obj[i].opened || lootName == null || lootName.equals("NA")) {
-                gp.obj[i].loot = null;
-            } else {
-                gp.obj[i].loot = getObject(lootName);
-            }
-            if (gp.obj[i].opened) {
-                gp.obj[i].down1 = gp.obj[i].image1;
-            }
-        }
+        restoreObjects(state.mapObjectNames, state.mapObjectWorldX, state.mapObjectWorldY,
+                state.mapObjectOpened, state.mapObjectLootName);
 
         if (gp.memoryJournal != null && state.collectedFragmentIds != null) {
             for (String fid : state.collectedFragmentIds) {
@@ -822,6 +786,8 @@ public class SaveLoad {
                 }
             }
         }
+
+        gp.travels.load(state.exploredMaps, state.mapPin);
 
         gp.shopStock.clear();
         if (state.shopStock != null) {
@@ -848,6 +814,45 @@ public class SaveLoad {
         if (state.metNPCs != null) {
             gp.metNPCs.clear();
             gp.metNPCs.addAll(state.metNPCs);
+        }
+    }
+
+    /**
+     * Bring the saved map's objects back to how the player left them. The map has just been loaded, so what
+     * stands in gp.obj is complete; a save only knows names and positions. The map's own objects are therefore
+     * kept and updated, never rebuilt by name: that turned every hidden building entrance into a visible,
+     * locked door leading nowhere, and made chests forget which key they need.
+     */
+    private void restoreObjects(String[] names, int[] xs, int[] ys, boolean[] opened, String[] loot) {
+        if (names == null) return;
+        boolean[] used = new boolean[names.length];
+        for (int i = 0; i < gp.obj.length; i++) {
+            Entity e = gp.obj[i];
+            if (e == null || e.eventLayerLight) continue;
+            int at = -1;
+            for (int k = 0; k < names.length && at < 0; k++) {
+                if (!used[k] && serializeEntityId(e).equals(names[k]) && e.worldX == getAt(xs, k, 0) && e.worldY == getAt(ys, k, 0)) at = k;
+            }
+            if (at >= 0) {
+                used[at] = true;
+                if (getAt(opened, at, false)) {
+                    e.opened = true;
+                    e.loot = null;
+                    if (e.image1 != null) e.down1 = e.image1;
+                }
+            } else if (e.type != Entity.TYPE_OBSTACLE || (e instanceof OBJ_Door door && door.requiresKey)) {
+                gp.obj[i] = null; // picked up, or a door opened with its key
+            }
+        }
+        // What is left lay on the ground without being part of the map, such as something an enemy dropped.
+        for (int k = 0; k < names.length; k++) {
+            if (used[k] || names[k] == null || names[k].equals("Door") || names[k].equals("Chest")) continue;
+            Entity e = getObject(names[k]); // null for "NA", an empty slot
+            if (e == null) continue;
+            e.worldX = getAt(xs, k, 0);
+            e.worldY = getAt(ys, k, 0);
+            e.loot = getObject(getAt(loot, k, "NA"));
+            for (int i = 0; i < gp.obj.length; i++) if (gp.obj[i] == null) { gp.obj[i] = e; break; }
         }
     }
 
@@ -980,6 +985,8 @@ public class SaveLoad {
             gs.openedGates = extractJsonStringArray(json, "openedGates");
             gs.metNPCs = extractJsonStringArray(json, "metNPCs");
             gs.shopStock = extractJsonStringArray(json, "shopStock");
+            gs.exploredMaps = extractJsonStringArray(json, "exploredMaps");
+            gs.mapPin = extractJsonString(json, "mapPin", "");
 
             gs.timestamp = extractJsonLong(json, "timestamp", 0L);
             return gs;

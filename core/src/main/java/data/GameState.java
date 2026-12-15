@@ -62,6 +62,10 @@ public class GameState implements Serializable {
     /** Remaining shop stock, encoded as "shopId:itemId=count" (only finite-stock listings appear). */
     public ArrayList<String> shopStock = new ArrayList<>();
 
+    /** Explored parts of each map and the map pin, the way {@link map.Travels} writes them. */
+    public ArrayList<String> exploredMaps = new ArrayList<>();
+    public String mapPin = "";
+
     /** Unlocked skill tree node IDs, supersedes the individual boolean fields. */
     public ArrayList<String> unlockedSkillNodes = new ArrayList<>();
     public ArrayList<String> questIds = new ArrayList<>();

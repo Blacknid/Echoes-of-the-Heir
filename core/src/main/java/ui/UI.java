@@ -15,9 +15,6 @@ import gfx.Stroke;
 import main.Config;
 import main.GamePanel;
 import main.SkillTree;
-import object.OBJ_Heart;
-import object.OBJ_Key;
-import object.OBJ_ManaCrystal;
 import util.ResourceCache;
 import util.UtilityTool;
 
@@ -26,7 +23,6 @@ public class UI {
     GamePanel gp;
     GdxRenderer g2;
     Font arial_40, arial_80B;
-    Sprite Hearts_Full, Hearts_Empty, Key, Crystal_Full, Crystal_Empty;
     public Sprite Compas;
     public Sprite titleBackground;
     private Sprite titleBackgroundRaw;
@@ -40,12 +36,6 @@ public class UI {
     private Sprite[] titleAnimFrames;
     private int titleAnimLoadedCount = 0;
 
-    // ── Nine-slice UI panel (palette-swappable) ──────────────────────────────
-    // One authored 96x96 texture (/res/ui/UI.png) reused for every window via drawPanel(). The
-    // PNG is painted with fixed MARKER colors (one per material role); each drawPanel() call
-    // remaps those markers to the real per-window colors via a cached palette-swap bake.
-    private Sprite uiPanelRaw; // loaded UI.png, or null → drawPanel falls back to the old vector look
-    private Sprite buttonPanelRaw; // loaded Button.png, or null → drawButton falls back to a vector button
     private Sprite selectedSlotIcon; // loaded selected.png, or null → inventory cursor falls back to the vector highlight
     private Sprite inventorySlotIcon; // loaded Slots.png, or null → inventory slots fall back to the vector background
     private Sprite backArrowIcon; // loaded arrow_back.png, or null → every selected-row arrow (see drawSelectionArrow) falls back to no icon
@@ -56,20 +46,7 @@ public class UI {
      *  MouseHandler's hover code only while actually over a slot. Prevents a cursor "stuck" on a
      *  slot the player never actually navigated to or is no longer pointing at. */
     public boolean selectionVisible = false;
-    // Recolored Button.png textures keyed by theme (same palette-swap scheme as uiPanelCache).
-    private final HashMap<Long, Sprite> buttonPanelCache = new HashMap<>();
-    // Marker colors as painted in UI.png. Must match the PNG pixel-for-pixel (no anti-aliasing).
-    private static final Color UI_MARK_MAIN   = hex("#D4A877"); // main body
-    private static final Color UI_MARK_SHADOW = hex("#C79D70"); // shadow
-    private static final Color UI_MARK_HL      = hex("#DFB17D"); // highlight
-    private static final Color UI_MARK_HL2     = hex("#CCB980"); // 2nd highlight
-    private static final Color[] UI_MARKERS = { UI_MARK_MAIN, UI_MARK_SHADOW, UI_MARK_HL, UI_MARK_HL2 };
-    // Cache of recolored textures keyed by the 4 target colors (bake once per unique theme).
-    private final HashMap<Long, Sprite> uiPanelCache = new HashMap<>();
-
-    // A window's 4-role color theme for the nine-slice panel. Each role is a plain hex string
-    // to recolor a window, just change its hex codes below. To add a new window, add a THEME_* and
-    // pass it to drawPanel(...) at that window's draw. Accepts "#RRGGBB" or "RRGGBB".
+    // Text and accent colors of the menus; frames and buttons come from PixelUi.WOOD.
     public record PanelTheme(Color main, Color shadow, Color highlight, Color highlight2) {
         static PanelTheme of(String main, String shadow, String highlight, String highlight2) {
             return new PanelTheme(hex(main), hex(shadow), hex(highlight), hex(highlight2));
@@ -83,17 +60,16 @@ public class UI {
     }
 
     // Per-window themes, main / shadow / highlight / 2nd-highlight, as hex codes.
-    private static final PanelTheme THEME_DEFAULT   = PanelTheme.of("#0F0A08", "#644B1E", "#B48C3C", "#DAAF3E");
-    private static final PanelTheme THEME_DIALOGUE  = PanelTheme.of("#0F0A08", "#644B1E", "#B48C3C", "#DAAF3E");
-    private static final PanelTheme THEME_JOURNAL   = PanelTheme.of("#1f1f1f", "#2b2b2b", "#bea27c", "#ffdfa2");
-    private static final PanelTheme THEME_OPTIONS   = PanelTheme.of("#000000", "#46465A", "#9696AF", "#D2D2E6");
-    private static final PanelTheme THEME_CHARACTER = PanelTheme.of("#030202", "#5A3C23", "#AF8246", "#E1B45A");
-    private static final PanelTheme THEME_INVENTORY = PanelTheme.of("#0C0C0E", "#3C463C", "#789678", "#B4D7B4");
-    private static final PanelTheme THEME_LEVELUP   = PanelTheme.of("#140F23", "#5A4628", "#C8AA50", "#FFC83C");
-    private static final PanelTheme THEME_SKILLTREE = PanelTheme.of("#000000", "#503C1E", "#C8A046", "#FFC850");
-    private static final PanelTheme THEME_PAUSE     = PanelTheme.of("#0A0810", "#5A4623", "#B48C3C", "#DCAF46");
-    private static final PanelTheme THEME_HUD       = PanelTheme.of("#06040E", "#282234", "#463C5A", "#6E5F82");
-    private static final PanelTheme THEME_SHOP      = PanelTheme.of("#0C0A02", "#5A4B1E", "#C8A83C", "#FFDC64");
+    private static final PixelUi.Theme WOOD = PixelUi.WOOD;
+    private static final PanelTheme THEME_DEFAULT   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_JOURNAL   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_OPTIONS   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_CHARACTER = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_INVENTORY = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_LEVELUP   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_SKILLTREE = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_PAUSE     = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
+    private static final PanelTheme THEME_SHOP      = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     public boolean messageOn = false;
     ArrayList<String> message = new ArrayList<>();
     ArrayList<Integer> messageCounter = new ArrayList<>();
@@ -217,14 +193,9 @@ public class UI {
     public int usernameNagTimer = 0;
 
     /** Username box geometry (top-right corner of the main title screen), shared by draw + hit-test. */
-    public int usernameBoxX() { return gp.screenWidth - 220 - 22; }
-    public int usernameBoxY() { return 18; }
-    public int usernameBoxW() { return 220; }
-    public int usernameBoxH() { return 34; }
-
     public boolean usernameBoxContains(int px, int py) {
-        int x = usernameBoxX(), y = usernameBoxY(), w = usernameBoxW(), h = usernameBoxH();
-        return px >= x && px < x + w && py >= y && py < y + h;
+        int[] b = title.nameBox();
+        return px >= b[0] && px < b[0] + b[2] && py >= b[1] && py < b[1] + b[3];
     }
 
     /**
@@ -553,6 +524,11 @@ public class UI {
         }
     }
 
+    private final PixelHud hud;
+    private final PixelCharacter character;
+    private final PixelDialogue dialogueBox;
+    private final PixelTitle title;
+
     private int animTick = 0;          // global UI animation ticker
     private float smoothLife = -1f;    // for smooth health bar interpolation
     private float smoothMana = -1f;    // for smooth mana bar interpolation
@@ -575,12 +551,9 @@ public class UI {
     private static final float HP_DRAIN_MID_RATE  = 0.06f;  // main bar: slow drift once close
     private static final float HP_DRAIN_MID_BAND  = 0.15f;  // |target-current| below this = "close", use MID rate
     private static final float HP_CHUNK_RATE       = 0.05f; // trailing chunk: how fast it catches down to the main bar
-    private static final Color HP_CHUNK_COLOR      = new Color(255, 255, 255, 100); // change this to restyle the damage chunk
     private static final int   HP_FLASH_DURATION   = 10;    // ticks the on-hit flash overlay lasts
-    private static final Color HP_FLASH_COLOR      = new Color(255, 255, 255, 160); // on-hit flash tint
     private static final int   HP_SHAKE_DURATION   = 10;    // ticks the on-hit bar shake lasts
     private static final float HP_SHAKE_STRENGTH   = 3f;    // on-hit bar shake magnitude in px
-    private static final int   HP_BAR_CORNER_RADIUS = 3;    // bar corner rounding in px, 0 = sharp rectangle
     // Color-by-fullness: continuous gradient from red (empty) through orange/yellow to green (full).
     // More stops = finer/less steppy transition, add/remove/reorder {fullnessThreshold 0..1, r, g, b}
     // rows freely, they just need ascending thresholds from 0.0 to 1.0.
@@ -599,18 +572,9 @@ public class UI {
     private static final int ACT_TITLE_FADE_OUT = 60;   // 1 sec
     private static final int ACT_TITLE_TOTAL    = ACT_TITLE_FADE_IN + ACT_TITLE_HOLD + ACT_TITLE_FADE_OUT;
 
-    private static final Color HP_BAR_BG      = new Color(50, 12, 18, 220);
     private static final Color HP_BAR_FILL    = new Color(230, 55, 70);
-    private static final Color HP_BAR_GLOW    = new Color(255, 120, 100, 140);
-    private static final Color MP_BAR_BG      = new Color(12, 16, 55, 220);
     private static final Color MP_BAR_FILL    = new Color(50, 140, 255);
-    private static final Color MP_BAR_GLOW    = new Color(110, 190, 255, 150);
-    private static final Color XP_BAR_BG      = new Color(12, 30, 12, 220);
-    private static final Color XP_BAR_FILL    = new Color(60, 220, 80);
-    private static final Color XP_BAR_GLOW    = new Color(130, 255, 140, 140);
-    private static final Color COIN_GOLD      = new Color(255, 220, 60);
     private static final Color LVL_BADGE      = new Color(255, 200, 70);
-    private static final Color DIALOGUE_NAME  = new Color(255, 215, 100);
     private static final String[] SKILL_TREE_BRANCH_NAMES = {"Warrior", "Rogue", "Arcane", "Survival"};
     private static final Color[] SKILL_TREE_BRANCH_COLORS = {
         new Color(230, 90, 80),
@@ -619,19 +583,8 @@ public class UI {
         new Color(90, 200, 130)
     };
 
-    private Font hudFont_bold15, hudFont_bold8, hudFont_bold13;
-    private Font hudFont_plain10, hudFont_bold10, hudFont_bold9, hudFont_bold22;
-    /** Prompt font ("ENTER" floating above interactables), initialized in initHudFonts(). */
-    private Font hudFont_prompt;
     private static final Stroke STROKE_1  = new Stroke(1f);
-    private static final Stroke STROKE_15 = new Stroke(1.5f);
     private static final Stroke STROKE_2  = new Stroke(2f);
-    private static final Stroke STROKE_25 = new Stroke(2.5f);
-    private static final Stroke STROKE_3  = new Stroke(3f);
-    private static final Stroke STROKE_6  = new Stroke(6f);
-    private static final Stroke STROKE_R12 = new Stroke(1.2f, Stroke.CAP_ROUND, Stroke.JOIN_ROUND);
-    private static final Stroke STROKE_R18 = new Stroke(1.8f, Stroke.CAP_ROUND, Stroke.JOIN_ROUND);
-    private static final Stroke STROKE_R28 = new Stroke(2.8f, Stroke.CAP_ROUND, Stroke.JOIN_ROUND);
 
     private final HashMap<Float, Stroke> strokeCache = new HashMap<>();
     private Stroke cachedStroke(float width) {
@@ -664,9 +617,6 @@ public class UI {
     }
     private static final Color STAT_BAR_OUTLINE = new Color(200, 200, 220, 25);
     private static final Color STAT_BAR_TIP     = new Color(255, 255, 255, 50);
-    private static final Color HUD_PANEL_BG     = new Color(6, 4, 14, 210);
-    private static final Color COIN_BORDER_CLR  = new Color(180, 140, 20);
-    private static final Color PILL_BORDER_CLR  = new Color(70, 60, 90, 70);
 
     private final HashMap<Long, Gradient> gradientCache = new HashMap<>();
     private Gradient cachedGradient(int x1, int y1, Color c1, int x2, int y2, Color c2) {
@@ -701,30 +651,6 @@ public class UI {
     private boolean[] skillTreeRevealed = new boolean[0];
     private boolean[] skillTreeCanUnlock = new boolean[0];
 
-    // atan2/cos/sin per connector is expensive. The graph layout is static (node positions
-    // never change) so we compute all endpoint/arrow geometry once and reuse it every frame.
-    private int[]   stConnLx1 = new int[0], stConnLy1 = new int[0];
-    private int[]   stConnLx2 = new int[0], stConnLy2 = new int[0];
-    private int[][] stConnArrowX = new int[0][];
-    private int[][] stConnArrowY = new int[0][];
-    private boolean[] stConnHasArrow = new boolean[0];
-    private boolean stConnGeomValid = false;
-    private int     stConnGeomScrollPx = Integer.MIN_VALUE;
-
-    private void ensureSkillTreeConnectorCache(int size) {
-        if (stConnLx1.length < size) {
-            stConnLx1 = new int[size]; stConnLy1 = new int[size];
-            stConnLx2 = new int[size]; stConnLy2 = new int[size];
-            stConnArrowX = new int[size][3]; stConnArrowY = new int[size][3];
-            stConnHasArrow = new boolean[size];
-        }
-    }
-
-    /** Call after any skill unlock to force the connector arrow cache to rebuild next frame. */
-    public void invalidateSkillTreeConnectorCache() {
-        stConnGeomValid = false;
-    }
-
     private void ensureSkillTreeCacheCapacity(int size) {
         if (skillTreeNodeX.length >= size) {
             return;
@@ -739,6 +665,10 @@ public class UI {
 
     public UI(GamePanel gp) {
         this.gp = gp;
+        hud = new PixelHud(gp);
+        character = new PixelCharacter(gp);
+        dialogueBox = new PixelDialogue(gp);
+        title = new PixelTitle(gp);
 
         Font pixelBase;
         try {
@@ -751,18 +681,6 @@ public class UI {
         }
         arial_40 = pixelBase.deriveFont(Font.PLAIN, 40);
         arial_80B = pixelBase.deriveFont(Font.BOLD, 80);
-
-        Entity heart = new OBJ_Heart(gp);
-        Hearts_Full = heart.image;
-        Hearts_Empty = heart.image1;
-
-        Entity crystal = new OBJ_ManaCrystal(gp);
-        Crystal_Full = crystal.image2;
-        Crystal_Empty = crystal.image1;
-        
-
-        Entity key = new OBJ_Key(gp);
-        Key = key.down1;
 
         try {
             titleBackgroundRaw = ResourceCache.loadImageIfPresent(getTitleScreenBackgroundImage());
@@ -778,20 +696,6 @@ public class UI {
             // Responding" for several seconds on launch.
             titleAnimFrames = new Sprite[TITLE_ANIM_FRAME_COUNT];
 
-            // Nine-slice UI panel texture (optional; drawPanel falls back to vector panels if absent).
-            uiPanelRaw = ResourceCache.loadImageIfPresent("/res/ui/UI.png");
-            if (uiPanelRaw != null) {
-                System.out.println("UI panel texture loaded (" + uiPanelRaw.nativeWidth()
-                        + "x" + uiPanelRaw.nativeHeight() + ")");
-            }
-
-            // Nine-slice button texture (optional; drawButton falls back to a vector button if absent).
-            buttonPanelRaw = ResourceCache.loadImageIfPresent("/res/ui/Button.png");
-            if (buttonPanelRaw != null) {
-                System.out.println("UI button texture loaded (" + buttonPanelRaw.nativeWidth()
-                        + "x" + buttonPanelRaw.nativeHeight() + ")");
-            }
-
             // Inventory slot-selection icon (optional; falls back to the vector cursor highlight if absent).
             selectedSlotIcon = ResourceCache.loadImageIfPresent("/res/ui/selected.png");
 
@@ -806,7 +710,6 @@ public class UI {
             e.printStackTrace();
         }
 
-        initHudFonts();
     }
 
     /** Cached font lookup â€” avoids expensive deriveFont() every frame. */
@@ -822,23 +725,8 @@ public class UI {
         return f;
     }
 
-    private void initHudFonts() {
-        // All sizes are integers, avoids sub-pixel rounding that blurs pixel fonts.
-        // At 1280-wide (sf=1.0) the sizes match the design values exactly.
-        float sf = gp.uiSf();
-        hudFont_bold15  = arial_40.deriveFont(Font.BOLD,  (float) Math.round(15f * sf));
-        hudFont_bold8   = arial_40.deriveFont(Font.BOLD,  (float) Math.round( 8f * sf));
-        hudFont_bold13  = arial_40.deriveFont(Font.BOLD,  (float) Math.round(13f * sf));
-        hudFont_plain10 = arial_40.deriveFont(Font.PLAIN, (float) Math.round(10f * sf));
-        hudFont_bold10  = arial_40.deriveFont(Font.BOLD,  (float) Math.round(10f * sf));
-        hudFont_bold9   = arial_40.deriveFont(Font.BOLD,  (float) Math.round( 9f * sf));
-        hudFont_bold22  = arial_40.deriveFont(Font.BOLD,  (float) Math.round(22f * sf));
-        hudFont_prompt  = arial_40.deriveFont(Font.BOLD,  (float) Math.round(14f * sf));
-    }
-
-    /** Rescales HUD fonts and title background when the logical resolution changes. */
+    /** Rescales the title background when the logical resolution changes. */
     public void onResolutionChanged() {
-        initHudFonts();
         fmCache.clear();
         if (titleBackgroundRaw != null) {
             titleBackground = UtilityTool.scaleImage(titleBackgroundRaw, gp.screenWidth, gp.screenHeight);
@@ -900,7 +788,7 @@ public class UI {
         }
 
         if ( gp.gameState == GamePanel.characterState ) {
-            drawCharacterScreen();
+            character.draw(g2, animTick);
             drawInventory();
         }
 
@@ -974,7 +862,6 @@ public class UI {
 
                 g2.setFont(arial_40);
                 g2.setColor(Color.white);
-                //g2.drawImage(Key, gp.tileSize/2, gp.tileSize/2, gp.tileSize, gp.tileSize);
                 //g2.drawString("x "+ gp.player.hasKey, 95, 80);
             }
     } 
@@ -1103,11 +990,6 @@ public class UI {
 
     public void drawPlayerLife() {
 
-
-        float sf = gp.screenWidth / 1280f;
-        int margin = (int)(12 * sf);
-        int barH = (int)(12 * sf);
-
         float targetLife = (float) gp.player.life / Math.max(1, gp.player.maxLife);
         float targetMana = (float) gp.player.mana / Math.max(1, gp.player.maxMana);
         float targetExp  = (gp.player.nextLevelExp > 0) ? (float) gp.player.exp / gp.player.nextLevelExp : 0;
@@ -1124,404 +1006,41 @@ public class UI {
         // own (slower) rate, reset to the pre-hit ratio in updateHpBarJuice() the instant HP drops.
         chunkLife = Math.max(targetLife, chunkLife + (smoothLife - chunkLife) * HP_CHUNK_RATE);
 
-        float pulse = fastPulse(animTick, 1);       // 0..1 slow breathe (~1 Hz at 60 UPS)
-        float hpFastPulse = fastPulse(animTick, 3); // faster pulse for HP glow
+        Color lifeColor = smoothLife < 0.3f && fastPulse(animTick, 3) > 0.5f ? PixelUi.RED : hpFullnessColor(smoothLife);
+        int shake = hpShakeStrength > 0.5f ? (hpShakeTimer / 2 % 2 == 0 ? 1 : -1) : 0;
+        hud.life(g2, smoothLife, chunkLife, smoothMana, smoothExp, lifeColor, hpFlashTimer > HP_FLASH_DURATION / 2, shake);
+        hud.pockets(g2, gp.gameState != GamePanel.playState);
 
-        int panelW = (int)(275 * sf);
-        int panelH = (int)(85 * sf);
-        drawPanel(margin, margin, panelW, panelH, THEME_HUD);
-        int accentH = (int)(2 * sf);
-        g2.setColor(cachedColor(230, 60, 80, (int)(60 + 30 * pulse)));
-        g2.fillRoundRect(margin + 4, margin, panelW - 8, accentH, 4, 4);
+        if (gp.teleportation) hud.blink(g2, readiness(gp.keyH.teleportCooldown, gp.player.getTeleportCooldownMax()));
 
-        int badgeSize = (int)(34 * sf);
-        int badgeX = margin + (int)(8 * sf);
-        int badgeY = margin + (int)(6 * sf);
-        int glowPad = (int)(3 + 2 * pulse);
-        g2.setColor(cachedColor(255, 200, 60, (int)(25 + 20 * pulse)));
-        g2.fillRoundRect(badgeX - glowPad, badgeY - glowPad, badgeSize + glowPad * 2, badgeSize + glowPad * 2, 12, 12);
-        g2.setColor(cachedColor(20, 16, 8, 240));
-        g2.fillRoundRect(badgeX, badgeY, badgeSize, badgeSize, 10, 10);
-        g2.setColor(cachedColor(255, 200, 60, (int)(100 + 40 * pulse)));
-        g2.setStroke(STROKE_15);
-        g2.drawRoundRect(badgeX, badgeY, badgeSize, badgeSize, 10, 10);
-        g2.setFont(hudFont_bold15);
-        String lvlStr = String.valueOf(gp.player.level);
-        FontMetrics fmLvl = cachedFM();
-        int lvlX = badgeX + badgeSize / 2 - fmLvl.stringWidth(lvlStr) / 2;
-        int lvlY = badgeY + badgeSize / 2 + fmLvl.getAscent() / 2 - 2;
-        g2.setColor(LVL_BADGE);
-        g2.drawString(lvlStr, lvlX, lvlY);
-        // "LV" tag
-        g2.setFont(hudFont_bold8);
-        g2.setColor(cachedColor(200, 170, 70, 180));
-        String lvLabel = "LV";
-        int lvLabelW = cachedFM().stringWidth(lvLabel);
-        g2.drawString(lvLabel, badgeX + badgeSize / 2 - lvLabelW / 2, badgeY + badgeSize + (int)(10 * sf));
-
-        int barsX = badgeX + badgeSize + (int)(12 * sf);
-        int barsY = margin + (int)(9 * sf);
-        int fullBarW = panelW - (badgeSize + (int)(34 * sf));
-        int rowH = (int)(19 * sf);
-
-        int smallIcon = (int)(14 * sf);
-        g2.drawImage(Hearts_Full, barsX, barsY, smallIcon, smallIcon);
-        int barStartX = barsX + smallIcon + (int)(4 * sf);
-        int barContentW = fullBarW - smallIcon - (int)(4 * sf);
-        drawHpBar(barStartX, barsY + (int)(1 * sf), barContentW, barH);
-        if (smoothLife < 0.3f) {
-            g2.setColor(cachedColor(255, 40, 40, (int)(40 * hpFastPulse)));
-            g2.fillRoundRect(barStartX, barsY + (int)(1 * sf), barContentW, barH, barH, barH);
-        }
-
-        int mpY = barsY + rowH;
-        g2.drawImage(Crystal_Full, barsX, mpY, smallIcon, smallIcon);
-        int mpBarH = (int)(barH * 0.85f);
-        drawStatBar(barStartX, mpY + (int)(1 * sf), barContentW, mpBarH, smoothMana, MP_BAR_BG, MP_BAR_FILL, MP_BAR_GLOW);
-
-        int xpPad = (int)(10 * sf);
-        int xpBarX = margin + xpPad;
-        int xpBarW = panelW - xpPad * 2;
-        int xpBarH = (int)(8 * sf);
-        int xpBarY = margin + panelH - xpBarH - (int)(7 * sf);
-        drawStatBar(xpBarX, xpBarY, xpBarW, xpBarH, smoothExp, XP_BAR_BG, XP_BAR_FILL, XP_BAR_GLOW);
-        g2.setFont(hudFont_bold8);
-        g2.setColor(cachedColor(120, 230, 120, (int)(170 + 40 * pulse)));
-        String xpTxt = "XP " + gp.player.exp + "/" + gp.player.nextLevelExp;
-        int xpTxtW = cachedFM().stringWidth(xpTxt);
-        g2.drawString(xpTxt, xpBarX + xpBarW / 2 - xpTxtW / 2, xpBarY - (int)(2 * sf));
-
-        int pillW = (int)(94 * sf);
-        int pillH = (int)(28 * sf);
-        int pillGap = (int)(5 * sf);
-        int pillRX = gp.screenWidth - margin - pillW;
-        int pillRY = margin;
-        int pillRound = 10;
-
-        g2.setColor(HUD_PANEL_BG);
-        g2.fillRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-        g2.setColor(cachedColor(255, 210, 50, (int)(100 + 40 * pulse)));
-        g2.fillRoundRect(pillRX, pillRY + 4, (int)(3 * sf), pillH - 8, 3, 3);
-        g2.setColor(PILL_BORDER_CLR);
-        g2.setStroke(STROKE_1);
-        g2.drawRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-        int coinIconSz = (int)(15 * sf);
-        int coinIconX = pillRX + (int)(10 * sf);
-        int coinIconY = pillRY + pillH / 2 - coinIconSz / 2;
-        g2.setColor(COIN_GOLD);
-        g2.fillOval(coinIconX, coinIconY, coinIconSz, coinIconSz);
-        g2.setColor(COIN_BORDER_CLR);
-        g2.setStroke(STROKE_1);
-        g2.drawOval(coinIconX, coinIconY, coinIconSz, coinIconSz);
-        g2.setFont(hudFont_bold13);
-        g2.setColor(COIN_GOLD);
-        String coinStr = String.valueOf(gp.player.coin);
-        int coinTxtX = pillRX + pillW - (int)(9 * sf) - cachedFM().stringWidth(coinStr);
-        g2.drawString(coinStr, coinTxtX, pillRY + pillH / 2 + cachedFM().getAscent() / 2 - 1);
-
-        // Inv/SP pills are hidden during normal play, only the coin pill above stays visible there.
-        if (gp.gameState != GamePanel.playState) {
-            pillRY += pillH + pillGap;
-            g2.setColor(HUD_PANEL_BG);
-            g2.fillRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-            g2.setColor(cachedColor(140, 160, 180, (int)(60 + 20 * pulse)));
-            g2.fillRoundRect(pillRX, pillRY + 4, (int)(3 * sf), pillH - 8, 3, 3);
-            g2.setColor(PILL_BORDER_CLR);
-            g2.setStroke(STROKE_1);
-            g2.drawRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-            g2.setFont(hudFont_plain10);
-            g2.setColor(cachedColor(160, 170, 180));
-            g2.drawString("Inv", pillRX + (int)(10 * sf), pillRY + pillH / 2 + 4);
-            String invStr = gp.player.inventory.size() + "/" + gp.player.maxInventorySize;
-            g2.setColor(cachedColor(210, 220, 230));
-            int invTxtX = pillRX + pillW - (int)(9 * sf) - cachedFM().stringWidth(invStr);
-            g2.drawString(invStr, invTxtX, pillRY + pillH / 2 + 4);
-
-            // SP pill
-            pillRY += pillH + pillGap;
-            g2.setColor(HUD_PANEL_BG);
-            g2.fillRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-            g2.setColor(cachedColor(255, 200, 60, (int)(80 + 30 * pulse)));
-            g2.fillRoundRect(pillRX, pillRY + 4, (int)(3 * sf), pillH - 8, 3, 3);
-            g2.setColor(PILL_BORDER_CLR);
-            g2.setStroke(STROKE_1);
-            g2.drawRoundRect(pillRX, pillRY, pillW, pillH, pillRound, pillRound);
-            g2.setFont(hudFont_bold10);
-            g2.setColor(cachedColor(255, 225, 120));
-            g2.drawString("SP", pillRX + (int)(10 * sf), pillRY + pillH / 2 + 4);
-            String spStr = String.valueOf(gp.player.skillPoints);
-            int spTxtX = pillRX + pillW - (int)(9 * sf) - cachedFM().stringWidth(spStr);
-            g2.drawString(spStr, spTxtX, pillRY + pillH / 2 + 4);
-        }
-
-        if (gp.teleportation) {
-            int tpX = margin;
-            int tpY = margin + panelH + (int)(8 * sf);
-            int tpW = (int)(145 * sf);
-            int tpH = (int)(24 * sf);
-            g2.setColor(HUD_PANEL_BG);
-            g2.fillRoundRect(tpX, tpY, tpW, tpH, 8, 8);
-            float tpPct = 1f - (float) gp.keyH.teleportCooldown / gp.player.getTeleportCooldownMax();
-            g2.setColor(cachedColor(80, 180, 255, (int)(50 + 40 * (tpPct >= 1f ? fastPulse(animTick, 2) : 0))));
-            g2.fillRoundRect(tpX, tpY + 3, (int)(3 * sf), tpH - 6, 3, 3);
-            g2.setColor(PILL_BORDER_CLR);
-            g2.setStroke(STROKE_1);
-            g2.drawRoundRect(tpX, tpY, tpW, tpH, 8, 8);
-
-            int barX = tpX + (int)(8 * sf);
-            int barY = tpY + tpH / 2 + (int)(1 * sf);
-            int barW2 = tpW - (int)(16 * sf);
-            int barH2 = (int)(5 * sf);
-            g2.setColor(cachedColor(15, 25, 45, 210));
-            g2.fillRoundRect(barX, barY, barW2, barH2, barH2, barH2);
-            int fillW2 = (int)(barW2 * tpPct);
-            if (fillW2 > 0) {
-                Color tpFill = tpPct >= 1f ? cachedColor(80, 200, 255) : cachedColor(50, 110, 170);
-                g2.setColor(tpFill);
-                g2.fillRoundRect(barX, barY, fillW2, barH2, barH2, barH2);
-                if (tpPct >= 1f) {
-                    g2.setColor(cachedColor(160, 230, 255, (int)(60 + 40 * fastPulse(animTick, 2))));
-                    g2.fillRoundRect(barX, barY, fillW2, barH2 / 2, barH2, barH2);
-                }
-            }
-            g2.setFont(hudFont_bold9);
-            g2.setColor(tpPct >= 1f ? cachedColor(130, 220, 255, (int)(200 + 55 * fastPulse(animTick, 2))) : cachedColor(90, 110, 140));
-            g2.drawString(tpPct >= 1f ? "BLINK  READY" : "BLINK", tpX + (int)(9 * sf), tpY + tpH / 2 - (int)(1 * sf));
-        }
-
-        int abW = (int)(168 * sf);
-        int abH = (int)(20 * sf);
-        int abGap = (int)(6 * sf);
-        int abX = margin;
-        int abY = gp.screenHeight - margin - abH;
-
-        if (gp.player.overdriveUnlocked) {
-            drawAbilityBar(abX, abY, abW, abH,
-                "Overdrive",
-                true,
-                gp.player.getOverdriveCooldown(),
-                gp.player.getOverdriveCooldownMax(),
-                cachedColor(255, 150, 90));
-            abY -= abH + abGap;
-        }
-
-        if (gp.player.frostNovaUnlocked) {
-            drawAbilityBar(abX, abY, abW, abH,
-                "Frost Nova",
-                true,
-                gp.player.getFrostNovaCooldown(),
-                gp.player.getFrostNovaCooldownMax(),
-                cachedColor(145, 210, 255));
-            abY -= abH + abGap;
-        }
-
-        if (gp.player.voidSnareUnlocked) {
-            drawAbilityBar(abX, abY, abW, abH,
-                "Void Snare",
-                true,
-                gp.player.getVoidSnareCooldown(),
-                gp.player.getVoidSnareCooldownMax(),
-                cachedColor(160, 125, 255));
-            abY -= abH + abGap;
-        }
-
-        if (gp.player.shockwaveUnlocked) {
-            drawAbilityBar(abX, abY, abW, abH,
-                "Shockwave",
-                true,
-                gp.player.getShockwaveCooldown(),
-                gp.player.getShockwaveCooldownMax(),
-                cachedColor(255, 185, 95));
-        }
+        int row = 0;
+        if (gp.player.overdriveUnlocked)
+            hud.skill(g2, row++, "Overdrive", readiness(gp.player.getOverdriveCooldown(), gp.player.getOverdriveCooldownMax()), cachedColor(255, 150, 90));
+        if (gp.player.frostNovaUnlocked)
+            hud.skill(g2, row++, "Frost Nova", readiness(gp.player.getFrostNovaCooldown(), gp.player.getFrostNovaCooldownMax()), cachedColor(145, 210, 255));
+        if (gp.player.voidSnareUnlocked)
+            hud.skill(g2, row++, "Void Snare", readiness(gp.player.getVoidSnareCooldown(), gp.player.getVoidSnareCooldownMax()), cachedColor(178, 148, 255));
+        if (gp.player.shockwaveUnlocked)
+            hud.skill(g2, row, "Shockwave", readiness(gp.player.getShockwaveCooldown(), gp.player.getShockwaveCooldownMax()), cachedColor(255, 185, 95));
     }
 
-    private void drawAbilityBar(int x, int y, int w, int h, String name, boolean unlocked, int cooldown, int maxCooldown, Color accent) {
-        g2.setColor(HUD_PANEL_BG);
-        g2.fillRoundRect(x, y, w, h, 8, 8);
-        float abPulse = fastPulse(animTick, 2);
-        boolean ready = unlocked && cooldown <= 0;
-        g2.setColor(cachedColor(accent.getRed(), accent.getGreen(), accent.getBlue(),
-                (int)(ready ? 90 + 50 * abPulse : 50)));
-        g2.fillRoundRect(x, y + 3, 3, h - 6, 3, 3);
-        g2.setColor(PILL_BORDER_CLR);
-        g2.setStroke(STROKE_1);
-        g2.drawRoundRect(x, y, w, h, 8, 8);
-
-        float pct;
-        if (!unlocked) {
-            pct = 0f;
-        } else if (maxCooldown <= 0) {
-            pct = 1f;
-        } else {
-            pct = 1f - (float) cooldown / maxCooldown;
-        }
-        pct = Math.max(0f, Math.min(1f, pct));
-
-        int barX = x + 6;
-        int barY = y + h / 2 + 1;
-        int barW = w - 12;
-        int barH = Math.max(4, h / 3);
-        g2.setColor(cachedColor(15, 12, 25, 200));
-        g2.fillRoundRect(barX, barY, barW, barH, 6, 6);
-        int fillW = (int)(barW * pct);
-        if (fillW > 0) {
-            Color fill = unlocked ? accent : cachedColor(60, 60, 70);
-            g2.setColor(fill);
-            g2.fillRoundRect(barX, barY, fillW, barH, 6, 6);
-            if (pct >= 1f) {
-                g2.setColor(cachedColor(accent.getRed(), accent.getGreen(), accent.getBlue(), (int)(60 + 40 * abPulse)));
-                g2.fillRoundRect(barX, barY, fillW, barH / 2, 6, 6);
-            }
-        }
-
-        g2.setFont(hudFont_bold10);
-        if (!unlocked) {
-            g2.setColor(cachedColor(100, 95, 90));
-            g2.drawString(name + " (locked)", x + 8, y + h - 9);
-        } else {
-            g2.setColor(pct >= 1f ? cachedColor(
-                Math.min(255, accent.getRed() + 40),
-                Math.min(255, accent.getGreen() + 40),
-                Math.min(255, accent.getBlue() + 40),
-                (int)(200 + 55 * abPulse)) : cachedColor(180, 175, 165));
-            g2.drawString(pct >= 1f ? name + "  READY" : name, x + 8, y + h - 9);
-        }
+    /** 0 = just used, 1 = ready again. */
+    private static float readiness(int cooldown, int max) {
+        return max <= 0 || cooldown <= 0 ? 1f : Math.max(0f, 1f - (float) cooldown / max);
     }
 
-    /** Draws a smooth stat bar with modern glow and highlight. */
-    /**
-     * HP bar specifically (MP/XP still use the plain drawStatBar below): draws the trailing damage
-     * chunk behind the main fill, colors the fill by current fullness (green->yellow->red), and
-     * applies the on-hit flash overlay + a small shake to the bar's own position. All tunables live
-     * in the HP_* constants near the top of this class.
-     */
-    private void drawHpBar(int x, int y, int w, int h) {
-        // Shake only this bar, not the whole HUD/world, a tiny random jitter around (x, y) that
-        // decays via hpShakeStrength (updated once per tick in updateHpBarJuice()).
-        int shakeX = hpShakeStrength > 0.05f ? (int) ((Math.random() * 2 - 1) * hpShakeStrength) : 0;
-        int shakeY = hpShakeStrength > 0.05f ? (int) ((Math.random() * 2 - 1) * hpShakeStrength) : 0;
-        int bx = x + shakeX, by = y + shakeY;
-        int r = HP_BAR_CORNER_RADIUS;
-
-        g2.setColor(HP_BAR_BG);
-        g2.fillRoundRect(bx, by, w, h, r, r);
-
-        // Trailing chunk first (drawn wider, sits behind/under the main fill since it's always >= it).
-        int chunkW = (int) ((w - 2) * Math.max(0f, Math.min(1f, chunkLife)));
-        if (chunkW > 0) {
-            g2.setColor(HP_CHUNK_COLOR);
-            g2.fillRoundRect(bx + 1, by + 1, chunkW, h - 2, r, r);
-        }
-
-        float pct = Math.max(0f, Math.min(1f, smoothLife));
-        int fillW = (int) ((w - 2) * pct);
-        if (fillW > 0) {
-            Color fill = hpFullnessColor(pct);
-            g2.setColor(fill);
-            g2.fillRoundRect(bx + 1, by + 1, fillW, h - 2, r, r);
-        }
-
-        if (hpFlashTimer > 0) {
-            int flashAlpha = (int) (HP_FLASH_COLOR.getAlpha() * (hpFlashTimer / (float) HP_FLASH_DURATION));
-            g2.setColor(cachedColor(HP_FLASH_COLOR.getRed(), HP_FLASH_COLOR.getGreen(), HP_FLASH_COLOR.getBlue(), flashAlpha));
-            g2.fillRoundRect(bx + 1, by + 1, Math.max(fillW, 0), h - 2, r, r);
-        }
-
-        g2.setColor(STAT_BAR_OUTLINE);
-        g2.setStroke(STROKE_1);
-        g2.drawRoundRect(bx, by, w, h, r, r);
-    }
-
-    private void drawStatBar(int x, int y, int w, int h, float pct, Color bg, Color fill, Color glow) {
-        pct = Math.max(0f, Math.min(1f, pct));
-        int r = HP_BAR_CORNER_RADIUS; // same slight-bevel rectangle style as the HP bar, not a pill
-        g2.setColor(bg);
-        g2.fillRoundRect(x, y, w, h, r, r);
-        int fillW = (int)((w - 2) * pct);
-        if (fillW > 0) {
-            g2.setColor(fill);
-            g2.fillRoundRect(x + 1, y + 1, fillW, h - 2, r, r);
-            // Top highlight (simulate light reflection)
-            g2.setColor(glow);
-            g2.fillRoundRect(x + 1, y + 1, fillW, Math.max(2, (h - 2) / 3), r, r);
-            if (fillW > 4) {
-                int tipW = Math.min(6, fillW / 3);
-                g2.setColor(STAT_BAR_TIP);
-                g2.fillRoundRect(x + 1 + fillW - tipW, y + 1, tipW, h - 2, r, r);
-            }
-        }
-        g2.setColor(STAT_BAR_OUTLINE);
-        g2.setStroke(STROKE_1);
-        g2.drawRoundRect(x, y, w, h, r, r);
-    }
     public void drawMessage() {
-
-    g2.setFont(hudFont_bold22);
-    int totalHeight = 0;
-
-    for (int i = 0; i < message.size(); i++) {
-
-        if (message.get(i) != null) {
-
+        int top = 0;
+        for (int i = 0; i < message.size(); i++) {
             int count = messageCounter.get(i) + 1;
             messageCounter.set(i, count);
+            int duration = messageDuration.get(i), leaving = count - (duration - 40);
 
-            int dur = messageDuration.get(i);
-            int fadeStart = dur - 40;
+            // Slide in over 12 frames, slide back out over the last 40.
+            float t = count < 12 ? 1f - count / 12f : leaving > 0 ? Math.min(1f, leaving / 40f) : 0f;
+            top += hud.message(g2, message.get(i), messageColor.get(i), messageIcon.get(i), top, t * t);
 
-            // Alpha: full 0-fadeStart, fade fadeStart-dur
-            int alpha = 255;
-            if (count > fadeStart) {
-                alpha = 255 - (int)((count - fadeStart) * (255.0 / 40));
-                if (alpha < 0) alpha = 0;
-            }
-
-            // Slide from left: ease-out over first 12 frames, ease-in slide out over last 40
-            int slideOffset = 0;
-            if (count < 12) {
-                float t = count / 12f;
-                slideOffset = (int)((1 - t * t) * 200);
-            } else if (count > fadeStart) {
-                float t = (count - fadeStart) / 40f;
-                slideOffset = (int)(t * t * 200);
-            }
-
-            String txt = message.get(i);
-            int txtW = cachedFM().stringWidth(txt);
-            Sprite icon = messageIcon.get(i);
-            int iconSpace = icon != null ? 28 : 0;
-            int pillW = txtW + iconSpace + 24;
-            int pillH = 34; // fixed: renders into tempScreen which is always 768px tall
-
-            // Position: left side, roughly 39% down the screen (sf-safe reference point)
-            int px = 16 - slideOffset;
-            int py = (int)(gp.screenHeight * 0.39f) + totalHeight;
-
-            Color baseColor = messageColor.get(i);
-
-            // Pill background
-            g2.setColor(cachedColor(10, 8, 6, (int)(alpha * 0.7f)));
-            g2.fillRoundRect(px, py, pillW, pillH, 12, 12);
-
-            g2.setColor(cachedColor(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), alpha));
-            g2.fillRoundRect(px, py, 3, pillH, 3, 3);
-
-            if (icon != null) {
-                g2.setAlpha(Math.max(0f, Math.min(1f, alpha / 255f)));
-                g2.drawImage(icon, px + 14, py + 3, 24, 24);
-                g2.setAlpha(1f);
-            }
-
-            g2.setColor(cachedColor(0, 0, 0, alpha));
-            g2.drawString(txt, px + 14 + iconSpace + 1, py + 23);
-
-            g2.setColor(cachedColor(baseColor.getRed(), baseColor.getGreen(), baseColor.getBlue(), alpha));
-            g2.drawString(txt, px + 14 + iconSpace, py + 22);
-
-            totalHeight += pillH + 6;
-
-            // Remove after dur frames
-            if (count > dur) {
+            if (count > duration) {
                 message.remove(i);
                 messageCounter.remove(i);
                 messageColor.remove(i);
@@ -1531,7 +1050,6 @@ public class UI {
             }
         }
     }
-}
 
     /** Clear all pending HUD notification messages (e.g. on New Game start). */
     public void clearMessages() {
@@ -1541,6 +1059,9 @@ public class UI {
         messageIcon.clear();
         messageDuration.clear();
     }
+
+    /** Small panel under the coins naming the current quest and what to do next. */
+    public void drawQuestTracker(GdxRenderer g2, String name, String detail) { hud.quest(g2, name, detail); }
 
     private int promptBobCounter = 0;
 
@@ -1559,31 +1080,9 @@ public class UI {
         int screenX = target.worldX - gp.getCamWorldX() + gp.player.screenX;
         int screenY = target.worldY - gp.getCamWorldY() + gp.player.screenY;
 
-        g2.setFont(hudFont_prompt);
-        FontMetrics fm = cachedFM(hudFont_prompt);
-        int textW = fm.stringWidth(text);
-        int textH = fm.getHeight();
-
         int entityW = (target.solidArea.width  > 0) ? target.solidArea.width  : gp.tileSize;
         int entityH = (target.solidArea.height > 0) ? target.solidArea.height : gp.tileSize;
-
-        int px = screenX + target.solidArea.x + entityW / 2 - (textW + 24) / 2;
-        int py = screenY + target.solidArea.y + entityH / 2 - (textH + 8) / 2 + bob;
-
-        int pillW = textW + 24;
-        int pillH = textH + 8;
-
-        g2.setColor(cachedColor(10, 8, 6, 200));
-        g2.fillRoundRect(px, py, pillW, pillH, 10, 10);
-
-        g2.setColor(cachedColor(200, 190, 170, 160));
-        g2.drawRoundRect(px, py, pillW, pillH, 10, 10);
-
-        g2.setColor(cachedColor(0, 0, 0, 200));
-        g2.drawString(text, px + 13, py + textH + 1);
-
-        g2.setColor(cachedColor(240, 230, 210, 255));
-        g2.drawString(text, px + 12, py + textH);
+        hud.prompt(g2, text, screenX + target.solidArea.x + entityW / 2, screenY + target.solidArea.y + entityH / 2 + bob);
     }
 
     /**
@@ -1605,9 +1104,12 @@ public class UI {
 
     public void drawTitleScreen() {
 
-        loadNextTitleAnimFrames();
+        boolean live = gp.titleScene.isLive(); // the world is already drawn behind us
+        if (!live) loadNextTitleAnimFrames();
 
-        if (titleAnimLoadedCount > 0) {
+        if (live) {
+            // nothing to paint
+        } else if (titleAnimLoadedCount > 0) {
             int frame = (animTick / TITLE_ANIM_TICKS_PER_FRAME) % titleAnimLoadedCount;
             Sprite sprite = titleAnimFrames[frame];
             if (sprite != null) g2.drawImage(sprite, 0, 0, gp.screenWidth, gp.screenHeight);
@@ -1618,197 +1120,8 @@ public class UI {
             g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
         }
 
-        if(titleScreenState == 0) {
-            float pulse = fastPulse(animTick, 1); // 0.0 .. 1.0
-
-            int vigTop = gp.screenHeight - 380;
-            g2.setColor(cachedColor(3, 1, 12, 0)); // TODO(gfx): gradient
-            g2.fillRect(0, vigTop, gp.screenWidth, 380);
-
-            g2.setFont(cachedFont(Font.BOLD, 72F));
-            String text = "Echoes of the Heir";
-            FontMetrics titleFM = cachedFM();
-            int tw = titleFM.stringWidth(text);
-            int tx = (gp.screenWidth - tw) / 2;
-            int ty = titleFM.getAscent() + 12;
-            g2.setColor(cachedColor(22, 4, 48, 218));
-            g2.drawString(text, tx + 3, ty + 3);
-            g2.setColor(cachedColor(248, 238, 214)); // TODO(gfx): gradient
-            g2.drawString(text, tx, ty);
-
-            int ruleY = ty + titleFM.getDescent() + 6;
-            int cxHalf = gp.screenWidth / 2;
-            g2.setFont(cachedFont(Font.PLAIN, 17F));
-            int symAlpha = (int)(115 + pulse * 110);
-            g2.setColor(cachedColor(215, 168, 60, symAlpha));
-            String sym = "\u2726"; // âœ¦  four-pointed star
-            int symW = cachedFM().stringWidth(sym);
-            int symX = cxHalf - symW / 2;
-            g2.drawString(sym, symX, ruleY + 7);
-            g2.setStroke(STROKE_1);
-            g2.setColor(cachedColor(182, 143, 66, 0)); // TODO(gfx): gradient
-            g2.drawLine(tx, ruleY, symX - 6, ruleY);
-            g2.setColor(cachedColor(182, 143, 66, 168)); // TODO(gfx): gradient
-            g2.drawLine(symX + symW + 6, ruleY, tx + tw, ruleY);
-
-            g2.setFont(cachedFont(Font.PLAIN, 19F));
-            String sub = "The Canvas Realm Awaits";
-            int sw = cachedFM().stringWidth(sub);
-            int subX = (gp.screenWidth - sw) / 2;
-            int subY = ruleY + 26;
-            g2.setColor(cachedColor(10, 2, 28, 210));
-            g2.drawString(sub, subX + 2, subY + 2);
-            g2.setColor(cachedColor(195, 162, 232, 240));
-            g2.drawString(sub, subX, subY);
-
-            int spriteSize = (int)(gp.tileSize * 2.5f);
-            int sx = gp.screenWidth / 2 - spriteSize / 2;
-            int sy = (int)(gp.screenHeight * 0.335f);
-            int haloA = (int)(14 + pulse * 20);
-            g2.setColor(cachedColor(235, 205, 128, haloA));
-            g2.fillOval(sx - 24, sy + spriteSize - 20, spriteSize + 48, 30);
-            g2.drawImage(gp.player.down1, sx, sy, spriteSize, spriteSize);
-
-            java.util.List<MenuItem> menuItems = titleMenu().items();
-            int menuStartY = (int)(gp.screenHeight * 0.77f);
-            g2.setFont(cachedFont(Font.BOLD, 27F));
-
-            // Arrow nudge: 0→1→2→1→0 pixel slide, period ~1.2s at 60ups
-            int arrowNudge = (int)(Math.sin(animTick * 0.09) * 2.0);
-            int arrowAlpha = (int)(210 + pulse * 45);
-
-            // Record a full-width hitbox per row so mouse hover/click (MouseHandler) matches the rows.
-            titleMenu().beginRects();
-
-            for (int i = 0; i < menuItems.size(); i++) {
-                int iy = menuStartY + i * 40;
-                titleMenu().recordRect(0, iy - 24, gp.screenWidth, 40);
-                boolean sel = (commandNum == i);
-                text = menuItems.get(i).label;
-                tw = cachedFM().stringWidth(text);
-                tx = (gp.screenWidth - tw) / 2;
-
-                if (sel) {
-                    g2.setColor(cachedColor(255, 255, 255, 255));
-                    g2.drawString(text, tx, iy);
-
-                    // Pixel-perfect right-pointing arrow (tip points RIGHT toward text).
-                    // Drawn as 7 rows; widths: 1,2,3,4,3,2,1 blocks.
-                    // Base (left edge) is fixed; tip = base + maxWidth on the centre row.
-                    // p=3: each logical pixel is a 3x3 square for a clean chunky look.
-                    int p = 3;
-                    int rows = 7;
-                    FontMetrics fm = cachedFM();
-                    int textMidY = iy - fm.getAscent() / 2;
-                    int arrowTopY = textMidY - (rows * p) / 2;
-                    // tipX is the rightmost edge of the arrow (the point), sits just left of text
-                    int tipX = tx - 14 + arrowNudge;
-                    g2.setColor(cachedColor(255, 255, 255, arrowAlpha));
-                    for (int r = 0; r < rows; r++) {
-                        int w = Math.min(r, rows - 1 - r) + 1; // 1,2,3,4,3,2,1
-                        int rowY = arrowTopY + r * p;
-                        // All rows anchored to tipX on the right; extend leftward by w blocks
-                        int rowX = tipX - w * p;
-                        g2.fillRect(rowX, rowY, w * p, p);
-                    }
-                } else {
-                    g2.setColor(cachedColor(180, 175, 165, 160));
-                    g2.drawString(text, tx, iy);
-                }
-            }
-            // Username input box, top-right corner of title screen
-            {
-                float pulse2 = fastPulse(animTick, 2);
-                int boxW = usernameBoxW(), boxH = usernameBoxH();
-                int boxX = usernameBoxX();
-                int boxY = usernameBoxY();
-                int boxRound = 8;
-                boolean needsUsername = playerUsername.isBlank();
-                boolean nagging = usernameNagTimer > 0;
-
-                // Background panel
-                g2.setColor(cachedColor(6, 4, 14, 200));
-                g2.fillRoundRect(boxX, boxY, boxW, boxH, boxRound, boxRound);
-
-                // Border, highlighted when focused, flashes red when the player tried to proceed
-                // without a name (nagging), pulses amber when empty to invite the very first tap.
-                if (nagging) {
-                    int bordA = (int)(180 + fastPulse(animTick, 6) * 75);
-                    g2.setColor(cachedColor(235, 60, 60, bordA));
-                } else if (usernameFieldFocused) {
-                    int bordA = (int)(160 + pulse2 * 80);
-                    g2.setColor(cachedColor(232, 52, 118, bordA));
-                } else if (needsUsername) {
-                    int bordA = (int)(120 + pulse2 * 90);
-                    g2.setColor(cachedColor(235, 190, 60, bordA));
-                } else {
-                    g2.setColor(cachedColor(90, 80, 110, 160));
-                }
-                g2.setStroke(STROKE_15);
-                g2.drawRoundRect(boxX, boxY, boxW, boxH, boxRound, boxRound);
-
-                // Label
-                g2.setFont(cachedFont(Font.PLAIN, 11F));
-                g2.setColor(cachedColor(160, 145, 200, 180));
-                g2.drawString("USERNAME (required)", boxX + 8, boxY - 3);
-
-                // Text content + cursor
-                g2.setFont(cachedFont(Font.BOLD, 13F));
-                String display = playerUsername.isEmpty() && !usernameFieldFocused ? "Click to set name" : playerUsername;
-                Color textCol = playerUsername.isEmpty()
-                        ? cachedColor(120, 110, 140, 140)
-                        : cachedColor(230, 220, 255);
-                g2.setColor(textCol);
-                int textX = boxX + 10;
-                int textY = boxY + boxH / 2 + cachedFM().getAscent() / 2 - 2;
-                g2.drawString(display, textX, textY);
-
-                // Blinking cursor when focused
-                if (usernameFieldFocused && (animTick / 20) % 2 == 0) {
-                    int cursorX = textX + cachedFM().stringWidth(playerUsername);
-                    g2.setColor(cachedColor(232, 52, 118, 220));
-                    g2.setStroke(STROKE_15);
-                    g2.drawLine(cursorX + 2, boxY + 6, cursorX + 2, boxY + boxH - 6);
-                }
-
-                // Hint below box
-                g2.setFont(cachedFont(Font.PLAIN, 11F));
-                g2.setColor(nagging ? cachedColor(235, 90, 90, 220) : cachedColor(100, 92, 120, 140));
-                String hint = nagging ? "Set a username first!"
-                        : usernameFieldFocused ? "Press ENTER or ESC to confirm"
-                        : "Tap here or press U to edit";
-                g2.drawString(hint, boxX, boxY + boxH + 13);
-            }
-
-            g2.setFont(cachedFont(Font.PLAIN, 14F));
-            g2.setColor(cachedColor(108, 98, 78, 160));
-            g2.drawString("[I] Info & Update Log", 22, gp.screenHeight - 22);
-            String ver = Config.getVersionString();
-            int vw = cachedFM().stringWidth(ver);
-            g2.drawString(ver, gp.screenWidth - vw - 22, gp.screenHeight - 22);
-
-            // CONTINUE loading overlay: a dim scrim + centered status while the save loads (the load
-            // runs on a worker thread, so the title keeps rendering). continueStatusMessage is
-            // "Loading…" during the load and an error line if it failed.
-            if (continueLoading || !continueStatusMessage.isEmpty()) {
-                g2.setColor(cachedColor(0, 0, 0, 150));
-                g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-
-                g2.setFont(cachedFont(Font.BOLD, 30F));
-                // Animated ellipsis on the base "Loading" so it reads as active, not frozen.
-                String msg = continueStatusMessage;
-                if (continueLoading && msg.startsWith("Loading")) {
-                    int dots = (int)((animTick / 20) % 4);
-                    msg = "Loading" + "...".substring(0, dots);
-                }
-                int mw = cachedFM().stringWidth(msg);
-                int mx = (gp.screenWidth - mw) / 2;
-                int my = gp.screenHeight / 2;
-                g2.setColor(cachedColor(0, 0, 0, 180));
-                g2.drawString(msg, mx + 2, my + 2);
-                g2.setColor(cachedColor(255, 230, 150));
-                g2.drawString(msg, mx, my);
-            }
+        if (titleScreenState == 0) {
+            title.draw(g2, this, animTick);
         }
         else if ( titleScreenState == 1) {
 
@@ -1816,31 +1129,22 @@ public class UI {
             int px = (gp.screenWidth - panelW) / 2;
             int py = (gp.screenHeight - panelH) / 2;
 
-            g2.setColor(cachedColor(15, 12, 20, 230));
-            g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-            g2.setColor(cachedColor(180, 150, 80, 100));
-            g2.setStroke(STROKE_2);
-            g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+            drawSubWindow(px, py, panelW, panelH);
 
-            g2.setFont(cachedFont(Font.BOLD, 34F));
-            g2.setColor(cachedColor(255, 220, 100));
+            g2.setFont(cachedFont(Font.PLAIN, 32F));
+            g2.setColor(WOOD.gold());
             String text = "Choose Your Class";
             int tw = cachedFM().stringWidth(text);
             g2.drawString(text, px + (panelW - tw) / 2, py + 48);
 
-            g2.setColor(cachedColor(120, 100, 60, 80));
-            g2.drawLine(px + 30, py + 62, px + panelW - 30, py + 62);
+            drawRule(px + 30, py + 62, panelW - 60);
 
             // Class options, labels come from classMenu() (declared once); the desc/color
             // presentation stays here, keyed by row index. Item 3 is the "Back" row.
             java.util.List<MenuItem> classItems = classMenu().items();
             String[] classes = {classItems.get(0).label, classItems.get(1).label, classItems.get(2).label};
             String[] descs = {"High HP, Strong defense", "Fast attacks, High crit", "Powerful magic, High mana"};
-            Color[] classColors = {
-                cachedColor(220, 80, 60),
-                cachedColor(80, 180, 220),
-                cachedColor(160, 80, 220)
-            };
+            Color[] classColors = { SKILL_TREE_BRANCH_COLORS[0], SKILL_TREE_BRANCH_COLORS[1], SKILL_TREE_BRANCH_COLORS[2] };
 
             int optY = py + 85;
             int optW = panelW - 60;
@@ -1856,42 +1160,26 @@ public class UI {
                 boolean sel = (commandNum == i);
                 classMenu().recordRect(optX, oy, optW, optH);
 
-                if (sel) {
-                    g2.setColor(cachedColor(classColors[i].getRed(), classColors[i].getGreen(), classColors[i].getBlue(), 25));
-                    g2.fillRoundRect(optX - 4, oy - 4, optW + 8, optH + 8, 14, 14);
-                    g2.setColor(cachedColor(classColors[i].getRed(), classColors[i].getGreen(), classColors[i].getBlue(), 60));
-                    g2.fillRoundRect(optX, oy, optW, optH, 12, 12);
-                    g2.setColor(classColors[i]);
-                    g2.setStroke(STROKE_2);
-                    g2.drawRoundRect(optX, oy, optW, optH, 12, 12);
-                    // Left accent
-                    g2.fillRoundRect(optX, oy + 8, 3, optH - 16, 2, 2);
-                } else {
-                    g2.setColor(cachedColor(30, 25, 40, 140));
-                    g2.fillRoundRect(optX, oy, optW, optH, 12, 12);
-                    g2.setColor(cachedColor(60, 55, 70, 60));
-                    g2.setStroke(STROKE_1);
-                    g2.drawRoundRect(optX, oy, optW, optH, 12, 12);
-                }
+                drawButton(optX, oy, optW, optH, sel);
 
-                // No leading icon (was "⚔"/"☠"/"✳"): Pixeloid Sans has no glyph for any of them and
-                // drawString silently rendered a tofu box, same issue fixed elsewhere in this file.
-                // The colored border/left-accent bar above already marks the selected class.
-                g2.setFont(cachedFont(sel ? Font.BOLD : Font.PLAIN, 24F));
-                g2.setColor(sel ? Color.WHITE : cachedColor(170, 160, 145));
-                g2.drawString(classes[i], optX + 20, oy + 28);
+                g2.setColor(classColors[i]);
+                g2.fillRect(optX + 12, oy + 12, 6, optH - 24);
 
-                g2.setFont(cachedFont(Font.PLAIN, 14F));
-                g2.setColor(sel ? cachedColor(200, 190, 170) : cachedColor(120, 115, 105));
-                g2.drawString(descs[i], optX + 20, oy + 48);
+                g2.setFont(cachedFont(Font.PLAIN, 32F));
+                g2.setColor(sel ? Color.WHITE : WOOD.dim());
+                g2.drawString(classes[i], optX + 30, oy + 30);
+
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(sel ? WOOD.text() : WOOD.dim());
+                g2.drawString(descs[i], optX + 30, oy + 51);
             }
 
             int backY = optY + 3 * (optH + 14) + 10;
             boolean backSel = (commandNum == 3);
-            g2.setFont(cachedFont(Font.BOLD, 20F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             text = "Back";
             tw = cachedFM().stringWidth(text);
-            Color backCol = backSel ? cachedColor(255, 220, 100) : cachedColor(120, 115, 105);
+            Color backCol = backSel ? WOOD.gold() : WOOD.dim();
             g2.setColor(backCol);
             // Selection arrow instead of a leading "\u2190": see drawSelectionArrow's doc for why.
             if (backSel && hasSelectionArrow()) {
@@ -1908,9 +1196,9 @@ public class UI {
             // Back hitbox spans the panel width, centered on the text baseline (matches its click area).
             classMenu().recordRect(optX, backY - 20, optW, 30);
 
-            g2.setFont(cachedFont(Font.PLAIN, 13F));
-            g2.setColor(cachedColor(100, 95, 85));
-            String hint = "[W/S] Navigate    [Enter] Select";
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
+            String hint = "W/S: Choose   Enter: Select";
             int hw = cachedFM().stringWidth(hint);
             g2.drawString(hint, px + (panelW - hw) / 2, py + panelH - 15);
         }
@@ -1920,46 +1208,26 @@ public class UI {
             int px = (gp.screenWidth - panelW) / 2;
             int py = (gp.screenHeight - panelH) / 2;
 
-            g2.setColor(cachedColor(15, 12, 22, 235));
-            g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-            g2.setColor(cachedColor(100, 140, 180, 80));
-            g2.setStroke(STROKE_2);
-            g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+            drawSubWindow(px, py, panelW, panelH);
 
-            g2.setFont(cachedFont(Font.BOLD, 30F));
-            g2.setColor(cachedColor(120, 180, 255));
-            String text = "Update Log  \u2022  " + Config.getVersionString();
+            g2.setFont(cachedFont(Font.PLAIN, 32F));
+            g2.setColor(WOOD.gold());
+            String text = "Update Log  " + Config.getVersionString();
             int tw = cachedFM().stringWidth(text);
             g2.drawString(text, px + (panelW - tw) / 2, py + 42);
 
-            g2.setColor(cachedColor(100, 140, 180, 0)); // TODO(gfx): gradient
-            g2.drawLine(px + 40, py + 55, px + panelW / 2, py + 55);
-            g2.setColor(cachedColor(100, 140, 180, 120)); // TODO(gfx): gradient
-            g2.drawLine(px + panelW / 2, py + 55, px + panelW - 40, py + 55);
+            drawRule(px + 40, py + 55, panelW - 80);
 
-            String[][] entries = {
-                {"\u2726", "New map system with TMX loading"},
-                {"\u2694", "Combat: Dodge roll, 3-hit combos"},
-                {"\u2620", "New enemy: Skeleton Archer"},
-                {"\u2605", "Level-up stat selection screen"},
-                {"\u2302", "Breakable pots with random loot"},
-                {"\u2611", "Quest tracking system"},
-                {"\u2694", "Teleport ability with particles"},
-                {"\u2605", "Floating damage numbers"},
-                {"\u2302", "Screen shake & hit flash FX"}
-            };
-
-            Color[] entryColors = {
-                cachedColor(255, 200, 80),
-                cachedColor(220, 90, 70),
-                cachedColor(180, 80, 200),
-                cachedColor(255, 220, 100),
-                cachedColor(100, 200, 120),
-                cachedColor(80, 180, 230),
-                cachedColor(255, 200, 80),
-                cachedColor(220, 90, 70),
-                cachedColor(255, 220, 100),
-                cachedColor(100, 200, 120)
+            String[] entries = {
+                "New map system with TMX loading",
+                "Combat: Dodge roll, 3-hit combos",
+                "New enemy: Skeleton Archer",
+                "Level-up stat selection screen",
+                "Breakable pots with random loot",
+                "Quest tracking system",
+                "Teleport ability with particles",
+                "Floating damage numbers",
+                "Screen shake & hit flash FX"
             };
 
             int entryY = py + 78;
@@ -1969,28 +1237,26 @@ public class UI {
                 int ey = entryY + i * 34;
                 if (ey > py + panelH - 70) break; // don't overflow
 
+                g2.setColor(WOOD.gold());
+                g2.fillRect(entryX, ey - 10, 6, 6);
                 g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(entryColors[i % entryColors.length]);
-                g2.drawString(entries[i][0], entryX, ey);
-
-                g2.setFont(cachedFont(Font.PLAIN, 17F));
-                g2.setColor(cachedColor(210, 205, 195));
-                g2.drawString(entries[i][1], entryX + 26, ey);
+                g2.setColor(WOOD.text());
+                g2.drawString(entries[i], entryX + 20, ey);
             }
 
             int ctrlY = py + panelH - 80;
-            g2.setColor(cachedColor(60, 55, 70, 60));
-            g2.fillRoundRect(px + 25, ctrlY, panelW - 50, 40, 10, 10);
-            g2.setFont(cachedFont(Font.BOLD, 13F));
-            g2.setColor(cachedColor(160, 155, 140));
-            g2.drawString("WASD Move | Enter Attack | Space Blink | Shift Roll | Z/X/C/V Skills", px + 40, ctrlY + 25);
+            drawButton(px + 25, ctrlY, panelW - 50, 40, false);
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
+            String keys = "WASD Move   Enter Attack   Space Blink   Shift Roll";
+            g2.drawString(keys, px + (panelW - cachedFM().stringWidth(keys)) / 2, ctrlY + 25);
 
             boolean backSel = (commandNum == 0);
-            g2.setFont(cachedFont(Font.BOLD, 20F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             text = "Back";
             tw = cachedFM().stringWidth(text);
             int backTextY = py + panelH - 18;
-            Color updateBackCol = backSel ? cachedColor(120, 180, 255) : cachedColor(100, 95, 85);
+            Color updateBackCol = backSel ? WOOD.gold() : WOOD.dim();
             g2.setColor(updateBackCol);
             // Selection arrow instead of a leading "\u2190": see drawSelectionArrow's doc for why.
             if (backSel && hasSelectionArrow()) {
@@ -2024,20 +1290,15 @@ public class UI {
         int px = (gp.screenWidth - panelW) / 2;
         int py = (gp.screenHeight - panelH) / 2;
 
-        g2.setColor(cachedColor(12, 14, 24, 235));
-        g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-        g2.setColor(cachedColor(80, 140, 200, 90));
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+        drawSubWindow(px, py, panelW, panelH);
 
-        g2.setFont(cachedFont(Font.BOLD, 32F));
-        g2.setColor(cachedColor(100, 180, 255));
-        String text = "\u2630  MULTIPLAYER";
+        g2.setFont(cachedFont(Font.PLAIN, 32F));
+        g2.setColor(WOOD.gold());
+        String text = "MULTIPLAYER";
         int tw = cachedFM().stringWidth(text);
         g2.drawString(text, px + (panelW - tw) / 2, py + 44);
 
-        g2.setColor(cachedColor(80, 120, 180, 80));
-        g2.drawLine(px + 30, py + 58, px + panelW - 30, py + 58);
+        drawRule(px + 30, py + 58, panelW - 60);
 
         ArrayList<String[]> servers = gp.serverList.getServers();
         int listStartY = py + 78;
@@ -2049,14 +1310,14 @@ public class UI {
         if (mpServerSelection >= servers.size()) scrollOffset = 0; // cursor on menu items
 
         if (servers.isEmpty()) {
-            g2.setFont(cachedFont(Font.ITALIC, 16F));
-            g2.setColor(cachedColor(120, 115, 105));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
             String empty = "No saved servers. Add one below!";
             int ew = cachedFM().stringWidth(empty);
             g2.drawString(empty, px + (panelW - ew) / 2, listStartY + 30);
         } else {
-            g2.setFont(cachedFont(Font.BOLD, 12F));
-            g2.setColor(cachedColor(100, 95, 85));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
             g2.drawString("SAVED SERVERS", entryX, listStartY - 6);
 
             for (int i = scrollOffset; i < Math.min(servers.size(), scrollOffset + maxVisible); i++) {
@@ -2064,35 +1325,20 @@ public class UI {
                 int ey = listStartY + (i - scrollOffset) * (entryH + 6);
                 boolean sel = (mpServerSelection == i);
 
-                if (sel) {
-                    g2.setColor(cachedColor(60, 100, 160, 50));
-                    g2.fillRoundRect(entryX - 4, ey - 4, entryW + 8, entryH + 8, 12, 12);
-                    g2.setColor(cachedColor(80, 150, 220, 80));
-                    g2.fillRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.setColor(cachedColor(100, 180, 255));
-                    g2.setStroke(STROKE_2);
-                    g2.drawRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.fillRoundRect(entryX, ey + 8, 3, entryH - 16, 2, 2);
-                } else {
-                    g2.setColor(cachedColor(25, 28, 40, 160));
-                    g2.fillRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.setColor(cachedColor(50, 55, 70, 60));
-                    g2.setStroke(STROKE_1);
-                    g2.drawRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                }
+                drawButton(entryX, ey, entryW, entryH, sel);
 
                 // Server name
-                g2.setFont(cachedFont(sel ? Font.BOLD : Font.PLAIN, 18F));
-                g2.setColor(sel ? Color.WHITE : cachedColor(180, 175, 160));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(sel ? Color.WHITE : WOOD.dim());
                 g2.drawString(srv[0], entryX + 16, ey + 22);
 
                 // IP:port
-                g2.setFont(cachedFont(Font.PLAIN, 13F));
-                g2.setColor(sel ? cachedColor(160, 200, 240) : cachedColor(110, 105, 95));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(sel ? WOOD.text() : WOOD.dim());
                 g2.drawString(srv[1] + ":" + srv[2], entryX + 16, ey + 40);
 
                 g2.setColor(cachedColor(80, 200, 100, sel ? 200 : 100));
-                g2.fillOval(entryX + entryW - 20, ey + entryH / 2 - 4, 8, 8);
+                g2.fillRect(entryX + entryW - 20, ey + entryH / 2 - 4, 8, 8);
             }
         }
 
@@ -2100,11 +1346,6 @@ public class UI {
         if (servers.isEmpty()) menuStartY = listStartY + 60;
 
         String[] options = {"ADD SERVER", "DIRECT CONNECT", "BACK"};
-        Color[] optColors = {
-            cachedColor(80, 200, 120),
-            cachedColor(100, 180, 255),
-            cachedColor(180, 160, 120)
-        };
         int optH = 38;
         int optW = panelW - 100;
         int optX = px + 50;
@@ -2114,42 +1355,28 @@ public class UI {
             int oy = menuStartY + i * (optH + 8);
             boolean sel = (mpServerSelection == idx);
 
-            if (sel) {
-                g2.setColor(cachedColor(optColors[i].getRed(), optColors[i].getGreen(), optColors[i].getBlue(), 20));
-                g2.fillRoundRect(optX - 4, oy - 3, optW + 8, optH + 6, 12, 12);
-                g2.setColor(cachedColor(optColors[i].getRed(), optColors[i].getGreen(), optColors[i].getBlue(), 50));
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
-                g2.setColor(optColors[i]);
-                g2.setStroke(STROKE_2);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-            } else {
-                g2.setColor(cachedColor(20, 22, 35, 140));
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
-                g2.setColor(cachedColor(50, 50, 65, 60));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-            }
+            drawButton(optX, oy, optW, optH, sel);
 
-            g2.setFont(cachedFont(Font.BOLD, 18F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             text = options[i];
             tw = cachedFM().stringWidth(text);
-            g2.setColor(sel ? optColors[i] : cachedColor(140, 135, 120));
+            g2.setColor(sel ? WOOD.gold() : WOOD.dim());
             g2.drawString(text, optX + (optW - tw) / 2, oy + optH / 2 + 6);
         }
 
         if (gp.mpClient != null && !gp.mpClient.connectionStatus.isEmpty()) {
-            g2.setFont(cachedFont(Font.ITALIC, 14F));
-            g2.setColor(cachedColor(255, 200, 80, 200));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.gold());
             String status = gp.mpClient.connectionStatus;
             int sw = cachedFM().stringWidth(status);
             g2.drawString(status, px + (panelW - sw) / 2, py + panelH - 42);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 12F));
-        g2.setColor(cachedColor(90, 85, 75));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
         String hint = onAndroid()
             ? "Tap a server to select, tap again to connect"
-            : "[W/S] Navigate   [Enter] Select/Connect   [Delete] Remove Server";
+            : "Enter: Connect   Delete: Remove   Esc: Back";
         int hw = cachedFM().stringWidth(hint);
         g2.drawString(hint, px + (panelW - hw) / 2, py + panelH - 16);
     }
@@ -2165,20 +1392,15 @@ public class UI {
         int px = (gp.screenWidth - panelW) / 2;
         int py = (gp.screenHeight - panelH) / 2;
 
-        g2.setColor(cachedColor(12, 14, 24, 240));
-        g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-        g2.setColor(cachedColor(80, 160, 220, 80));
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+        drawSubWindow(px, py, panelW, panelH);
 
-        g2.setFont(cachedFont(Font.BOLD, 28F));
-        g2.setColor(cachedColor(100, 200, 140));
+        g2.setFont(cachedFont(Font.PLAIN, 32F));
+        g2.setColor(WOOD.gold());
         String title = mpAddMode ? "ADD SERVER" : "DIRECT CONNECT";
         int ttw = cachedFM().stringWidth(title);
-        g2.drawString(title, px + (panelW - ttw) / 2, py + 40);
+        g2.drawString(title, px + (panelW - ttw) / 2, py + 36);
 
-        g2.setColor(cachedColor(80, 160, 120, 60));
-        g2.drawLine(px + 30, py + 52, px + panelW - 30, py + 52);
+        drawRule(px + 30, py + 44, panelW - 60);
 
         String[] labels;
         String[] values;
@@ -2199,25 +1421,13 @@ public class UI {
             int fy = fieldStartY + i * (fieldH + 28);
             boolean active = (mpInputField == i);
 
-            g2.setFont(cachedFont(Font.BOLD, 14F));
-            g2.setColor(active ? cachedColor(120, 200, 160) : cachedColor(150, 145, 130));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(active ? WOOD.gold() : WOOD.dim());
             g2.drawString(labels[i], fieldX, fy - 6);
 
-            if (active) {
-                g2.setColor(cachedColor(30, 50, 60, 200));
-                g2.fillRoundRect(fieldX, fy, fieldW, fieldH, 8, 8);
-                g2.setColor(cachedColor(80, 200, 160));
-                g2.setStroke(STROKE_2);
-                g2.drawRoundRect(fieldX, fy, fieldW, fieldH, 8, 8);
-            } else {
-                g2.setColor(cachedColor(20, 24, 35, 180));
-                g2.fillRoundRect(fieldX, fy, fieldW, fieldH, 8, 8);
-                g2.setColor(cachedColor(60, 60, 75, 80));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(fieldX, fy, fieldW, fieldH, 8, 8);
-            }
+            drawButton(fieldX, fy, fieldW, fieldH, active);
 
-            g2.setFont(cachedFont(Font.PLAIN, 18F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             g2.setColor(Color.WHITE);
             String displayText = values[i];
             if (active) {
@@ -2243,44 +1453,32 @@ public class UI {
             int fieldCount = mpAddMode ? 3 : 2;
             boolean sel = (mpInputField == fieldCount + i);
 
-            if (sel) {
-                g2.setColor(cachedColor(60, 140, 100, 60));
-                g2.fillRoundRect(bx, btnY, btnW, btnH, 10, 10);
-                g2.setColor(cachedColor(80, 200, 140));
-                g2.setStroke(STROKE_2);
-                g2.drawRoundRect(bx, btnY, btnW, btnH, 10, 10);
-            } else {
-                g2.setColor(cachedColor(25, 30, 40, 140));
-                g2.fillRoundRect(bx, btnY, btnW, btnH, 10, 10);
-                g2.setColor(cachedColor(60, 60, 70, 80));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(bx, btnY, btnW, btnH, 10, 10);
-            }
+            drawButton(bx, btnY, btnW, btnH, sel);
 
-            g2.setFont(cachedFont(Font.BOLD, 14F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             String bText = buttons[i];
             int btw = cachedFM().stringWidth(bText);
-            g2.setColor(sel ? cachedColor(100, 220, 160) : cachedColor(140, 135, 120));
+            g2.setColor(sel ? WOOD.gold() : WOOD.dim());
             g2.drawString(bText, bx + (btnW - btw) / 2, btnY + btnH / 2 + 5);
         }
 
         // Connection status (shown after a failed connect attempt)
         if (gp.mpClient != null && !gp.mpClient.connectionStatus.isEmpty()) {
-            g2.setFont(cachedFont(Font.ITALIC, 12F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             String cs = gp.mpClient.connectionStatus;
             boolean isError = cs.contains("taken") || cs.contains("banned") || cs.contains("failed")
                     || cs.contains("timed") || cs.contains("full");
             g2.setColor(isError ? cachedColor(255, 110, 100, 220) : cachedColor(120, 210, 140, 220));
             int csw = cachedFM().stringWidth(cs);
             // Wrap to panel width if too long
-            if (csw > panelW - 60) cs = cs.substring(0, Math.min(cs.length(), 60)) + "…";
+            if (csw > panelW - 60) cs = cs.substring(0, Math.min(cs.length(), 48)) + "..";
             csw = cachedFM().stringWidth(cs);
             g2.drawString(cs, px + (panelW - csw) / 2, py + panelH - 36);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 12F));
-        g2.setColor(cachedColor(90, 85, 75));
-        String hint = "[Tab] Next field   [Enter] Select   [Esc] Back";
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
+        String hint = "Tab: Next field   Enter: Select   Esc: Back";
         int hw = cachedFM().stringWidth(hint);
         g2.drawString(hint, px + (panelW - hw) / 2, py + panelH - 16);
     }
@@ -2566,78 +1764,9 @@ public class UI {
         }
     }
 
-    /** Box geometry shared by drawDialogueScreen() and the shop's Enter-Shop prompt, so the box
-     *  is pixel-identical across that transition (see drawDialogueBoxChrome). */
-    private static final class DialogueBoxLayout {
-        int boxX, boxY, width, height; // outer panel
-        int textX, textY;              // where body text starts
-    }
-
-    /** Draws the panel + name-tag + portrait shared by drawDialogueScreen() and the shop's
- * Enter-Shop prompt (drawShopPrompt), ONE piece of drawing code for both, so there is no
-     *  possible drift (a flicker/blink) between the two at the moment they hand off to each other. */
-    private DialogueBoxLayout drawDialogueBoxChrome(String npcName, String portraitPath) {
-        DialogueBoxLayout l = new DialogueBoxLayout();
-
-        // Anchored to the TOP of the screen, just under the cinematic letterbox bar, and kept
-        // compact so it doesn't cover the player+NPC that the dialogue camera zooms in on and
-        // frames in the middle of the view.
-        int x = gp.tileSize * 2;
-        int width = gp.screenWidth - (gp.tileSize * 4);
-        int height = (int)(gp.tileSize * 3.5f);
-        int y = GamePanel.DLG_BAR_MAX_H + 30 /* name-tag height below */;
-        l.boxX = x; l.boxY = y; l.width = width; l.height = height;
-
-        drawSubWindow(x, y, width, height, THEME_DIALOGUE);
-
-        if (npcName != null && !npcName.isEmpty()) {
-            int nameTagW = cachedFM(cachedFont(Font.BOLD, 20F)).stringWidth(npcName) + 30;
-            int nameTagH = 30;
-            int nameTagX = x + 16;
-            int nameTagY = y - nameTagH + 4;
-            g2.setColor(cachedColor(25, 20, 12, 230));
-            g2.fillRoundRect(nameTagX, nameTagY, nameTagW, nameTagH, 10, 10);
-            g2.setColor(OPT_BORDER);
-            g2.setStroke(STROKE_15);
-            g2.drawRoundRect(nameTagX, nameTagY, nameTagW, nameTagH, 10, 10);
-            g2.setFont(cachedFont(Font.BOLD, 20F));
-            g2.setColor(DIALOGUE_NAME);
-            g2.drawString(npcName, nameTagX + 14, nameTagY + 21);
-        }
-
-        g2.setFont(cachedFont(Font.PLAIN, 28F));
-        x += gp.tileSize;
-        y += gp.tileSize;
-
-        int portraitOffset = 0;
-        if (portraitPath != null) {
-            Sprite portrait = getPortrait(portraitPath);
-            if (portrait != null) {
-                int portraitX = x - 4;
-                int portraitY = y - 8;
-                g2.setColor(cachedColor(15, 12, 8, 200));
-                g2.fillRoundRect(portraitX - 4, portraitY - 4, 104, 104, 8, 8);
-                g2.drawImage(portrait, portraitX, portraitY);
-                g2.setColor(cachedColor(120, 100, 60, 180));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(portraitX - 4, portraitY - 4, 104, 104, 8, 8);
-                portraitOffset = 112;
-            }
-        }
-        l.textX = x + portraitOffset;
-        l.textY = y;
-        return l;
-    }
-
     public void drawDialogueScreen() {
 
         if (npc == null) return;
-
-        DialogueBoxLayout l = drawDialogueBoxChrome(npc.name, npc.portraitPath);
-        int boxX = l.boxX, boxY = l.boxY, width = l.width, height = l.height;
-        int textX = l.textX;
-        int y = l.textY;
-        int portraitOffset = l.textX - (l.boxX + gp.tileSize);
 
         // All state mutations (typewriter tick, Enter handling, gameState changes) happen in
         // updateDialogueState() at 60 UPS. drawDialogueScreen() is read-only, it only draws.
@@ -2646,74 +1775,16 @@ public class UI {
                               && npc.dialogueIndex < dlgSets[npc.dialogueSet].length)
                               ? dlgSets[npc.dialogueSet][npc.dialogueIndex]
                               : null;
-        int fullLineLen    = (fullLine != null) ? fullLine.length() : 0;
-
         // End-of-dialogue transitions are already handled in updateDialogueState;
         // if fullLine is null here the state change is scheduled, skip drawing.
         if (fullLine == null) return;
 
-        Font dialogueFont = cachedFont(Font.PLAIN, 28F);
-        g2.setFont(dialogueFont);
-        int textMaxWidth = width - gp.tileSize * 2 - portraitOffset - 16;
-        java.util.List<String> wrappedLines = wrapTextCached(currentDialogue, dialogueFont, textMaxWidth);
-        for (int li = 0, ln = wrappedLines.size(); li < ln; li++) {
-            String line = wrappedLines.get(li);
-            g2.setColor(cachedColor(0, 0, 0, 100));
-            g2.drawString(line, textX + 2, y + 2);
-            g2.setColor(cachedColor(230, 225, 215));
-            g2.drawString(line, textX, y);
-            y += 40;
-        }
-
-        if (charIndex >= fullLineLen) {
-            float blink = fastPulse(animTick, 2);
-            int alpha = (int)(80 + 175 * blink);
-            g2.setColor(cachedColor(220, 210, 190, alpha));
-            g2.setFont(cachedFont(Font.PLAIN, 18F));
-            String cont = "ENTER";
-            int contW = cachedFM().stringWidth(cont);
-            int contX = boxX + width - gp.tileSize - contW;
-            int contY = boxY + height - 16;
-            // Real triangle, not a font glyph \u2014 Pixeloid Sans has no arrow characters at all.
-            g2.fillTriangle(gfx.GdxRenderer.TriangleDir.DOWN, contX - 16, contY - 10, 10, 10);
-            g2.drawString(cont, contX, contY);
-
-            if (npc.dialogueChoices != null && npc.dialogueChoices.length > 0) {
-                // Drawn BELOW the dialogue box (which sits near the top of the screen), where there's
-                // open room without covering the box or running off the top edge.
-                drawDialogueChoices(boxX, boxY + height + 8, width);
-            }
-        }
+        dialogueBox.draw(g2, npc.name, getPortrait(npc.portraitPath), fullLine, Math.min(charIndex, fullLine.length()),
+                npc.dialogueChoices, npc.selectedChoice, 0f, animTick);
     }
 
-    private void drawDialogueChoices(int boxX, int boxY, int boxWidth) {
-        if (npc == null || npc.dialogueChoices == null) return;
-
-        int optionH = 36;
-        int totalH = npc.dialogueChoices.length * optionH + 20;
-
-        drawSubWindow(boxX, boxY, boxWidth, totalH, THEME_DIALOGUE);
-
-        g2.setFont(cachedFont(Font.PLAIN, 22F));
-        int textX = boxX + gp.tileSize;
-        int textY = boxY + optionH;
-
-        for (int i = 0; i < npc.dialogueChoices.length; i++) {
-            String option = npc.dialogueChoices[i];
-            if (option == null) continue;
-
-            // Highlight selected option
-            if (i == npc.selectedChoice) {
-                g2.setColor(cachedColor(255, 215, 100));
-                g2.fillTriangle(gfx.GdxRenderer.TriangleDir.RIGHT, textX - 18, textY - 10, 8, 12);
-                g2.drawString(option, textX, textY);
-            } else {
-                g2.setColor(cachedColor(180, 175, 165));
-                g2.drawString(option, textX, textY);
-            }
-            textY += optionH;
-        }
-    }
+    /** Index of the answer under the mouse, or -1. */
+    public int dialogueAnswerAt(int px, int py) { return dialogueBox.answerAt(px, py); }
 
     public int journalScroll = 0;
     public int journalSelectedIndex = 0;
@@ -2727,19 +1798,19 @@ public class UI {
         g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
 
         g2.setFont(cachedFont(Font.BOLD, 32F));
-        g2.setColor(cachedColor(255, 215, 100));
+        g2.setColor(WOOD.gold());
         String title = "Memory Journal";
         g2.drawString(title, getXforCenteredText(title), 50);
 
-        g2.setFont(cachedFont(Font.PLAIN, 18F));
-        g2.setColor(cachedColor(180, 175, 165));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
         String counter = journal.getCount() + " / " + journal.getTotal() + " Memories";
         g2.drawString(counter, getXforCenteredText(counter), 78);
 
         java.util.List<data.MemoryJournal.MemoryFragment> allFragments = journal.getAllSorted();
         if (allFragments.isEmpty()) {
-            g2.setFont(cachedFont(Font.ITALIC, 22F));
-            g2.setColor(cachedColor(140, 135, 120));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
             String emptyMsg = "No memories collected yet...";
             g2.drawString(emptyMsg, getXforCenteredText(emptyMsg), gp.screenHeight / 2);
             return;
@@ -2751,7 +1822,7 @@ public class UI {
         int panelH = gp.screenHeight - 140;
         drawSubWindow(panelX, panelY, panelW, panelH, THEME_JOURNAL);
 
-        g2.setFont(cachedFont(Font.PLAIN, 18F));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
         int listX = panelX + 20;
         int listY = panelY + 30;
         int lineH = 28;
@@ -2764,16 +1835,16 @@ public class UI {
             data.MemoryJournal.MemoryFragment f = allFragments.get(i);
 
             if (i == journalSelectedIndex) {
-                g2.setColor(cachedColor(255, 215, 100));
+                g2.setColor(WOOD.gold());
                 g2.fillTriangle(gfx.GdxRenderer.TriangleDir.RIGHT, listX - 14, listY - 10, 8, 12);
             }
 
             if (f.collected) {
-                g2.setColor(i == journalSelectedIndex ? cachedColor(255, 235, 180) : cachedColor(210, 200, 180));
+                g2.setColor(i == journalSelectedIndex ? WOOD.gold() : WOOD.text());
                 g2.drawString(f.name, listX, listY);
             } else {
-                g2.setColor(cachedColor(80, 75, 65));
-                g2.drawString("??? (" + f.source + ")", listX, listY);
+                g2.setColor(WOOD.dim());
+                g2.drawString("??? (" + f.source.replace('_', ' ') + ")", listX, listY);
             }
             listY += lineH;
         }
@@ -2788,16 +1859,16 @@ public class UI {
             data.MemoryJournal.MemoryFragment selected = allFragments.get(journalSelectedIndex);
 
             if (selected.collected && selected.text != null) {
-                g2.setFont(cachedFont(Font.BOLD, 22F));
-                g2.setColor(cachedColor(255, 215, 100));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(WOOD.gold());
                 g2.drawString(selected.name, rightX + 20, rightY + 35);
 
-                g2.setFont(cachedFont(Font.ITALIC, 14F));
-                g2.setColor(cachedColor(140, 135, 120));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(WOOD.dim());
                 g2.drawString("Source: " + selected.source, rightX + 20, rightY + 55);
 
-                g2.setFont(cachedFont(Font.PLAIN, 19F));
-                g2.setColor(cachedColor(230, 225, 215));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(WOOD.text());
                 int textY = rightY + 85;
                 for (String line : selected.text) {
                     if (line == null) continue;
@@ -2805,15 +1876,15 @@ public class UI {
                     textY += 28;
                 }
             } else {
-                g2.setFont(cachedFont(Font.ITALIC, 20F));
-                g2.setColor(cachedColor(100, 95, 85));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(WOOD.dim());
                 g2.drawString("This memory has not been found yet.", rightX + 20, rightY + 60);
             }
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 14F));
-        g2.setColor(cachedColor(120, 115, 105));
-        g2.drawString("W/S: Navigate    J/ESC: Close", panelX + 20, gp.screenHeight - 20);
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
+        g2.drawString("W/S: Choose   J: Close", panelX + 20, gp.screenHeight - 20);
     }
 
     /**
@@ -2904,7 +1975,7 @@ public class UI {
         g2.setColor(cachedColor(180, 120, 80, (int)(30 * a)));
         g2.drawLine(lineMargin, line2Y, gp.screenWidth - lineMargin, line2Y);
 
-        g2.setFont(cachedFont(Font.BOLD, 36f));
+        g2.setFont(cachedFont(Font.PLAIN, 32f));
         java.util.List<MenuItem> opts = gameOverMenu().items();
         int buttonW = gp.tileSize * 5;
         int buttonH = (int)(gp.tileSize * 0.9);
@@ -2920,21 +1991,11 @@ public class UI {
             gameOverMenu().recordRect(buttonX, rectY, buttonW, buttonH);
             boolean sel = (commandNum == i);
 
-            if (sel) {
-                g2.setColor(cachedColor(80, 55, 30, (int)(90 * a)));
-                g2.fillRoundRect(buttonX, rectY, buttonW, buttonH, 14, 14);
-                g2.setColor(cachedColor(200, 160, 100, (int)(160 * a)));
-                g2.setStroke(STROKE_25);
-                g2.drawRoundRect(buttonX, rectY, buttonW, buttonH, 14, 14);
-                g2.setColor(cachedColor(245, 225, 190, (int)(255 * a)));
-            } else {
-                g2.setColor(cachedColor(25, 22, 18, (int)(100 * a)));
-                g2.fillRoundRect(buttonX, rectY, buttonW, buttonH, 14, 14);
-                g2.setColor(cachedColor(90, 75, 60, (int)(100 * a)));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(buttonX, rectY, buttonW, buttonH, 14, 14);
-                g2.setColor(cachedColor(130, 115, 100, (int)(180 * a)));
-            }
+            g2.setAlpha(a);
+            drawButton(buttonX, rectY, buttonW, buttonH, sel);
+            g2.setAlpha(1f);
+            Color label = sel ? WOOD.gold() : WOOD.dim();
+            g2.setColor(cachedColor(label.getRed(), label.getGreen(), label.getBlue(), (int) (255 * a)));
 
             int txtX = getXforCenteredText(text);
             g2.drawString(text, txtX, btnY);
@@ -2961,170 +2022,6 @@ public class UI {
 
         gp.keyH.enterPressed = false;
     }
-    public void drawCharacterScreen() {
-
-        float pulse = fastPulse(animTick, 1);
-        float leafSway = fastSin(animTick, 1) * 3f;
-
-        final int frameWidth  = Math.min(384, (int)(gp.screenWidth * 0.30f));
-        final int frameHeight = gp.screenHeight - 24;
-        final int frameX = (int)(gp.screenWidth * 0.02f);
-        final int frameY = 12;
-        drawSubWindow(frameX, frameY, frameWidth, frameHeight, THEME_CHARACTER);
-
-        final int pad = 16;
-        final int leftX = frameX + pad;
-        final int rightX = frameX + frameWidth - pad;
-        final int contentW = rightX - leftX;
-
-        g2.setColor(cachedColor(60, 130, 60, (int)(40 + 20 * pulse)));
-        g2.fillRoundRect(leftX + (int)leafSway, frameY + 5, contentW, 2, 4, 4);
-        g2.fillRoundRect(leftX - (int)leafSway, frameY + frameHeight - 7, contentW, 2, 4, 4);
-
-        int curY = frameY + 26;
-
-        g2.setFont(cachedFont(Font.BOLD, 24F));
-        String charTitle = "Character";
-        int ctW = cachedFM().stringWidth(charTitle);
-        int ctX = frameX + frameWidth / 2 - ctW / 2;
-        g2.setColor(cachedColor(0, 0, 0, 100));
-        g2.drawString(charTitle, ctX + 1, curY + 1);
-        g2.setColor(cachedColor(200, 180, 110, (int)(210 + 45 * pulse)));
-        g2.drawString(charTitle, ctX, curY);
-        curY += 14;
-
-        int portraitSize = 52;
-        int portraitX = leftX;
-        int portraitY = curY;
-        int gPad = (int)(2 + 2 * pulse);
-        g2.setColor(cachedColor(120, 180, 80, (int)(30 + 25 * pulse)));
-        g2.fillRoundRect(portraitX - gPad - 1, portraitY - gPad - 1, portraitSize + gPad * 2 + 2, portraitSize + gPad * 2 + 2, 10, 10);
-        g2.setColor(cachedColor(15, 12, 8, 220));
-        g2.fillRoundRect(portraitX - 1, portraitY - 1, portraitSize + 2, portraitSize + 2, 6, 6);
-        g2.setColor(cachedColor(100, 160, 70, (int)(80 + 30 * pulse)));
-        g2.setStroke(STROKE_15);
-        g2.drawRoundRect(portraitX - 1, portraitY - 1, portraitSize + 2, portraitSize + 2, 6, 6);
-        g2.drawImage(gp.player.down1, portraitX, portraitY, portraitSize, portraitSize);
-
-        int infoX = portraitX + portraitSize + 12;
-        g2.setFont(cachedFont(Font.BOLD, 17F));
-        g2.setColor(LVL_BADGE);
-        g2.drawString("Lv. " + gp.player.level, infoX, portraitY + 18);
-        g2.setFont(cachedFont(Font.PLAIN, 12F));
-        g2.setColor(cachedColor(160, 180, 140));
-        g2.drawString("Adventurer", infoX, portraitY + 33);
-        g2.setFont(cachedFont(Font.BOLD, 10F));
-        String spStr = "SP:" + gp.player.skillPoints;
-        int spTxtW = cachedFM().stringWidth(spStr);
-        g2.setColor(cachedColor(100, 60, 180, (int)(50 + 30 * pulse)));
-        g2.fillRoundRect(infoX, portraitY + 38, spTxtW + 8, 14, 6, 6);
-        g2.setColor(cachedColor(200, 170, 255));
-        g2.drawString(spStr, infoX + 4, portraitY + 49);
-
-        curY = portraitY + portraitSize + 10;
-
-        int heartSz = 16;
-        int heartGap = 2;
-        for (int i = 0; i < gp.player.maxLife; i++)
-            g2.drawImage(Hearts_Empty, leftX + i * (heartSz + heartGap), curY, heartSz, heartSz);
-        for (int i = 0; i < gp.player.life; i++)
-            g2.drawImage(Hearts_Full, leftX + i * (heartSz + heartGap), curY, heartSz, heartSz);
-        curY += heartSz + 3;
-        drawStatBar(leftX, curY, contentW, 7, (float) gp.player.life / Math.max(1, gp.player.maxLife), HP_BAR_BG, HP_BAR_FILL, HP_BAR_GLOW);
-        curY += 12;
-
-        int crystalSz = heartSz - 2;
-        for (int i = 0; i < gp.player.maxMana; i++)
-            g2.drawImage(Crystal_Empty, leftX + i * (heartSz + heartGap), curY, crystalSz, crystalSz);
-        for (int i = 0; i < gp.player.mana; i++)
-            g2.drawImage(Crystal_Full, leftX + i * (heartSz + heartGap), curY, crystalSz, crystalSz);
-        curY += crystalSz + 3;
-        drawStatBar(leftX, curY, contentW, 6, (float) gp.player.mana / Math.max(1, gp.player.maxMana), MP_BAR_BG, MP_BAR_FILL, MP_BAR_GLOW);
-        curY += 24;
-
-        final int rowH = 24;
-        final int sectionGap = 10;
-        curY = drawSectionHeader(g2, "COMBAT", leftX, rightX, curY, pulse);
-        String[] cLabels = {"Strength", "Dexterity", "Attack", "Defense", "Speed"};
-        String[] cValues = {String.valueOf(gp.player.strenght), String.valueOf(gp.player.dexterity),
-            String.valueOf(gp.player.attack), String.valueOf(gp.player.defense), String.valueOf(gp.player.speed)};
-        Color[] cColors = {cachedColor(210,170,90), cachedColor(90,190,140), cachedColor(230,120,60), cachedColor(80,150,210), cachedColor(180,220,130)};
-        for (int i = 0; i < cLabels.length; i++) {
-            int ry = curY + i * rowH;
-            if (i % 2 == 0) { g2.setColor(cachedColor(60,90,40,18)); g2.fillRoundRect(leftX-3, ry-15, contentW+6, rowH-2, 5, 5); }
-            g2.setFont(cachedFont(Font.PLAIN, 15F));
-            g2.setColor(cColors[i]); g2.drawString(cLabels[i], leftX, ry);
-            g2.setColor(cachedColor(235,230,215)); g2.drawString(cValues[i], getXforAlignToRightText(cValues[i], rightX), ry);
-        }
-        curY += cLabels.length * rowH + sectionGap;
-
-        curY = drawSectionHeader(g2, "PROGRESSION", leftX, rightX, curY, pulse);
-        g2.setFont(cachedFont(Font.PLAIN, 14F));
-        g2.setColor(XP_BAR_FILL); g2.drawString("Exp", leftX, curY);
-        String expStr = gp.player.exp + " / " + gp.player.nextLevelExp;
-        g2.setColor(cachedColor(235,230,215)); g2.drawString(expStr, getXforAlignToRightText(expStr, rightX), curY);
-        drawStatBar(leftX, curY + 5, contentW, 6, gp.player.nextLevelExp > 0 ? (float) gp.player.exp / gp.player.nextLevelExp : 0, XP_BAR_BG, XP_BAR_FILL, XP_BAR_GLOW);
-        curY += 22 + sectionGap;
-
-        curY = drawSectionHeader(g2, "ITEMS", leftX, rightX, curY, pulse);
-        String[] iLabels = {"Coins", "Keys", "Gems", "Artefacts"};
-        String[] iValues = {String.valueOf(gp.player.coin), String.valueOf(gp.player.hasKey), String.valueOf(gp.player.hasGem), String.valueOf(gp.player.hasArtefact)};
-        Color[] iColors = {COIN_GOLD, cachedColor(200,180,80), cachedColor(80,220,200), cachedColor(220,120,220)};
-        g2.setFont(cachedFont(Font.PLAIN, 14F));
-        int colW = contentW / 2;
-        for (int i = 0; i < iLabels.length; i++) {
-            int col = i % 2, row = i / 2;
-            int ix = leftX + col * colW, iy = curY + row * 22;
-            g2.setColor(iColors[i]); g2.drawString(iLabels[i], ix, iy);
-            g2.setColor(cachedColor(235,230,215)); g2.drawString(iValues[i], getXforAlignToRightText(iValues[i], ix + colW - 4), iy);
-        }
-        curY += ((iLabels.length + 1) / 2) * 22 + sectionGap;
-
-        curY = drawSectionHeader(g2, "ABILITIES", leftX, rightX, curY, pulse);
-        String[] aNames = {"Dash", "Shockwave", "Void Snare", "Frost Nova", "Overdrive"};
-        boolean[] aUnlocked = {gp.player.dashUnlocked, gp.player.shockwaveUnlocked, gp.player.voidSnareUnlocked, gp.player.frostNovaUnlocked, gp.player.overdriveUnlocked};
-        g2.setFont(cachedFont(Font.BOLD, 11F));
-        int abX = leftX;
-        for (int i = 0; i < aNames.length; i++) {
-            int bw = cachedFM().stringWidth(aNames[i]) + 10;
-            if (abX + bw > rightX) { abX = leftX; curY += 18; }
-            g2.setColor(aUnlocked[i] ? cachedColor(40,120,60,(int)(80+40*pulse)) : cachedColor(40,40,40,100));
-            g2.fillRoundRect(abX, curY - 11, bw, 16, 5, 5);
-            g2.setColor(aUnlocked[i] ? cachedColor(100,220,120) : cachedColor(100,100,100,120));
-            g2.drawString(aNames[i], abX + 5, curY);
-            abX += bw + 4;
-        }
-        curY += 20 + sectionGap;
-
-        g2.setColor(cachedColor(80,120,50,(int)(50+20*pulse)));
-        g2.fillRect(leftX, curY - 8, contentW, 1);
-        curY = drawSectionHeader(g2, "EQUIPMENT", leftX, rightX, curY, pulse);
-
-        int remainingH = (frameY + frameHeight - 14) - (curY + 14);
-        int iconSz = Math.min(72, Math.max(44, remainingH));
-        int halfW = contentW / 2;
-        g2.setFont(cachedFont(Font.PLAIN, 13F));
-        g2.setColor(cachedColor(180,200,140)); g2.drawString("Weapon", leftX, curY);
-        if (gp.player.currentWeapon != null) {
-            g2.drawImage(gp.player.currentWeapon.down1, leftX + (halfW - iconSz) / 2, curY + 4, iconSz, iconSz);
-        }
-        g2.setColor(cachedColor(180,200,140)); g2.drawString("Shield", leftX + halfW, curY);
-        if (gp.player.currentShield != null) {
-            g2.drawImage(gp.player.currentShield.down1, leftX + halfW + (halfW - iconSz) / 2, curY + 4, iconSz, iconSz);
-        }
-    }
-
-    /** Draws a section header label with a separator line, returns the Y for the first content row. */
-    private int drawSectionHeader(GdxRenderer g2, String label, int leftX, int rightX, int y, float pulse) {
-        y += 4; // extra top margin before section title
-        g2.setFont(cachedFont(Font.BOLD, 12F));
-        g2.setColor(cachedColor(160, 140, 100, (int)(140 + 40 * pulse)));
-        int labelW = cachedFM().stringWidth(label);
-        g2.drawString(label, leftX, y);
-        g2.setColor(cachedColor(120, 100, 60, 50));
-        g2.fillRect(leftX + labelW + 6, y - 4, rightX - leftX - labelW - 6, 1);
-        return y + 18;
-    }
     public void drawInventory() {
 
         int frameWidth  = Math.min(384, (int)(gp.screenWidth * 0.30f));
@@ -3133,30 +2030,15 @@ public class UI {
         int frameY = gp.tileSize;
         drawSubWindow(frameX, frameY, frameWidth, frameHeight, THEME_INVENTORY);
 
-        g2.setColor(Color.white);
-            counter++;
-            float pulse = fastPulse(counter, 1); // 0..1
+        int plaqueH = gp.tileSize - 8;
+        drawButton(frameX, frameY - plaqueH - 6, frameWidth, plaqueH, false);
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.gold());
+        g2.drawString("Inventory", frameX + 20, frameY - 6 - plaqueH / 2 + 6);
+        g2.setColor(WOOD.dim());
+        String space = gp.player.inventory.size() + " / " + gp.player.maxInventorySize;
+        g2.drawString(space, getXforAlignToRightText(space, frameX + frameWidth - 20), frameY - 6 - plaqueH / 2 + 6);
 
-            String invTitle = "Inventory";
-            int invTitleY = frameY - gp.tileSize/2;
-            g2.setFont(cachedFont(Font.PLAIN, 28F));
-            g2.setColor(cachedColor(0,0,0,160));
-            int tlen = cachedFM().stringWidth(invTitle);
-            g2.drawString(invTitle, frameX + (frameWidth/2) - tlen/2 + 3, invTitleY + 3);
-            int r = (int)(218 + 37 * pulse);
-            int gcol = (int)(165 + 20 * pulse);
-            int b = (int)(32 + 8 * pulse);
-            g2.setColor(cachedColor(Math.min(255,r), Math.min(255,gcol), Math.min(255,b)));
-            g2.drawString(invTitle, frameX + (frameWidth/2) - tlen/2, invTitleY);
-
-            String invText = "Occupied: " + gp.player.inventory.size() + " / " + gp.player.maxInventorySize;
-            g2.setFont(cachedFont(Font.PLAIN, 16F));
-            g2.setColor(cachedColor(200,200,200,220));
-            g2.drawString(invText, frameX + 18, invTitleY + 26);
-
-            Color headerBg = cachedColor(30,30,30,120);
-            g2.setColor(headerBg);
-            g2.fillRoundRect(frameX + 8, frameY + 10, frameWidth - 16, gp.tileSize - 6, 12, 12);
         final int slotXstart = frameX + 30;
         final int slotYstart = frameY + 30;
         int slotSize = gp.tileSize + 3;
@@ -3230,19 +2112,18 @@ public class UI {
             if (itemIndex < gp.player.inventory.size()) {
                 Entity itemForHint = gp.player.inventory.get(itemIndex);
                 if (itemForHint != null) {
-                    if (itemForHint.type == Entity.TYPE_CONSUMABLE) actionHint = "Use (ENTER)";
-                    else if (itemForHint.type == Entity.TYPE_SWORD || itemForHint.type == Entity.TYPE_SHIELD || itemForHint.type == Entity.TYPE_BOOK) actionHint = "Equip (ENTER)";
+                    if (itemForHint.type == Entity.TYPE_CONSUMABLE) actionHint = "Enter: Use";
+                    else if (itemForHint.type == Entity.TYPE_SWORD || itemForHint.type == Entity.TYPE_SHIELD || itemForHint.type == Entity.TYPE_BOOK) actionHint = "Enter: Equip";
                 }
             }
 
             int hintAreaY = frameY + frameHeight; // directly below inventory frame
             int hintAreaH = gp.tileSize - 8;
-            g2.setColor(cachedColor(20,20,20,140));
-            g2.fillRoundRect(frameX + 8, hintAreaY + 6, frameWidth - 16, hintAreaH, 12, 12);
-            g2.setFont(cachedFont(Font.PLAIN, 18F));
-            g2.setColor(cachedColor(200,200,200));
+            drawButton(frameX, hintAreaY + 6, frameWidth, hintAreaH, false);
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
             int hintTextY = hintAreaY + 6 + hintAreaH/2 + 6;
-            g2.drawString("Drop (BACKSPACE)", frameX + 20, hintTextY);
+            g2.drawString("Backspace: Drop", frameX + 20, hintTextY);
             if (!actionHint.isEmpty()) {
                 int tailX = frameX + frameWidth - 20;
                 int ax = getXforAlignToRightText(actionHint, tailX);
@@ -3297,25 +2178,19 @@ public class UI {
         int itemIndex = slotCol + ( slotRow * 5 );
         return itemIndex;
     }
-    private static final Color OPT_BG_DARK    = new Color(15, 10, 8, 230);
-    private static final Color OPT_BORDER     = new Color(180, 140, 60);
     private static final Color OPT_BORDER_IN  = new Color(100, 75, 30, 160);
-    private static final Color OPT_GOLD       = new Color(218, 175, 62);
+    private static final Color OPT_GOLD       = WOOD.gold();
     private static final Color OPT_GOLD_DIM   = new Color(160, 130, 50);
-    private static final Color OPT_TEXT       = new Color(220, 210, 190);
-    private static final Color OPT_TEXT_DIM   = new Color(140, 130, 110);
-    private static final Color OPT_SEL_BG     = new Color(180, 140, 60, 35);
-    private static final Color OPT_SEL_BORDER = new Color(218, 175, 62, 100);
+    private static final Color OPT_TEXT       = WOOD.text();
+    private static final Color OPT_TEXT_DIM   = WOOD.dim();
     private static final Color OPT_CHECK_BG   = new Color(30, 25, 18);
     private static final Color OPT_CHECK_ON   = new Color(200, 160, 50);
     private static final Color OPT_BAR_BG     = new Color(30, 25, 18);
     private static final Color OPT_BAR_FILL   = new Color(180, 140, 50);
     private static final Color OPT_BAR_GLOW   = new Color(220, 190, 80, 120);
     private static final Color OPT_SEPARATOR  = new Color(100, 75, 30, 80);
-    private static final Color OPT_BACK_TEXT  = new Color(170, 140, 80);
-    private static final Stroke OPT_STROKE_BORDER = STROKE_3;
+    private static final Color OPT_BACK_TEXT  = WOOD.dim();
     private static final Stroke OPT_STROKE_THIN   = STROKE_1;
-    private static final Stroke OPT_STROKE_SEL    = STROKE_2;
 
     private static final String[] GRAPHICS_QUALITY_NAMES = { "Low", "Medium", "High" };
 
@@ -3599,13 +2474,8 @@ public class UI {
         enterShop();
     }
 
-    /** Button geometry, recomputed identically by drawShopPrompt() and this hit-test so clicks
-     *  always land on what's drawn (same idiom as Menu's own recorded rects). */
-    private int shopPromptBtnX, shopPromptBtnY, shopPromptBtnW, shopPromptBtnH;
-
     public boolean shopPromptButtonUnderMouse(int px, int py) {
-        return px >= shopPromptBtnX && px < shopPromptBtnX + shopPromptBtnW
-            && py >= shopPromptBtnY && py < shopPromptBtnY + shopPromptBtnH;
+        return dialogueBox.shopButtonAt(px, py);
     }
 
     /** Redraws the same dialogue box drawDialogueScreen() drew (with the just-finished greeting
@@ -3615,52 +2485,8 @@ public class UI {
     private void drawShopPrompt() {
         if (shopPromptFadeTimer < FADE_IN_FRAMES) shopPromptFadeTimer++;
 
-        // Same chrome-drawing call drawDialogueScreen() makes, guarantees this box is
-        // pixel-identical to the one that was just showing, so there is nothing to blink.
-        DialogueBoxLayout l = drawDialogueBoxChrome(shopNpc != null ? shopNpc.name : null,
-                                                     shopNpc != null ? shopNpc.portraitPath : null);
-        int boxX = l.boxX, boxY = l.boxY, width = l.width, height = l.height;
-        int textX = l.textX;
-        int y = l.textY;
-        int portraitOffset = l.textX - (l.boxX + gp.tileSize);
-
-        Font dialogueFont = cachedFont(Font.PLAIN, 28F);
-        g2.setFont(dialogueFont);
-        int textMaxWidth = width - gp.tileSize * 2 - portraitOffset - 16;
-        java.util.List<String> wrappedLines = wrapTextCached(shopGreeting, dialogueFont, textMaxWidth);
-        for (String line : wrappedLines) {
-            g2.setColor(cachedColor(0, 0, 0, 100));
-            g2.drawString(line, textX + 2, y + 2);
-            g2.setColor(cachedColor(230, 225, 215));
-            g2.drawString(line, textX, y);
-            y += 40;
-        }
-
-        // Same "▼ ENTER" indicator drawDialogueScreen() shows once a line finishes, kept here
-        // (bottom-right, same spot) instead of dropped, so pressing Enter to continue reads as
-        // one continuous action ("Enter" = confirm the prompt) rather than the box's own cue
-        // vanishing the instant the Enter Shop button appears.
-        float blink = fastPulse(animTick, 2);
-        int contAlpha = (int)(80 + 175 * blink);
-        g2.setColor(cachedColor(220, 210, 190, contAlpha));
-        g2.setFont(cachedFont(Font.PLAIN, 18F));
-        String cont = "ENTER";
-        int contW = cachedFM().stringWidth(cont);
-        int contX = boxX + width - gp.tileSize - contW;
-        int contY = boxY + height - 16;
-        g2.fillTriangle(gfx.GdxRenderer.TriangleDir.DOWN, contX - 16, contY - 10, 10, 10);
-        g2.drawString(cont, contX, contY);
-
-        int btnW = 180, btnH = 40;
-        int btnX = boxX + 14;
-        int btnY = boxY + height - btnH - 14; // bottom-left, inside the box
-        shopPromptBtnX = btnX; shopPromptBtnY = btnY; shopPromptBtnW = btnW; shopPromptBtnH = btnH;
-
-        float fadeAlpha = shopPromptFadeTimer / (float) FADE_IN_FRAMES;
-        g2.setAlpha(fadeAlpha);
-        drawButton(btnX, btnY, btnW, btnH, THEME_SHOP, true);
-        drawCenteredLabel("Enter Shop", btnX, btnY, btnW, btnH, true);
-        g2.setAlpha(1f);
+        dialogueBox.draw(g2, shopNpc != null ? shopNpc.name : null, shopNpc != null ? getPortrait(shopNpc.portraitPath) : null,
+                shopGreeting, shopGreeting.length(), null, 0, shopPromptFadeTimer / (float) FADE_IN_FRAMES, animTick);
 
         gp.keyH.enterPressed = false;
     }
@@ -3678,7 +2504,7 @@ public class UI {
 
     // ── Full shop screen (icon grid) ────────────────────────────────────────
     private static final int SHOP_COLS = 4;
-    private static final int SHOP_CELL = 84;
+    private static final int SHOP_CELL = 92, SHOP_CELL_W = 130;
     private static final int SHOP_ICON = 52;
 
     public void drawShopScreen() {
@@ -3767,16 +2593,16 @@ public class UI {
             return;
         }
 
-        int gridW = SHOP_COLS * SHOP_CELL;
+        int gridW = SHOP_COLS * SHOP_CELL_W;
         int startX = x + (w - gridW) / 2;
         int startY = y;
 
         for (int i = 0; i < n; i++) {
             int col = i % SHOP_COLS, row = i / SHOP_COLS;
-            int cx = startX + col * SHOP_CELL;
+            int cx = startX + col * SHOP_CELL_W;
             int cy = startY + row * SHOP_CELL;
             if (cy + SHOP_CELL > y + h) break; // overflow: rare with a handful of items per shop
-            shopMenu.recordRect(cx, cy, SHOP_CELL - 6, SHOP_CELL - 6);
+            shopMenu.recordRect(cx, cy, SHOP_CELL_W - 6, SHOP_CELL - 6);
 
             String itemId, name;
             int price; boolean enabled; String tag;
@@ -3798,9 +2624,9 @@ public class UI {
             }
 
             boolean selected = selectionVisible && i == shopSelectedRow;
-            drawShopCell(cx, cy, SHOP_CELL - 6, itemId, name, tag, enabled, selected);
+            drawShopCell(cx, cy, SHOP_CELL_W - 6, itemId, name, tag, enabled, selected);
             if (selected && itemId != null) {
-                shopTooltipCellX = cx; shopTooltipCellY = cy; shopTooltipCellSize = SHOP_CELL - 6;
+                shopTooltipCellX = cx; shopTooltipCellY = cy; shopTooltipCellSize = SHOP_CELL_W - 6;
                 shopTooltipItemId = itemId;
             }
         }
@@ -3865,17 +2691,17 @@ public class UI {
         // stretching a small pixel-art tile to an arbitrary cell size warped it visibly.
         int slotSize = Math.min(size, gp.tileSize);
         int slotX = x + (size - slotSize) / 2;
-        int slotY = y + (size - slotSize) / 2;
+        int slotY = y;
         if (inventorySlotIcon != null) {
             g2.drawImage(inventorySlotIcon, slotX, slotY, slotSize, slotSize);
         } else {
             g2.setColor(cachedColor(40, 34, 18, 160));
-            g2.fillRect(x, y, size, size);
+            g2.fillRect(slotX, slotY, slotSize, slotSize);
         }
 
         gfx.Sprite icon = itemId != null ? iconFor(itemId) : null;
         int iconX = x + (size - SHOP_ICON) / 2;
-        int iconY = y + 6;
+        int iconY = y + (slotSize - SHOP_ICON) / 2;
         if (icon != null) {
             g2.drawImage(icon, iconX, iconY, SHOP_ICON, SHOP_ICON);
         }
@@ -3891,25 +2717,25 @@ public class UI {
             g2.drawImage(selectedSlotIcon, slotX, slotY, slotSize, slotSize);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 13F));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
         FontMetrics nfm = g2.getFontMetrics();
         String shownName = nfm.stringWidth(name) > size - 6 ? truncateToWidth(name, size - 6, nfm) : name;
         g2.setColor(cachedColor(0, 0, 0, 140));
-        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2 + 1, y + SHOP_ICON + 20 + 1);
+        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2 + 1, y + slotSize + 12 + 1);
         g2.setColor(enabled ? cachedColor(225, 218, 200, 235) : cachedColor(140, 135, 120, 200));
-        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2, y + SHOP_ICON + 20);
+        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2, y + slotSize + 12);
 
-        g2.setFont(cachedFont(Font.BOLD, 13F));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
         FontMetrics pfm = g2.getFontMetrics();
         g2.setColor(cachedColor(0, 0, 0, 140));
-        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2 + 1, y + SHOP_ICON + 36 + 1);
+        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2 + 1, y + slotSize + 27 + 1);
         g2.setColor(enabled ? cachedColor(255, 220, 100, 235) : cachedColor(150, 130, 80, 200));
-        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2, y + SHOP_ICON + 36);
+        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2, y + slotSize + 27);
     }
 
     private String truncateToWidth(String s, int maxW, FontMetrics fm) {
         if (fm.stringWidth(s) <= maxW) return s;
-        String ell = "…";
+        String ell = "..";
         int lo = 0, hi = s.length();
         while (lo < hi) {
             int mid = (lo + hi + 1) / 2;
@@ -3979,7 +2805,7 @@ public class UI {
         int cx = frameX + fw / 2 - totalStatusW / 2;
         Color dotColor = online ? cachedColor(60, 200, 60) : cachedColor(200, 60, 60);
         g2.setColor(dotColor);
-        g2.fillOval(cx, statusY - dotSize + 2, dotSize, dotSize);
+        g2.fillRect(cx, statusY - dotSize, dotSize, dotSize);
         g2.setColor(OPT_TEXT_DIM);
         g2.drawString(statusText, cx + dotSize + 6, statusY);
         g2.setFont(cachedFont(Font.PLAIN, 26F));
@@ -4067,13 +2893,7 @@ public class UI {
         int backX = frameX + fw / 2 - bw / 2;
         int backY = frameY + gp.tileSize * 9 - 20;
         boolean sel = (commandNum == 0);
-        if (sel) {
-            g2.setColor(OPT_SEL_BG);
-            g2.fillRoundRect(backX - 20, backY - 28, bw + 40, 36, 10, 10);
-            g2.setColor(OPT_SEL_BORDER);
-            g2.setStroke(OPT_STROKE_SEL);
-            g2.drawRoundRect(backX - 20, backY - 28, bw + 40, 36, 10, 10);
-        }
+        drawButton(frameX + fw / 2 - 90, backY - 28, 180, 36, sel);
         g2.setColor(sel ? OPT_GOLD : OPT_BACK_TEXT);
         g2.drawString(back, backX, backY);
         if ( sel && gp.keyH.enterPressed ) {
@@ -4162,13 +2982,7 @@ public class UI {
         int backX = frameX + fw / 2 - bw / 2;
         int backY = frameY + fh - backAreaH + 46;
         boolean sel = (commandNum == 0);
-        if (sel) {
-            g2.setColor(OPT_SEL_BG);
-            g2.fillRoundRect(backX - 20, backY - 28, bw + 40, 36, 10, 10);
-            g2.setColor(OPT_SEL_BORDER);
-            g2.setStroke(OPT_STROKE_SEL);
-            g2.drawRoundRect(backX - 20, backY - 28, bw + 40, 36, 10, 10);
-        }
+        drawButton(frameX + fw / 2 - 90, backY - 28, 180, 36, sel);
         g2.setColor(sel ? OPT_GOLD : OPT_BACK_TEXT);
         g2.drawString(back, backX, backY);
         if (sel && gp.keyH.enterPressed) {
@@ -4208,13 +3022,7 @@ public class UI {
             int bx = frameX + fw / 2 - bw / 2;
             int by = btnY + i * 48;
             boolean sel = (commandNum == i);
-            if (sel) {
-                g2.setColor(OPT_SEL_BG);
-                g2.fillRoundRect(bx - 30, by - 28, bw + 60, 36, 10, 10);
-                g2.setColor(OPT_SEL_BORDER);
-                g2.setStroke(OPT_STROKE_SEL);
-                g2.drawRoundRect(bx - 30, by - 28, bw + 60, 36, 10, 10);
-            }
+            drawButton(frameX + fw / 2 - 90, by - 28, 180, 36, sel);
             g2.setColor(sel ? OPT_GOLD : OPT_TEXT_DIM);
             g2.drawString(opts[i], bx, by);
         }
@@ -4285,59 +3093,30 @@ public class UI {
         int x = (gp.screenWidth - w) / 2;
         int y = (gp.screenHeight - h) / 2;
 
-        g2.setColor(cachedColor(0, 0, 0, 255));
+        g2.setColor(cachedColor(0, 0, 0, 170));
         g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
 
         // Level-up panel.
         drawPanel(x, y, w, h, THEME_LEVELUP);
 
-        g2.setColor(cachedColor(255, 200, 60, 0)); // TODO(gfx): gradient
-        g2.setStroke(STROKE_15);
-        g2.drawLine(x + 40, y + 8, x + w / 2, y + 8);
-        g2.setColor(cachedColor(255, 200, 60, 200)); // TODO(gfx): gradient
-        g2.drawLine(x + w / 2, y + 8, x + w - 40, y + 8);
-
-        g2.setFont(cachedFont(Font.BOLD, 34f));
+        g2.setFont(cachedFont(Font.PLAIN, 32f));
+        g2.setColor(WOOD.gold());
         String title = "LEVEL UP";
-        int tw = cachedFM().stringWidth(title);
-        int tx = x + (w - tw) / 2;
-        g2.setColor(cachedColor(0, 0, 0, 120));
-        g2.drawString(title, tx + 2, y + 48);
-        g2.setColor(cachedColor(255, 230, 120)); // TODO(gfx): gradient
-        g2.drawString(title, tx, y + 46);
+        g2.drawString(title, x + (w - cachedFM().stringWidth(title)) / 2, y + 44);
 
-        g2.setFont(cachedFont(Font.BOLD, 16f));
-        String lvl = "Lv. " + gp.player.level;
-        int lw = cachedFM().stringWidth(lvl);
-        int badgeX = x + (w - lw - 20) / 2;
-        g2.setColor(cachedColor(255, 200, 60, 25));
-        g2.fillRoundRect(badgeX, y + 56, lw + 20, 22, 11, 11);
-        g2.setColor(cachedColor(255, 220, 100, 100));
-        g2.setStroke(STROKE_1);
-        g2.drawRoundRect(badgeX, y + 56, lw + 20, 22, 11, 11);
-        g2.setColor(cachedColor(255, 220, 130));
-        g2.drawString(lvl, badgeX + 10, y + 73);
+        g2.setFont(cachedFont(Font.PLAIN, 16f));
+        g2.setColor(WOOD.text());
+        String lvl = "You are now level " + gp.player.level;
+        g2.drawString(lvl, x + (w - cachedFM().stringWidth(lvl)) / 2, y + 72);
 
-        g2.setColor(cachedColor(120, 100, 60, 80));
-        g2.drawLine(x + 30, y + 88, x + w - 30, y + 88);
+        drawRule(x + 30, y + 84, w - 60);
 
-        g2.setFont(cachedFont(Font.PLAIN, 14f));
-        g2.setColor(cachedColor(180, 170, 150));
+        g2.setColor(WOOD.dim());
         String sub = "Choose a stat to upgrade";
-        int sw2 = cachedFM().stringWidth(sub);
-        g2.drawString(sub, x + (w - sw2) / 2, y + 106);
+        g2.drawString(sub, x + (w - cachedFM().stringWidth(sub)) / 2, y + 106);
 
         String[] options = gp.player.levelUpOptions;
         if (options == null) return;
-
-        String[] icons = {"\u2764", "\u2694", "\u2756"}; // heart, swords, diamond
-        Color[] statColors = {
-            cachedColor(230, 80, 80),   // red for HP
-            cachedColor(80, 180, 230),  // blue for ATK/SPD
-            cachedColor(80, 200, 120)   // green for DEF/Mana
-        };
-
-        g2.setFont(cachedFont(Font.PLAIN, 22f));
 
         for (int i = 0; i < 3; i++) {
             int oy = y + 118 + i * 58;
@@ -4346,56 +3125,24 @@ public class UI {
             int optX = x + 25;
             int optH = 46;
 
-            if (selected) {
-                g2.setColor(cachedColor(255, 200, 60, 15));
-                g2.fillRoundRect(optX - 4, oy - 4, optW + 8, optH + 8, 14, 14);
+            drawButton(optX, oy, optW, optH, selected);
 
-                g2.setColor(cachedColor(255, 200, 60, 40)); // TODO(gfx): gradient
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
+            String icon = switch (gp.player.levelUpStatKeys[i]) {
+                case "maxLife" -> "hud/heart";
+                case "maxMana" -> "hud/mana";
+                default -> "hud/xp";
+            };
+            PixelUi ui = PixelUi.at(g2, gp.screenHeight, optX + 14, oy + optH / 2);
+            ui.icon(icon, 0, -PixelUi.iconSprite(icon).getHeight() / 2);
 
-                g2.setColor(cachedColor(255, 210, 80, 180));
-                g2.setStroke(STROKE_2);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-
-                g2.setColor(cachedColor(255, 210, 80));
-                g2.fillRoundRect(optX, oy + 6, 3, optH - 12, 2, 2);
-            } else {
-                g2.setColor(cachedColor(40, 35, 55, 100));
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
-                g2.setColor(cachedColor(80, 70, 90, 60));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-            }
-
-            int iconR = 14;
-            int iconCX = optX + 24;
-            int iconCY = oy + optH / 2;
-            Color sc = statColors[i % statColors.length];
-            g2.setColor(cachedColor(sc.getRed(), sc.getGreen(), sc.getBlue(), selected ? 60 : 30));
-            g2.fillOval(iconCX - iconR, iconCY - iconR, iconR * 2, iconR * 2);
-            g2.setColor(selected ? sc : cachedColor(sc.getRed(), sc.getGreen(), sc.getBlue(), 140));
-            g2.setStroke(STROKE_15);
-            g2.drawOval(iconCX - iconR, iconCY - iconR, iconR * 2, iconR * 2);
-
-            g2.setFont(cachedFont(Font.PLAIN, 14f));
-            g2.setColor(selected ? sc.brighter() : sc);
-            int iw = cachedFM().stringWidth(icons[i % icons.length]);
-            g2.drawString(icons[i % icons.length], iconCX - iw / 2, iconCY + 5);
-
-            g2.setFont(cachedFont(selected ? Font.BOLD : Font.PLAIN, 20f));
-            g2.setColor(selected ? Color.WHITE : cachedColor(160, 155, 145));
-            g2.drawString(options[i], optX + 50, oy + 30);
-
-            if (selected) {
-                g2.setColor(cachedColor(255, 210, 80, 180));
-                // Real triangle, not a font glyph -- Pixeloid Sans has no arrow characters at all.
-                g2.fillTriangle(gfx.GdxRenderer.TriangleDir.RIGHT, optX + optW - 22, oy + 18, 8, 10);
-            }
+            g2.setFont(cachedFont(Font.PLAIN, 16f));
+            g2.setColor(selected ? WOOD.gold() : WOOD.text());
+            g2.drawString(options[i], optX + 56, oy + 29);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 13f));
-        g2.setColor(cachedColor(120, 115, 105));
-        String hint = "[W/S] Navigate    [Enter] Confirm";
+        g2.setFont(cachedFont(Font.PLAIN, 16f));
+        g2.setColor(WOOD.dim());
+        String hint = "W/S: Choose   Enter: Confirm";
         int hw = cachedFM().stringWidth(hint);
         g2.drawString(hint, x + (w - hw) / 2, y + h - 16);
     }
@@ -4412,18 +3159,14 @@ public class UI {
         if (t > 156) alphaScale = in;
         if (t < 24) alphaScale = out;
 
-        float pulse = fastPulse(animTick, 3);
         int y = gp.screenHeight / 2 - gp.tileSize * 2;
         int panelW = 420;
         int panelH = 56;
         int x = gp.screenWidth / 2 - panelW / 2;
 
-        g2.setColor(cachedColor(20, 16, 10, (int)(170 * alphaScale)));
-        g2.fillRoundRect(x, y, panelW, panelH, 16, 16);
-
-        g2.setColor(cachedColor(255, 210, 90, (int)((90 + 80 * pulse) * alphaScale)));
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(x, y, panelW, panelH, 16, 16);
+        g2.setAlpha(alphaScale);
+        drawSubWindow(x, y, panelW, panelH);
+        g2.setAlpha(1f);
 
         g2.setFont(cachedFont(Font.BOLD, 28f));
         String txt = gp.player.levelUpBannerText;
@@ -4452,7 +3195,7 @@ public class UI {
         final int GRAPH_X  = PX + 10;
         final int GRAPH_Y  = PY + HEADER_H + 50;
         final int GRAPH_W  = PW - 20;
-        final int GRAPH_H  = PH - (GRAPH_Y - PY) - INFO_H - 14;
+        final int GRAPH_H  = PH - (GRAPH_Y - PY) - INFO_H - 44;
         final int COL_STEP = GRAPH_W / NUM_BRANCHES;
         final int TREE_H   = NUM_TIERS * TIER_STEP;
         final int MAX_SCR  = Math.max(0, TREE_H - GRAPH_H);
@@ -4494,291 +3237,114 @@ public class UI {
         // panel background.
         drawPanel(PX, PY, PW, PH, THEME_SKILLTREE);
 
-        g2.setFont(cachedFont(Font.BOLD, 26f));
-        String title = "SKILL TREE";
-        int titleW = cachedFM().stringWidth(title);
-        g2.setColor(cachedColor(255, 220, 100));
-        g2.drawString(title, PX + (PW - titleW) / 2, PY + 36);
-
-        g2.setFont(cachedFont(Font.BOLD, 14f));
-        String pts = "SP: " + gp.player.skillPoints;
-        int ptsTW = cachedFM().stringWidth(pts) + 20;
-        int ptsBX = PX + PW - ptsTW - 12, ptsBY = PY + 12;
-        g2.setColor(cachedColor(28, 38, 58, 200));
-        g2.fillRoundRect(ptsBX, ptsBY, ptsTW, 24, 8, 8);
-        g2.setColor(cachedColor(100, 160, 255, 160));
-        g2.setStroke(STROKE_15);
-        g2.drawRoundRect(ptsBX, ptsBY, ptsTW, 24, 8, 8);
-        g2.setColor(cachedColor(180, 210, 255));
-        g2.drawString(pts, ptsBX + 10, ptsBY + 17);
+        g2.setFont(cachedFont(Font.PLAIN, 32f));
+        g2.setColor(WOOD.gold());
+        g2.drawString("Skill Tree", PX + 24, PY + 40);
+        g2.setFont(cachedFont(Font.PLAIN, 16f));
+        String pts = "Skill points: " + gp.player.skillPoints;
+        g2.setColor(gp.player.skillPoints > 0 ? WOOD.gold() : WOOD.dim());
+        g2.drawString(pts, PX + PW - 24 - cachedFM().stringWidth(pts), PY + 36);
 
         // branch headers
-        int headerY = PY + 42;
+        int headerY = PY + 54;
         for (int b = 0; b < NUM_BRANCHES; b++) {
-            Color bc = SKILL_TREE_BRANCH_COLORS[b];
             int hx = GRAPH_X + b * COL_STEP;
-            g2.setColor(cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 28));
-            g2.fillRoundRect(hx + 4, headerY + 2, COL_STEP - 8, HEADER_H - 4, 8, 8);
-            g2.setColor(cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 75));
-            g2.setStroke(STROKE_1);
-            g2.drawRoundRect(hx + 4, headerY + 2, COL_STEP - 8, HEADER_H - 4, 8, 8);
-            g2.setFont(cachedFont(Font.BOLD, 13f));
-            g2.setColor(cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 230));
-            String bn = SKILL_TREE_BRANCH_NAMES[b].toUpperCase();
-            int bnW = cachedFM().stringWidth(bn);
-            g2.drawString(bn, hx + (COL_STEP - bnW) / 2, headerY + HEADER_H / 2 + 6);
+            drawButton(hx + 6, headerY, COL_STEP - 12, 36, false);
+            g2.setColor(SKILL_TREE_BRANCH_COLORS[b]);
+            String bn = SKILL_TREE_BRANCH_NAMES[b];
+            g2.drawString(bn, hx + (COL_STEP - cachedFM().stringWidth(bn)) / 2, headerY + 24);
         }
-        g2.setColor(cachedColor(200, 160, 70, 50));
-        g2.setStroke(STROKE_1);
-        g2.drawLine(PX + 12, GRAPH_Y - 4, PX + PW - 12, GRAPH_Y - 4);
 
         // clip viewport
         g2.setClip(GRAPH_X, GRAPH_Y, GRAPH_W, GRAPH_H);
+        int p = PixelUi.scaleFor(gp.screenHeight);
 
-        float pulse = fastPulse(animTick, 2);
-
-        // vertical column stripe tints
-        for (int b = 0; b < NUM_BRANCHES; b++) {
-            Color bc = SKILL_TREE_BRANCH_COLORS[b];
-            g2.setColor(cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 10));
-            g2.fillRect(GRAPH_X + b * COL_STEP, GRAPH_Y, COL_STEP, GRAPH_H);
-        }
-
-        // connector lines, geometry is precomputed when scrollPx changes (static layout)
-        ensureSkillTreeConnectorCache(nodes.length);
-        if (!stConnGeomValid || stConnGeomScrollPx != scrollPx) {
-            for (int i = 0; i < nodes.length; i++) {
-                stConnHasArrow[i] = false;
-                if (nodes[i].requires == null) continue;
-                int pi = skillTreeReqIndex[i];
-                if (pi < 0) continue;
-                int sx1 = skillTreeNodeX[pi], sy1 = GRAPH_Y + skillTreeNodeY[pi] - scrollPx;
-                int sx2 = skillTreeNodeX[i],  sy2 = GRAPH_Y + skillTreeNodeY[i]  - scrollPx;
-                double ang = Math.atan2(sy2 - sy1, sx2 - sx1);
-                stConnLx1[i] = sx1 + (int)(Math.cos(ang) * (NODE_R + 3));
-                stConnLy1[i] = sy1 + (int)(Math.sin(ang) * (NODE_R + 3));
-                stConnLx2[i] = sx2 - (int)(Math.cos(ang) * (NODE_R + 3));
-                stConnLy2[i] = sy2 - (int)(Math.sin(ang) * (NODE_R + 3));
-                boolean pUnlocked2 = nodes[pi].unlocked;
-                boolean cRevealed2 = skillTreeRevealed[i];
-                if (pUnlocked2 && cRevealed2) {
-                    double perp = ang + Math.PI / 2;
-                    int ax = stConnLx2[i] - (int)(Math.cos(ang) * 7);
-                    int ay = stConnLy2[i] - (int)(Math.sin(ang) * 7);
-                    stConnArrowX[i][0] = stConnLx2[i]; stConnArrowX[i][1] = ax+(int)(Math.cos(perp)*4); stConnArrowX[i][2] = ax-(int)(Math.cos(perp)*4);
-                    stConnArrowY[i][0] = stConnLy2[i]; stConnArrowY[i][1] = ay+(int)(Math.sin(perp)*4); stConnArrowY[i][2] = ay-(int)(Math.sin(perp)*4);
-                    stConnHasArrow[i] = true;
-                }
-            }
-            stConnGeomValid = true;
-            stConnGeomScrollPx = scrollPx;
-        }
+        // every skill needs the one above it in its own column
         for (int i = 0; i < nodes.length; i++) {
-            if (nodes[i].requires == null) continue;
-            int pi = skillTreeReqIndex[i];
-            if (pi < 0) continue;
-            boolean pUnlocked = nodes[pi].unlocked;
-            boolean cUnlocked = nodes[i].unlocked;
-            boolean cRevealed = skillTreeRevealed[i];
-            Color lc;
-            float thick;
-            if (pUnlocked && cUnlocked) {
-                Color bc = SKILL_TREE_BRANCH_COLORS[Math.min(nodes[i].row, SKILL_TREE_BRANCH_COLORS.length - 1)];
-                lc = cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 200);
-                thick = 2.8f;
-            } else if (pUnlocked && cRevealed) {
-                lc = cachedColor(190, 170, 100, 130); thick = 1.8f;
-            } else {
-                lc = cachedColor(70, 65, 55, 80); thick = 1.2f;
-            }
-            g2.setColor(lc);
-            g2.setStroke(thick > 2f ? STROKE_R28 : (thick > 1.5f ? STROKE_R18 : STROKE_R12));
-            g2.drawLine(stConnLx1[i], stConnLy1[i], stConnLx2[i], stConnLy2[i]);
-            if (stConnHasArrow[i]) {
-                g2.fill(new gfx.geom.IntPolygon(stConnArrowX[i], stConnArrowY[i], 3));
-            }
+            int parent = skillTreeReqIndex[i];
+            if (parent < 0) continue;
+            int top = GRAPH_Y + skillTreeNodeY[parent] - scrollPx + NODE_R;
+            int bottom = GRAPH_Y + skillTreeNodeY[i] - scrollPx - NODE_R;
+            g2.setColor(nodes[i].unlocked ? SKILL_TREE_BRANCH_COLORS[nodes[i].row] : nodes[parent].unlocked ? WOOD.edge() : WOOD.button());
+            g2.fillRect(skillTreeNodeX[i] - p, top, 2 * p, bottom - top);
         }
 
-        // node bubbles
         for (int i = 0; i < nodes.length; i++) {
             SkillTree.SkillNode n = nodes[i];
-            boolean revealed   = skillTreeRevealed[i];
-            boolean canUnlock  = skillTreeCanUnlock[i];
-            boolean isSel      = (i == selected);
-            Color bc = SKILL_TREE_BRANCH_COLORS[Math.min(n.row, SKILL_TREE_BRANCH_COLORS.length - 1)];
+            boolean revealed = skillTreeRevealed[i], canUnlock = skillTreeCanUnlock[i], isSel = i == selected;
+            Color bc = SKILL_TREE_BRANCH_COLORS[n.row];
             int cx = skillTreeNodeX[i];
             int cy = GRAPH_Y + skillTreeNodeY[i] - scrollPx;
-            if (cy + NODE_R + 20 < GRAPH_Y || cy - NODE_R - 20 > GRAPH_Y + GRAPH_H) continue;
+            if (cy + NODE_R + 24 < GRAPH_Y || cy - NODE_R > GRAPH_Y + GRAPH_H) continue;
 
-            if (isSel) {
-                int gA = (int)(80 + pulse * 100);
-                int gR = NODE_R + 8 + (int)(pulse * 5);
-                g2.setColor(cachedColor(255, 220, 100, gA));
-                g2.fillOval(cx - gR, cy - gR, gR * 2, gR * 2);
-                g2.setColor(cachedColor(255, 210, 80, gA / 2));
-                g2.fillOval(cx - NODE_R - 4, cy - NODE_R - 4, (NODE_R + 4) * 2, (NODE_R + 4) * 2);
-            }
+            int size = 2 * NODE_R / p, left = cx - size * p / 2, top = cy - size * p / 2;
+            PixelUi ui = PixelUi.at(g2, gp.screenHeight, left, top);
+            if (isSel) ui.box(-2, -2, size + 4, size + 4, WOOD.gold(), WOOD.gold());
+            ui.box(0, 0, size, size, n.unlocked ? WOOD.buttonHi() : WOOD.button(),
+                    n.unlocked ? bc : canUnlock ? WOOD.gold() : WOOD.edgeLo());
 
-            Color inner, outer;
-            if (!revealed) {
-                inner = cachedColor(28, 25, 22, 220); outer = cachedColor(70, 65, 55, 180);
-            } else if (n.unlocked) {
-                inner = cachedColor(bc.getRed()/3+10, bc.getGreen()/3+10, bc.getBlue()/3+10, 230);
-                outer = cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 200);
-            } else if (canUnlock) {
-                inner = cachedColor(38, 34, 20, 220); outer = cachedColor(190, 170, 80, 180);
-            } else {
-                inner = cachedColor(22, 20, 28, 220); outer = cachedColor(55, 50, 68, 160);
-            }
-            g2.setColor(inner);
-            g2.fillOval(cx - NODE_R, cy - NODE_R, NODE_R * 2, NODE_R * 2);
-            g2.setColor(cachedColor(255, 255, 255, revealed ? 28 : 12));
-            g2.fillOval(cx - NODE_R + 5, cy - NODE_R + 4, NODE_R - 4, NODE_R - 4);
-            g2.setColor(outer);
-            g2.setStroke(isSel ? STROKE_25 : (n.unlocked ? STROKE_2 : STROKE_15));
-            g2.drawOval(cx - NODE_R, cy - NODE_R, NODE_R * 2, NODE_R * 2);
+            int mid = size / 2;
             if (n.unlocked) {
-                int gr = NODE_R - 5;
-                g2.setColor(cachedColor(bc.getRed(), bc.getGreen(), bc.getBlue(), 60));
-                g2.drawOval(cx - gr, cy - gr, gr * 2, gr * 2);
-            }
-
-            // icon inside bubble
-            g2.setFont(cachedFont(Font.BOLD, 15f));
-            if (!revealed) {
-                g2.setColor(cachedColor(110, 100, 85));
-                String s = "?"; int sw = cachedFM().stringWidth(s);
-                g2.drawString(s, cx - sw/2, cy + 6);
-            } else if (n.unlocked) {
-                g2.setColor(cachedColor(180, 255, 200));
-                String s = "\u2714"; int sw = cachedFM().stringWidth(s);
-                g2.drawString(s, cx - sw/2, cy + 6);
-            } else if (canUnlock) {
-                g2.setColor(cachedColor(255, 215, 100));
-                String s = "\u25CF"; int sw = cachedFM().stringWidth(s);
-                g2.drawString(s, cx - sw/2, cy + 6);
+                for (int k = 0; k < 3; k++) ui.rect(mid - 4 + k, mid + k - 1, 1, 3, WOOD.text()); // a tick
+                for (int k = 0; k < 5; k++) ui.rect(mid - 1 + k, mid + 1 - k, 1, 3, WOOD.text());
             } else {
-                g2.setColor(cachedColor(120, 115, 105));
-                String s = "\u25CB"; int sw = cachedFM().stringWidth(s);
-                g2.drawString(s, cx - sw/2, cy + 6);
+                String mark = revealed ? String.valueOf(n.cost) : "?";
+                g2.setFont(cachedFont(Font.PLAIN, 32f));
+                g2.setColor(canUnlock ? WOOD.gold() : WOOD.dim());
+                g2.drawString(mark, cx - cachedFM().stringWidth(mark) / 2, cy + 12);
             }
 
-            // name label below bubble
             if (revealed) {
-                g2.setFont(cachedFont(Font.BOLD, 10f));
-                int bcR = bc.getRed(), bcG = bc.getGreen(), bcB = bc.getBlue();
-                Color nc = n.unlocked
-                    ? cachedColor(Math.min(bcR+40,255), Math.min(bcG+40,255), Math.min(bcB+40,255), 230)
-                    : (isSel ? cachedColor(255, 230, 160) : cachedColor(175, 168, 155));
-                String lbl = n.name;
-                int lblW = cachedFM().stringWidth(lbl);
-                int maxW = COL_STEP - 10;
-                if (lblW > maxW) {
-                    while (lblW > maxW - 8 && lbl.length() > 3) {
-                        lbl = lbl.substring(0, lbl.length() - 1);
-                        lblW = cachedFM().stringWidth(lbl + "\u2026");
-                    }
-                    lbl += "\u2026";
-                    lblW = cachedFM().stringWidth(lbl);
-                }
-                g2.setColor(cachedColor(0, 0, 0, 120));
-                g2.drawString(lbl, cx - lblW/2 + 1, cy + NODE_R + 14 + 1);
-                g2.setColor(nc);
-                g2.drawString(lbl, cx - lblW/2, cy + NODE_R + 14);
-            }
-
-            // cost badge above bubble
-            if (revealed && !n.unlocked) {
-                g2.setFont(cachedFont(Font.BOLD, 10f));
-                String cs = n.cost + "sp";
-                int csW = cachedFM().stringWidth(cs) + 8;
-                int csbX = cx - csW/2, csbY = cy - NODE_R - 18;
-                Color badgeC = canUnlock ? cachedColor(255, 200, 60) : cachedColor(100, 95, 80);
-                g2.setColor(cachedColor(10, 10, 18, 200));
-                g2.fillRoundRect(csbX, csbY, csW, 14, 4, 4);
-                g2.setColor(badgeC);
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(csbX, csbY, csW, 14, 4, 4);
-                g2.drawString(cs, csbX + 4, csbY + 11);
+                g2.setFont(cachedFont(Font.PLAIN, 16f));
+                int nameX = cx - cachedFM().stringWidth(n.name) / 2, nameY = cy + NODE_R + 20;
+                g2.setColor(WOOD.panel()); // keeps the line behind it out of the letters
+                g2.fillRect(nameX - 4, nameY - 14, cachedFM().stringWidth(n.name) + 8, 18);
+                g2.setColor(isSel ? WOOD.gold() : n.unlocked ? WOOD.text() : WOOD.dim());
+                g2.drawString(n.name, nameX, nameY);
             }
         }
-
-        // restore clip
         g2.clearClip();
-
-        // top edge fade
-        g2.setColor(cachedColor(8, 7, 16, 210)); // TODO(gfx): gradient
-        g2.fillRect(GRAPH_X, GRAPH_Y, GRAPH_W, 38);
-
-        // bottom edge fade
-        g2.setColor(cachedColor(8, 7, 16, 0)); // TODO(gfx): gradient
-        g2.fillRect(GRAPH_X, GRAPH_Y + GRAPH_H - 38, GRAPH_W, 38);
 
         // scroll indicator
         if (MAX_SCR > 0) {
-            int barX = PX + PW - 7, barY = GRAPH_Y + 4, barH = GRAPH_H - 8;
-            int tH   = Math.max(20, barH * GRAPH_H / TREE_H);
-            int tY   = barY + (int)((float) scrollPx / MAX_SCR * (barH - tH));
-            g2.setColor(cachedColor(60, 55, 45, 110));
-            g2.fillRoundRect(barX, barY, 4, barH, 2, 2);
-            g2.setColor(cachedColor(200, 170, 80, 180));
-            g2.fillRoundRect(barX, tY, 4, tH, 2, 2);
+            int barX = PX + PW - 8 * p, barH = GRAPH_H - 8;
+            int tH = Math.max(20, barH * GRAPH_H / TREE_H);
+            g2.setColor(WOOD.button());
+            g2.fillRect(barX, GRAPH_Y + 4, 2 * p, barH);
+            g2.setColor(WOOD.edge());
+            g2.fillRect(barX, GRAPH_Y + 4 + (int) ((float) scrollPx / MAX_SCR * (barH - tH)), 2 * p, tH);
         }
 
         // info panel
-        int infoX = PX + 12, infoY = PY + PH - INFO_H - 8, infoW = PW - 24;
-        g2.setColor(cachedColor(12, 10, 20, 235));
-        g2.fillRoundRect(infoX, infoY, infoW, INFO_H, 12, 12);
-        g2.setColor(cachedColor(130, 110, 70, 130));
-        g2.setStroke(STROKE_15);
-        g2.drawRoundRect(infoX, infoY, infoW, INFO_H, 12, 12);
-
+        int infoX = PX + 18, infoY = PY + PH - INFO_H - 36, infoW = PW - 36;
+        drawButton(infoX, infoY, infoW, INFO_H, false);
         SkillTree.SkillNode sel = nodes[selected];
         boolean selRev = skillTreeRevealed[selected];
-        int bIdx = Math.max(0, Math.min(sel.row, SKILL_TREE_BRANCH_COLORS.length - 1));
-        Color bcSel = SKILL_TREE_BRANCH_COLORS[bIdx];
+        int textX = infoX + 18, lineY = infoY + 28;
+        g2.setFont(cachedFont(Font.PLAIN, 16f));
 
-        if (selRev) {
-            g2.setFont(cachedFont(Font.BOLD, 10f));
-            g2.setColor(cachedColor(bcSel.getRed(), bcSel.getGreen(), bcSel.getBlue(), 210));
-            g2.drawString(SKILL_TREE_BRANCH_NAMES[bIdx].toUpperCase() + "  \u2014  Tier " + (sel.col + 1),
-                infoX + 14, infoY + 16);
-            g2.setFont(cachedFont(Font.BOLD, 18f));
-            g2.setColor(cachedColor(245, 220, 120));
-            g2.drawString(sel.name, infoX + 14, infoY + 36);
-            g2.setFont(cachedFont(Font.PLAIN, 13f));
-            g2.setColor(cachedColor(200, 195, 180));
-            g2.drawString(sel.description, infoX + 14, infoY + 55);
-            if (sel.requires != null) {
-                g2.setFont(cachedFont(Font.PLAIN, 11f));
-                g2.setColor(cachedColor(140, 135, 120));
-                g2.drawString("Requires: " + sel.requires.replace('_', ' '), infoX + 14, infoY + 71);
-            }
-            boolean canUnlockSel = skillTreeCanUnlock[selected];
-            String status = sel.unlocked
-                ? "\u2714  Unlocked"
-                : (canUnlockSel ? "[Enter] Unlock  \u2013  " + sel.cost + " SP"
-                                : "Locked  (need prereq or " + sel.cost + " SP)");
-            g2.setFont(cachedFont(Font.BOLD, 13f));
-            g2.setColor(sel.unlocked ? cachedColor(120, 230, 150)
-                : (canUnlockSel ? cachedColor(255, 215, 80) : cachedColor(145, 138, 125)));
-            g2.drawString(status, infoX + 14, infoY + INFO_H - 16);
-        } else {
-            g2.setFont(cachedFont(Font.BOLD, 16f));
-            g2.setColor(cachedColor(160, 150, 130));
-            g2.drawString("Unknown Skill", infoX + 14, infoY + 28);
-            g2.setFont(cachedFont(Font.PLAIN, 13f));
-            g2.setColor(cachedColor(130, 122, 110));
-            g2.drawString(getHiddenSkillTeaser(sel), infoX + 14, infoY + 50);
-            g2.drawString("Unlock earlier skills to reveal this.", infoX + 14, infoY + 68);
-        }
+        String tier = SKILL_TREE_BRANCH_NAMES[sel.row] + ", tier " + (sel.col + 1);
+        g2.setColor(SKILL_TREE_BRANCH_COLORS[sel.row]);
+        g2.drawString(tier, infoX + infoW - 18 - cachedFM().stringWidth(tier), lineY);
+        g2.setColor(WOOD.gold());
+        g2.drawString(selRev ? sel.name : "Unknown skill", textX, lineY);
+        g2.setColor(WOOD.text());
+        g2.drawString(selRev ? sel.description : getHiddenSkillTeaser(sel), textX, lineY + 24);
 
-        // hint bar
-        g2.setFont(cachedFont(Font.PLAIN, 12f));
-        g2.setColor(cachedColor(140, 135, 118));
-        String hint = "[W/S] Scroll    [A/D] Branch    [Enter] Unlock    [K/Esc] Close";
-        int hw = cachedFM().stringWidth(hint);
-        g2.drawString(hint, PX + (PW - hw) / 2, PY + PH - 5);
+        int reqIndex = skillTreeReqIndex[selected];
+        String status;
+        Color statusColor = WOOD.dim();
+        if (!selRev) status = "Unlock earlier skills to reveal this.";
+        else if (sel.unlocked) { status = "Unlocked"; statusColor = SKILL_TREE_BRANCH_COLORS[3]; }
+        else if (skillTreeCanUnlock[selected]) { status = "Enter: Unlock for " + sel.cost + " SP"; statusColor = WOOD.gold(); }
+        else if (reqIndex >= 0 && !nodes[reqIndex].unlocked) status = "Needs " + nodes[reqIndex].name + " first, then " + sel.cost + " SP";
+        else status = "Needs " + sel.cost + " SP";
+        g2.setColor(statusColor);
+        g2.drawString(status, textX, lineY + 52);
+
+        g2.setColor(WOOD.dim());
+        String hint = "W/S: Scroll   A/D: Branch   Enter: Unlock   Esc: Close";
+        g2.drawString(hint, PX + (PW - cachedFM().stringWidth(hint)) / 2, PY + PH - 16);
     }
 
     private String getHiddenSkillTeaser(SkillTree.SkillNode node) {
@@ -4806,78 +3372,24 @@ public class UI {
         drawPanel(x, y, width, height, THEME_DEFAULT);
     }
 
-    /** Nine-slice panel with the 4 role colors given explicitly. */
-    public void drawPanel(int x, int y, int width, int height,
-                          Color main, Color shadow, Color highlight, Color highlight2) {
-        drawPanel(x, y, width, height, new PanelTheme(main, shadow, highlight, highlight2));
-    }
-
-    /**
-     * Draw a UI window background using the nine-slice UI.png, recolored to {@code theme}: the PNG's
-     * marker colors (main/shadow/highlight/highlight2) are remapped to the theme's colors. The
-     * recolored texture is baked once per unique color-set and cached. If UI.png isn't present,
-     * falls back to the previous vector look so the game still renders.
-     */
+    /** Window background, the same wood and copper frame as the HUD. */
     public void drawPanel(int x, int y, int width, int height, PanelTheme theme) {
-        if (uiPanelRaw == null) { drawSubWindowVector(x, y, width, height); return; }
-        long key = paletteKey(theme.main(), theme.shadow(), theme.highlight(), theme.highlight2());
-        Sprite themed = uiPanelCache.get(key);
-        if (themed == null) {
-            themed = GdxRenderer.bakePaletteSwap(uiPanelRaw, UI_MARKERS,
-                    new Color[]{ theme.main(), theme.shadow(), theme.highlight(), theme.highlight2() });
-            uiPanelCache.put(key, themed);
-        }
-        g2.drawNineSlice(themed, x, y, width, height);
+        PixelUi.windowAt(g2, gp.screenHeight, x, y, width, height);
     }
 
-    /** Pack the 4 theme colors' 24-bit RGBs into a stable cache key. */
-    private static long paletteKey(Color a, Color b, Color c, Color d) {
-        long ka = a.getRGB() & 0xFFFFFFL, kb = b.getRGB() & 0xFFFFFFL;
-        long kc = c.getRGB() & 0xFFFFFFL, kd = d.getRGB() & 0xFFFFFFL;
-        // Mix the four 24-bit values; collisions are harmless (just a rare redundant bake).
-        return (ka * 1000003L + kb) * 1000003L + kc ^ (kd << 1);
+    void drawButton(int x, int y, int w, int h, boolean selected) {
+        PixelUi.buttonAt(g2, gp.screenHeight, x, y, w, h, selected);
     }
 
-    /**
-     * Draw a menu button background sized to (x,y,w,h), recolored to {@code theme}. Uses the
-     * nine-slice Button.png (palette-swapped + cached per theme) when present; otherwise falls back
-     * to a themed rounded-rect (the same look the old hand-rolled menus used) so buttons still
-     * render before art exists. When {@code selected} an accent overlay/border is drawn on top.
- * Used by {@link Menu}, the declarative menu layer.
-     */
+    /** A thin copper line under a window's title. */
+    private void drawRule(int x, int y, int w) {
+        g2.setColor(WOOD.edgeLo());
+        g2.fillRect(x, y, w, PixelUi.scaleFor(gp.screenHeight));
+    }
+
+    /** Menu button background. Used by {@link Menu}, the declarative menu layer. */
     public void drawButton(int x, int y, int w, int h, PanelTheme theme, boolean selected) {
-        if (buttonPanelRaw != null) {
-            long key = paletteKey(theme.main(), theme.shadow(), theme.highlight(), theme.highlight2());
-            Sprite themed = buttonPanelCache.get(key);
-            if (themed == null) {
-                themed = GdxRenderer.bakePaletteSwap(buttonPanelRaw, UI_MARKERS,
-                        new Color[]{ theme.main(), theme.shadow(), theme.highlight(), theme.highlight2() });
-                buttonPanelCache.put(key, themed);
-            }
-            g2.drawNineSlice(themed, x, y, w, h);
-            if (selected) {
-                g2.setColor(OPT_SEL_BG);
-                g2.fillRoundRect(x + 2, y + 2, w - 4, h - 4, 10, 10);
-                g2.setColor(OPT_SEL_BORDER);
-                g2.setStroke(OPT_STROKE_SEL);
-                g2.drawRoundRect(x + 2, y + 2, w - 4, h - 4, 10, 10);
-            }
-        } else {
-            // Vector fallback, mirrors the rounded-rect buttons in options_top / game-over.
-            if (selected) {
-                g2.setColor(OPT_SEL_BG);
-                g2.fillRoundRect(x, y, w, h, 12, 12);
-                g2.setColor(OPT_SEL_BORDER);
-                g2.setStroke(OPT_STROKE_SEL);
-                g2.drawRoundRect(x, y, w, h, 12, 12);
-            } else {
-                g2.setColor(cachedColor(25, 22, 18, 120));
-                g2.fillRoundRect(x, y, w, h, 12, 12);
-                g2.setColor(cachedColor(90, 75, 60, 90));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(x, y, w, h, 12, 12);
-            }
-        }
+        PixelUi.buttonAt(g2, gp.screenHeight, x, y, w, h, selected);
     }
 
     // ── Package-private accessors used by Menu (keeps UI's caches/animation internal) ─────────
@@ -4933,23 +3445,6 @@ public class UI {
         float scale = 1f + ARROW_PULSE_AMPLITUDE * (2f * uiPulse() - 1f); // uiPulse() is 0..1 → sin is (2p-1)
         int size = Math.round(baseSize * scale);
         g2.drawImageTinted(backArrowIcon, centerX - size / 2, centerY - size / 2, size, size, tint, 1f);
-    }
-
-    /** The original vector panel look; used as a fallback when UI.png is missing. */
-    private void drawSubWindowVector(int x, int y, int width, int height) {
-        // Dark background with leather feel
-        g2.setColor(OPT_BG_DARK);
-        g2.fillRoundRect(x, y, width, height, 20, 20);
-
-        // Outer gold border
-        g2.setColor(OPT_BORDER);
-        g2.setStroke(OPT_STROKE_BORDER);
-        g2.drawRoundRect(x + 3, y + 3, width - 6, height - 6, 16, 16);
-
-        // Inner subtle border for depth
-        g2.setColor(OPT_BORDER_IN);
-        g2.setStroke(OPT_STROKE_THIN);
-        g2.drawRoundRect(x + 7, y + 7, width - 14, height - 14, 12, 12);
     }
 
     /** Draw a stat value with colored delta indicator for inventory tooltips. Delta arrows are
@@ -5026,27 +3521,22 @@ public class UI {
         int px = (gp.screenWidth - panelW) / 2;
         int py = (gp.screenHeight - panelH) / 2;
 
-        g2.setColor(cachedColor(12, 14, 24, 235));
-        g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-        g2.setColor(cachedColor(200, 140, 90, 90));
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+        drawSubWindow(px, py, panelW, panelH);
 
-        g2.setFont(cachedFont(Font.BOLD, 32F));
-        g2.setColor(cachedColor(230, 170, 100));
-        String text = "♥  FRIENDS";
+        g2.setFont(cachedFont(Font.PLAIN, 32F));
+        g2.setColor(WOOD.gold());
+        String text = "FRIENDS";
         int tw = cachedFM().stringWidth(text);
-        g2.drawString(text, px + (panelW - tw) / 2, py + 44);
+        g2.drawString(text, px + (panelW - tw) / 2, py + 38);
 
         String claimedUsername = gp.friendsListManager.getClaimedUsername();
-        g2.setFont(cachedFont(Font.PLAIN, 13F));
-        g2.setColor(cachedColor(150, 145, 130));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
         String uLine = claimedUsername != null ? "Your username: " + claimedUsername : "No username claimed yet";
         int uw = cachedFM().stringWidth(uLine);
-        g2.drawString(uLine, px + (panelW - uw) / 2, py + 62);
+        g2.drawString(uLine, px + (panelW - uw) / 2, py + 63);
 
-        g2.setColor(cachedColor(180, 120, 80, 80));
-        g2.drawLine(px + 30, py + 74, px + panelW - 30, py + 74);
+        drawRule(px + 30, py + 74, panelW - 60);
 
         ArrayList<String> friends = gp.friendsListManager.getFriends();
         List<String> syncing = gp.friendsListManager.getPendingLocalAdds();
@@ -5061,8 +3551,8 @@ public class UI {
         if (friendsSelection >= rowCount) scrollOffset = Math.max(0, rowCount - maxVisible); // cursor on menu items
 
         if (rowCount == 0) {
-            g2.setFont(cachedFont(Font.ITALIC, 16F));
-            g2.setColor(cachedColor(120, 115, 105));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.dim());
             String empty = "No friends yet. Add one below!";
             int ew = cachedFM().stringWidth(empty);
             g2.drawString(empty, px + (panelW - ew) / 2, listStartY + 30);
@@ -5076,45 +3566,27 @@ public class UI {
                 int ey = listStartY + (i - scrollOffset) * (entryH + 6);
                 boolean sel = (friendsSelection == i);
 
-                Color accent = isRequest ? cachedColor(120, 170, 230)
-                        : isSyncing ? cachedColor(180, 160, 120)
-                        : cachedColor(230, 170, 100);
-                if (sel) {
-                    g2.setColor(cachedColor(accent.getRed(), accent.getGreen(), accent.getBlue(), 50));
-                    g2.fillRoundRect(entryX - 4, ey - 4, entryW + 8, entryH + 8, 12, 12);
-                    g2.setColor(cachedColor(accent.getRed(), accent.getGreen(), accent.getBlue(), 80));
-                    g2.fillRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.setColor(accent);
-                    g2.setStroke(STROKE_2);
-                    g2.drawRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.fillRoundRect(entryX, ey + 8, 3, entryH - 16, 2, 2);
-                } else {
-                    g2.setColor(cachedColor(25, 28, 40, 160));
-                    g2.fillRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                    g2.setColor(cachedColor(50, 55, 70, 60));
-                    g2.setStroke(STROKE_1);
-                    g2.drawRoundRect(entryX, ey, entryW, entryH, 10, 10);
-                }
+                drawButton(entryX, ey, entryW, entryH, sel);
 
-                g2.setFont(cachedFont(sel ? Font.BOLD : Font.PLAIN, 17F));
-                g2.setColor(isSyncing ? cachedColor(180, 175, 160, 160) : (sel ? Color.WHITE : cachedColor(180, 175, 160)));
+                g2.setFont(cachedFont(Font.PLAIN, 16F));
+                g2.setColor(isSyncing ? cachedColor(180, 175, 160, 160) : (sel ? Color.WHITE : WOOD.dim()));
                 g2.drawString(name, entryX + 16, ey + entryH / 2 + 5);
 
                 if (isRequest) {
-                    g2.setFont(cachedFont(Font.BOLD, 12F));
-                    g2.setColor(sel ? cachedColor(120, 170, 230) : cachedColor(90, 110, 140));
-                    String tag = sel ? "[Enter] Accept  [Delete] Decline" : "REQUEST";
+                    g2.setFont(cachedFont(Font.PLAIN, 16F));
+                    g2.setColor(sel ? WOOD.gold() : WOOD.dim());
+                    String tag = sel ? "Enter: Yes  Delete: No" : "REQUEST";
                     int tagW = cachedFM().stringWidth(tag);
                     g2.drawString(tag, entryX + entryW - tagW - 14, ey + entryH / 2 + 5);
                 } else if (isSyncing) {
-                    g2.setFont(cachedFont(Font.BOLD, 12F));
-                    g2.setColor(cachedColor(180, 160, 120));
-                    String tag = "SYNCING…";
+                    g2.setFont(cachedFont(Font.PLAIN, 16F));
+                    g2.setColor(WOOD.dim());
+                    String tag = "SYNCING";
                     int tagW = cachedFM().stringWidth(tag);
                     g2.drawString(tag, entryX + entryW - tagW - 14, ey + entryH / 2 + 5);
                 } else {
                     g2.setColor(cachedColor(80, 200, 100, sel ? 200 : 100));
-                    g2.fillOval(entryX + entryW - 20, ey + entryH / 2 - 4, 8, 8);
+                    g2.fillRect(entryX + entryW - 20, ey + entryH / 2 - 4, 8, 8);
                 }
             }
         }
@@ -5123,9 +3595,6 @@ public class UI {
         if (rowCount == 0) menuStartY = listStartY + 60;
 
         String[] options = friendsMenuOptions();
-        Color[] optColors = options.length == 3
-            ? new Color[]{ cachedColor(80, 200, 120), cachedColor(120, 170, 230), cachedColor(180, 160, 120) }
-            : new Color[]{ cachedColor(80, 200, 120), cachedColor(180, 160, 120) };
         int optH = 36;
         int optW = panelW - 100;
         int optX = px + 50;
@@ -5136,45 +3605,31 @@ public class UI {
             boolean typing = friendsAddMode || friendsClaimMode;
             boolean sel = (friendsSelection == idx) || (typing && i == 0);
 
-            if (sel) {
-                g2.setColor(cachedColor(optColors[i].getRed(), optColors[i].getGreen(), optColors[i].getBlue(), 20));
-                g2.fillRoundRect(optX - 4, oy - 3, optW + 8, optH + 6, 12, 12);
-                g2.setColor(cachedColor(optColors[i].getRed(), optColors[i].getGreen(), optColors[i].getBlue(), 50));
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
-                g2.setColor(optColors[i]);
-                g2.setStroke(STROKE_2);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-            } else {
-                g2.setColor(cachedColor(20, 22, 35, 140));
-                g2.fillRoundRect(optX, oy, optW, optH, 10, 10);
-                g2.setColor(cachedColor(50, 50, 65, 60));
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(optX, oy, optW, optH, 10, 10);
-            }
+            drawButton(optX, oy, optW, optH, sel);
 
-            g2.setFont(cachedFont(Font.BOLD, 17F));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
             text = options[i];
             tw = cachedFM().stringWidth(text);
-            g2.setColor(sel ? optColors[i] : cachedColor(140, 135, 120));
+            g2.setColor(sel ? WOOD.gold() : WOOD.dim());
             g2.drawString(text, optX + (optW - tw) / 2, oy + optH / 2 + 6);
         }
 
         if (!friendsStatusMessage.isEmpty()) {
-            g2.setFont(cachedFont(Font.BOLD, 13F));
-            g2.setColor(cachedColor(230, 200, 140));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.gold());
             int sw = cachedFM().stringWidth(friendsStatusMessage);
             g2.drawString(friendsStatusMessage, px + (panelW - sw) / 2, py + panelH - 34);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 12F));
-        g2.setColor(cachedColor(90, 85, 75));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
         String hint = (friendsAddMode || friendsClaimMode)
-            ? (onAndroid() ? "Type the name in the dialog" : "[Enter] Confirm   [Esc] Cancel")
+            ? (onAndroid() ? "Type the name in the dialog" : "Enter: Confirm   Esc: Cancel")
             : friendsNfcWaiting
                 ? "Hold your phone against a friend's phone   [Esc] Cancel"
                 : onAndroid()
                     ? "Tap a request twice to accept it"
-                    : "[W/S] Navigate   [Enter] Select   [Delete] Remove/Decline   [Esc] Back";
+                    : "Enter: Select   Delete: Remove   Esc: Back";
         int hw = cachedFM().stringWidth(hint);
         g2.drawString(hint, px + (panelW - hw) / 2, py + panelH - 16);
      }
@@ -5186,20 +3641,16 @@ public class UI {
         int px = (gp.screenWidth - panelW) / 2;
         int py = (gp.screenHeight - panelH) / 2;
 
-        g2.setColor(cachedColor(12, 14, 24, 235));
-        g2.fillRoundRect(px, py, panelW, panelH, 16, 16);
-        g2.setColor(cachedColor(120, 170, 230, 90));
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(px + 2, py + 2, panelW - 4, panelH - 4, 14, 14);
+        drawSubWindow(px, py, panelW, panelH);
 
-        g2.setFont(cachedFont(Font.BOLD, 28F));
-        g2.setColor(cachedColor(150, 190, 240));
+        g2.setFont(cachedFont(Font.PLAIN, 32F));
+        g2.setColor(WOOD.gold());
         String title = "JOIN GAME";
         int tw = cachedFM().stringWidth(title);
         g2.drawString(title, px + (panelW - tw) / 2, py + 46);
 
-        g2.setFont(cachedFont(Font.PLAIN, 15F));
-        g2.setColor(cachedColor(180, 175, 160));
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
         String body = joinGameNfcWaiting
             ? "Waiting for tap" + ".".repeat(((animTick / 20) % 3) + 1)
             : "Tap your phone against a host's phone\nthat has INVITE PLAYER open.";
@@ -5211,15 +3662,15 @@ public class UI {
         }
 
         if (!joinGameStatusMessage.isEmpty()) {
-            g2.setFont(cachedFont(Font.BOLD, 13F));
-            g2.setColor(cachedColor(230, 200, 140));
+            g2.setFont(cachedFont(Font.PLAIN, 16F));
+            g2.setColor(WOOD.gold());
             int sw = cachedFM().stringWidth(joinGameStatusMessage);
             g2.drawString(joinGameStatusMessage, px + (panelW - sw) / 2, py + panelH - 46);
         }
 
-        g2.setFont(cachedFont(Font.PLAIN, 12F));
-        g2.setColor(cachedColor(90, 85, 75));
-        String hint = "[Esc] Back";
+        g2.setFont(cachedFont(Font.PLAIN, 16F));
+        g2.setColor(WOOD.dim());
+        String hint = "Esc: Back";
         int hw2 = cachedFM().stringWidth(hint);
         g2.drawString(hint, px + (panelW - hw2) / 2, py + panelH - 16);
     }

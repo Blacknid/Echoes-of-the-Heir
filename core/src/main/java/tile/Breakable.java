@@ -55,7 +55,7 @@ public class Breakable extends interactiveTile {
         // e.g.: KINDS.put("barrel_dark", new Kind("/res/Interactive/Breakable/dark_barrel.png", 0.9f));
     }
 
-    private static final String DEFAULT_KIND = "crate_dark";
+    private static final String DEFAULT_KIND = "small_crate_dark";
     private static final Map<String, Sprite> IMAGE_CACHE = new HashMap<>();
 
     private static final float HITBOX_WIDTH_FRACTION = 0.8f;
@@ -137,6 +137,9 @@ public class Breakable extends interactiveTile {
 
         g2.drawImage(sprite, screenX, screenY, drawWidth, drawHeight);
     }
+
+    @Override
+    public gfx.geom.Rect artBounds() { return new gfx.geom.Rect(worldX, worldY, drawWidth, drawHeight); }
 
     /**
      * Bursts this breakable's own particle image into a handful of tumbling, fading debris

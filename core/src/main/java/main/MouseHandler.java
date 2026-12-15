@@ -17,6 +17,8 @@ public class MouseHandler implements InputProcessor {
     // Left button state, consumed by Player.update() each frame
     public boolean leftPressed  = false;
     public boolean rightPressed = false;
+    /** Latched on middle press; consumed by the map editor's eyedropper. */
+    public boolean middleClicked = false;
 
     // One-shot click flags, set on press, cleared after being read
     public boolean leftClicked  = false;
@@ -41,18 +43,29 @@ public class MouseHandler implements InputProcessor {
     }
 
     @Override public boolean touchDragged(int screenX, int screenY, int pointer) {
-        updatePos(screenX, screenY); handleHover(); if (leftPressed) tryApplyVolumeSlider(); return false;
+        updatePos(screenX, screenY); handleHover();
+        if (leftPressed && mapOpen()) gp.minimap.drag(gameX, gameY);
+        else if (leftPressed) tryApplyVolumeSlider();
+        return false;
     }
 
     @Override public boolean touchDown(int screenX, int screenY, int pointer, int button) {
         updatePos(screenX, screenY);
         if (button == Input.Buttons.LEFT)  { leftPressed = true;  leftClicked = true; gp.actions.setPhysical("mouse:left_click", true); }
         if (button == Input.Buttons.RIGHT) { rightPressed = true; rightClicked = true; gp.actions.setPhysical("mouse:right_click", true); }
+        if (button == Input.Buttons.MIDDLE) middleClicked = true;
+        if (mapOpen()) {
+            leftClicked = rightClicked = middleClicked = false; // nothing behind the map reacts
+            if (button == Input.Buttons.LEFT) gp.minimap.press(gameX, gameY);
+            if (button == Input.Buttons.RIGHT) gp.minimap.pin(gameX, gameY);
+            return false;
+        }
         handleClick();
         return false;
     }
 
     @Override public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+        if (button == Input.Buttons.LEFT && gp.minimap != null) gp.minimap.release();
         if (button == Input.Buttons.LEFT)  { leftPressed  = false; gp.actions.setPhysical("mouse:left_click", false); }
         if (button == Input.Buttons.RIGHT) { rightPressed = false; gp.actions.setPhysical("mouse:right_click", false); }
         return false;
@@ -65,12 +78,18 @@ public class MouseHandler implements InputProcessor {
     // scrolled(amountX, amountY): positive amountY = wheel down/away (matches old getWheelRotation>0).
     @Override public boolean scrolled(float amountX, float amountY) {
         int dir = amountY > 0 ? 1 : -1;
+        if (gp.mapEditor.isActive()) {
+            gp.mapEditor.scroll(dir);
+            return false;
+        }
         if (gp.windPainter != null && gp.windPainter.isActive()
                 && gp.gameState == GamePanel.playState) {
             gp.windPainter.scrollRadius(-dir); // wheel up = bigger brush
             return false;
         }
-        if (gp.gameState == GamePanel.journalState) {
+        if (mapOpen()) {
+            gp.minimap.zoom(-dir, gameX, gameY); // wheel up = closer
+        } else if (gp.gameState == GamePanel.journalState) {
             scrollJournal(dir);
         } else if (gp.gameState == GamePanel.skillTreeState) {
             scrollSkillTree(dir);
@@ -78,6 +97,10 @@ public class MouseHandler implements InputProcessor {
             gp.ui.controlScroll += dir;  // clamped by options_control each frame
         }
         return false;
+    }
+
+    private boolean mapOpen() {
+        return gp.minimap != null && gp.gameState == GamePanel.playState && gp.minimap.isWorldMapOpen();
     }
 
     // Key events are handled by KeyHandler; MouseHandler ignores them.
@@ -138,7 +161,6 @@ public class MouseHandler implements InputProcessor {
     // ════════════════════════════════════════════════════════════════════════
     // TITLE SCREEN
     // Items: [CONTINUE,] NEW GAME, MULTIPLAYER, QUIT, CONTINUE only if a save exists
-    // menuStartY = screenHeight*0.77, each item 40px apart
     // ════════════════════════════════════════════════════════════════════════
 
     private int titleItemUnderMouse() {
@@ -559,20 +581,11 @@ public class MouseHandler implements InputProcessor {
 
     // ════════════════════════════════════════════════════════════════════════
     // DIALOGUE CHOICES
-    // boxX=tileSize*2, boxY=tileSize/2 + tileSize*5 + 8, optionH=36
     // ════════════════════════════════════════════════════════════════════════
 
     private int dialogueChoiceUnderMouse() {
         if (gp.ui.npc == null || gp.ui.npc.dialogueChoices == null) return -1;
-        int boxX    = gp.tileSize * 2;
-        int boxW    = gp.screenWidth - (gp.tileSize * 4);
-        int boxY    = gp.tileSize / 2 + gp.tileSize * 5 + 8;
-        int optionH = 36;
-        for (int i = 0; i < gp.ui.npc.dialogueChoices.length; i++) {
-            int iy = boxY + i * optionH;
-            if (gameX >= boxX && gameX < boxX + boxW && gameY >= iy && gameY < iy + optionH) return i;
-        }
-        return -1;
+        return gp.ui.dialogueAnswerAt(gameX, gameY);
     }
 
     private void hoverDialogue() {
@@ -861,6 +874,9 @@ public class MouseHandler implements InputProcessor {
     // ════════════════════════════════════════════════════════════════════════
 
     private void clickWorld() {
+        // The map editor reads the mouse itself, from its own update().
+        if (gp.mapEditor.isActive()) return;
+
         // While the wind painter is active, the mouse paints, ignore world interactions.
         if (gp.windPainter != null && gp.windPainter.isActive()) { leftClicked = false; return; }
 

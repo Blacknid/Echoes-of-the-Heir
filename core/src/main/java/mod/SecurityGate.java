@@ -67,6 +67,7 @@ public final class SecurityGate {
      */
     private static final List<String> SEALED_PACKAGES = Arrays.asList(
             "server.",                 // authoritative headless engine
+            "editor.",                 // dev map editor: writes the project's .tmx files
             "platform.",               // License*, ItchAuthProvider, Ble*, Nfc*, GameStorage raw I/O
             "javax.crypto.",
             "java.security.",
@@ -105,7 +106,8 @@ public final class SecurityGate {
             "main.GamePanel#mpClient",
             "main.GamePanel#serverList",
             "main.GamePanel#friendsListManager",
-            "main.GamePanel#bleSession"
+            "main.GamePanel#bleSession",
+            "main.GamePanel#mapEditor"
     ));
 
     /** True if {@code name} names a sealed class, either exactly or by sealed-package prefix. */

@@ -1,0 +1,227 @@
+package map;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import entity.Entity;
+import main.GamePanel;
+import main.QuestManager;
+import object.OBJ_Chest;
+import object.OBJ_Door;
+import util.ResourceCache;
+
+/**
+ * Knows where things are and how to get there: which map has which people, items and enemies, and which
+ * exits lead from one map to the next. It reads the maps themselves, so nothing has to be listed by hand.
+ */
+public class WorldGuide {
+
+    /** A way out of the current map. x and y are its middle, in world pixels. */
+    public record Exit(String map, int x, int y) { }
+
+    /** Where a quest wants the player to go, on the current map. */
+    public record Goal(int x, int y, String quest, String step) { }
+
+    private static final class Place {
+        String name;
+        final Set<String> exits = new LinkedHashSet<>(), people = new HashSet<>(), items = new HashSet<>(), enemies = new HashSet<>();
+    }
+
+    private static final Place NOWHERE = new Place();
+
+    private final GamePanel gp;
+    private Map<String, Place> places;
+
+    public WorldGuide(GamePanel gp) { this.gp = gp; }
+
+    /** Maps may have been edited; read them again when next asked. */
+    public void forget() { places = null; }
+
+    /** The map's "mapName" property from Tiled, or its file name made readable: "tavern_interior" is the Tavern. */
+    public String name(String map) {
+        String given = place(map).name;
+        if (given != null) return given;
+        StringBuilder s = new StringBuilder();
+        for (String word : map.replaceAll("_(rework|interior)$", "").split("_")) {
+            if (word.isEmpty()) continue;
+            if (s.length() > 0) s.append(' ');
+            s.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+        }
+        return s.toString();
+    }
+
+    // ── Ways ─────────────────────────────────────────────────────────────────
+
+    public List<Exit> exits() {
+        List<Exit> out = new ArrayList<>(gp.eHandler.exits());
+        for (Entity e : gp.obj) {
+            if (e instanceof OBJ_Door d && d.portal && d.location != null && !d.location.matches("\\d+,\\d+"))
+                out.add(new Exit(d.location, d.worldX + d.solidArea.x + d.solidArea.width / 2, d.worldY + d.solidArea.y + d.solidArea.height / 2));
+        }
+        return out;
+    }
+
+    /** The exit to take to reach a map the shortest way, or null if there is none. */
+    public Exit wayTo(String map) { return wayToNearest(map::equalsIgnoreCase); }
+
+    /** The exit that leads to the closest map that fits, not counting this one. */
+    private Exit wayToNearest(Predicate<String> fits) {
+        List<Exit> exits = exits();
+        exits.sort((a, b) -> Long.compare(distance(a), distance(b))); // of two exits to the same map, take the nearer
+        Map<String, Exit> first = new HashMap<>(); // map -> the exit of this map its route starts with
+        ArrayDeque<String> todo = new ArrayDeque<>();
+        first.put(gp.mapManager.currentMapId, null);
+        for (Exit e : exits) {
+            if (first.containsKey(e.map)) continue;
+            first.put(e.map, e);
+            todo.add(e.map);
+        }
+        while (!todo.isEmpty()) {
+            String map = todo.poll();
+            if (fits.test(map)) return first.get(map);
+            for (String next : place(map).exits) {
+                if (first.containsKey(next)) continue;
+                first.put(next, first.get(map));
+                todo.add(next);
+            }
+        }
+        return null;
+    }
+
+    private long distance(Exit e) {
+        long dx = e.x - gp.player.worldX, dy = e.y - gp.player.worldY;
+        return dx * dx + dy * dy;
+    }
+
+    // ── Quests ───────────────────────────────────────────────────────────────
+
+    public List<Goal> goals() {
+        List<Goal> out = new ArrayList<>();
+        for (QuestManager.ActiveStep a : gp.questManager.activeSteps()) {
+            QuestManager.QuestStep s = a.step();
+            switch (s.action) {
+                case "talk" -> person(out, a);
+                case "deliver" -> { if (has(s) || !item(out, a)) person(out, a); }
+                case "go" -> { if (s.map != null) exit(out, a, s.map::equalsIgnoreCase); }
+                case "kill", "defeat" -> enemy(out, a);
+                default -> { } // only the quest's own text knows where
+            }
+        }
+        return out;
+    }
+
+    private boolean has(QuestManager.QuestStep s) {
+        if (s.item == null) return true;
+        int i = gp.player.searchItemInInventory(s.item);
+        return i != 999 && Math.max(1, gp.player.inventory.get(i).amount) >= s.count;
+    }
+
+    private void person(List<Goal> out, QuestManager.ActiveStep a) {
+        String id = a.step().npc;
+        if (id == null) return;
+        for (Entity e : gp.npc) if (e != null && id.equals(e.objectId)) { add(out, a, e); return; }
+        exit(out, a, map -> place(map).people.contains(id));
+    }
+
+    /** Where the thing to bring can be found; false if no map within reach has any. */
+    private boolean item(List<Goal> out, QuestManager.ActiveStep a) {
+        String id = a.step().item;
+        int before = out.size();
+        for (Entity e : gp.obj) {
+            if (e == null) continue;
+            Entity what = e instanceof OBJ_Chest ? (e.opened ? null : e.loot) : e;
+            if (what != null && (id.equalsIgnoreCase(what.itemId) || id.equalsIgnoreCase(what.name))) add(out, a, e);
+        }
+        if (out.size() == before) exit(out, a, map -> place(map).items.contains(plain(id)));
+        return out.size() > before;
+    }
+
+    private void enemy(List<Goal> out, QuestManager.ActiveStep a) {
+        if (a.step().enemy == null) return;
+        String id = plain(a.step().enemy);
+        int before = out.size();
+        for (Entity e : gp.monster) if (e != null && e.alive && e.name != null && plain(e.name).contains(id)) add(out, a, e);
+        if (out.size() == before) exit(out, a, map -> place(map).enemies.contains(id));
+    }
+
+    private void exit(List<Goal> out, QuestManager.ActiveStep a, Predicate<String> map) {
+        Exit e = wayToNearest(map);
+        if (e != null) out.add(new Goal(e.x, e.y, a.quest(), a.step().description));
+    }
+
+    private void add(List<Goal> out, QuestManager.ActiveStep a, Entity e) {
+        out.add(new Goal(e.worldX + gp.tileSize / 2, e.worldY + gp.tileSize / 2, a.quest(), a.step().description));
+    }
+
+    // ── Reading the maps ─────────────────────────────────────────────────────
+
+    /** The same thing is written as "withered_tree", "BOSS_WitheredTree" or "Withered Tree" in different files. */
+    private static String plain(String s) {
+        return s.toLowerCase(Locale.ROOT).replaceFirst("^(boss|mon)_", "").replaceAll("[^a-z0-9]", "");
+    }
+
+    private Place place(String map) {
+        if (places == null) {
+            places = new HashMap<>();
+            gp.mapManager.mapRegistry.forEach((id, path) -> {
+                try {
+                    Document doc = ResourceCache.loadXml(path);
+                    if (doc != null) places.put(id, read(doc));
+                } catch (Exception e) {
+                    System.out.println("WorldGuide: cannot read " + path + " (" + e.getMessage() + ")");
+                }
+            });
+        }
+        return places.getOrDefault(map, NOWHERE);
+    }
+
+    private static Place read(Document doc) {
+        Place p = new Place();
+        p.name = property(doc.getDocumentElement(), "mapName");
+        NodeList objects = doc.getElementsByTagName("object");
+        for (int i = 0; i < objects.getLength(); i++) {
+            Element o = (Element) objects.item(i);
+            String type = o.getAttribute("class").isEmpty() ? o.getAttribute("type") : o.getAttribute("class");
+            switch (type) {
+                case "Door" -> put(p.exits, property(o, "destination"));
+                case "MapTransition", "MemoryGate", "LevelGate" -> put(p.exits, property(o, "targetMap"));
+                case "Chest" -> { putPlain(p.items, property(o, "lootId")); putPlain(p.items, property(o, "loot")); }
+                case "SpawnZone" -> { putPlain(p.enemies, property(o, "monster")); putPlain(p.items, property(o, "lootItem")); }
+                default -> {
+                    put(p.people, property(o, "npcId"));
+                    putPlain(p.items, property(o, "itemId"));
+                    if (((Element) o.getParentNode()).getAttribute("name").equals("Monsters")) putPlain(p.enemies, type);
+                }
+            }
+        }
+        return p;
+    }
+
+    private static void put(Set<String> set, String value) { if (value != null) set.add(value); }
+    private static void putPlain(Set<String> set, String value) { if (value != null) set.add(plain(value)); }
+
+    private static String property(Element of, String name) {
+        for (Node n = of.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element props) || !"properties".equals(props.getTagName())) continue;
+            NodeList list = props.getElementsByTagName("property");
+            for (int i = 0; i < list.getLength(); i++) {
+                Element e = (Element) list.item(i);
+                if (name.equals(e.getAttribute("name"))) return e.getAttribute("value").isBlank() ? null : e.getAttribute("value").trim();
+            }
+        }
+        return null;
+    }
+}

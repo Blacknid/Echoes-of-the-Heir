@@ -1529,7 +1529,6 @@ public class MultiplayerClient {
                 if (ok && !nodeId.isEmpty()) {
                     gp.player.skillTree.markUnlocked(nodeId);
                     gp.player.applySkillNodeEffect(nodeId);
-                    gp.ui.invalidateSkillTreeConnectorCache();
                     gp.playSE(audio.SFX.MENU_SELECT);
                 } else {
                     gp.playSE(audio.SFX.PLAYER_HIT);
@@ -1554,7 +1553,6 @@ public class MultiplayerClient {
                     gp.player.skillTree.markUnlocked(nodeId);
                     gp.player.applySkillNodeEffect(nodeId);
                 }
-                gp.ui.invalidateSkillTreeConnectorCache();
             });
         } catch (Exception e) {
             System.out.println("[MP Client] handleSkillsState error: " + e.getMessage());

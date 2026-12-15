@@ -68,6 +68,61 @@ public class IT_Prop extends interactiveTile {
 
     }
 
+    /** Every variant name usable as the Tiled "variant" property, sorted. */
+    public static java.util.List<String> variantNames() {
+        java.util.List<String> names = new java.util.ArrayList<>(VARIANTS.keySet());
+        java.util.Collections.sort(names);
+        return names;
+    }
+
+    private static PropAssets assetsFor(GamePanel gp, String id) {
+        Variant v = VARIANTS.get(id);
+        return ASSET_CACHE.computeIfAbsent(id,
+            key -> new PropAssets(v.sheetPath(), v.cellCount(), gp.tileSize * v.sizeInTiles()));
+    }
+
+    /** Draw a still, whole picture of a variant fitted into a size x size box (map editor palette). */
+    public static void drawIcon(GdxRenderer g2, GamePanel gp, String id, int x, int y, int size) {
+        PropAssets a = assetsFor(gp, id);
+        if (a.shadow == null) return;
+        float k = size / (float) Math.max(a.shadow.getWidth(), a.shadow.getHeight());
+        drawFitted(g2, a.shadow, x, y, k);
+        drawFitted(g2, a.trunk, x, y, k);
+        for (Sprite layer : a.canopyLayers) drawFitted(g2, layer, x, y, k);
+        if (a.canopyBands != null) {
+            for (int b = 0; b < a.canopyBands.length; b++) {
+                drawFitted(g2, a.canopyBands[b], x, y + a.canopyBandY[b] * k, k);
+            }
+        }
+    }
+
+    /** One sprite of a prop and the world position of its corner. */
+    public interface Piece { void at(Sprite s, float worldX, float worldY); }
+
+    /** Everything this prop is made of, standing still, from back to front. */
+    public void eachPiece(Piece out) {
+        int size = gp.tileSize * variant.sizeInTiles();
+        int x = anchorX(size), y = anchorY(size);
+        if (assets.shadow != null) out.at(assets.shadow, x, y);
+        if (assets.trunk != null) out.at(assets.trunk, x, y);
+        for (Sprite layer : assets.canopyLayers) if (layer != null) out.at(layer, x, y);
+        if (assets.canopyBands == null) return;
+        for (int b = 0; b < assets.canopyBands.length; b++) out.at(assets.canopyBands[b], x, y + assets.canopyBandY[b]);
+    }
+
+    /** Side of the square a variant fills in the world, in screen pixels. */
+    public static int worldSize(GamePanel gp, String id) { return gp.tileSize * VARIANTS.get(id).sizeInTiles(); }
+
+    @Override
+    public gfx.geom.Rect artBounds() {
+        int size = gp.tileSize * variant.sizeInTiles();
+        return new gfx.geom.Rect(anchorX(size) + size / 8, anchorY(size) + size / 16, size * 3 / 4, size * 15 / 16);
+    }
+
+    private static void drawFitted(GdxRenderer g2, Sprite s, float x, float y, float k) {
+        if (s != null) g2.drawImage(s, x, y, s.getWidth() * k, s.getHeight() * k);
+    }
+
     private static final class PropAssets {
         private static final int CANOPY_BANDS = 3;
         private static final int PIXEL_SCALE = 2;
@@ -207,8 +262,7 @@ public class IT_Prop extends interactiveTile {
                 ? DEFAULT_VARIANT : variantIdArg;
         variantId = id;
         variant = VARIANTS.get(id);
-        int drawSize = gp.tileSize * variant.sizeInTiles();
-        assets = ASSET_CACHE.computeIfAbsent(id, key -> new PropAssets(variant.sheetPath(), variant.cellCount(), drawSize));
+        assets = assetsFor(gp, id);
 
         int hitboxW = Math.round(gp.tileSize * variant.hitboxWidth());
         int hitboxH = Math.round(gp.tileSize * variant.hitboxHeight());

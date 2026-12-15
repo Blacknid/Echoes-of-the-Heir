@@ -1,9 +1,7 @@
 package main;
 
 import gfx.Color;
-import gfx.Font;
 import gfx.GdxRenderer;
-import gfx.Stroke;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -11,7 +9,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import ui.PixelUi;
 
 /**
  * Quest-Step system.  Quests define WHAT HAPPENS; NPCs define WHO SAYS WHAT.
@@ -59,6 +59,7 @@ public class QuestManager {
         public final String give;          // ItemFactory id to give the player
         public final String item;          // item required (deliver) or to collect
         public final String map;           // map id required (for go action)
+        public final String enemy;         // monster id (for defeat / kill), only used to point at it
         public final int    count;         // target count (collect / kill, default 1)
         public final boolean consume;      // consume the delivered item
         public final String description;   // step description shown in quest log
@@ -71,6 +72,7 @@ public class QuestManager {
             this.give         = m.get("give");
             this.item         = m.get("item");
             this.map          = m.get("map");
+            this.enemy        = m.get("enemy");
             this.count        = intVal(m, "count", 1);
             this.consume      = "true".equals(m.get("consume"));
             this.description  = m.get("description");
@@ -162,25 +164,9 @@ public class QuestManager {
     private boolean logOpen = false;
 
     // Display colours / fonts (cached, not allocated per frame)
-    private static final Color BG              = new Color(15, 12, 20, 225);
-    private static final Color BORDER          = new Color(180, 160, 100);
-    private static final Color TEXT            = new Color(220, 215, 200);
     private static final Color COMPLETE        = new Color(80, 200, 80);
-    private static final Color INCOMPLETE      = new Color(200, 180, 100);
     private static final Color NEW_QUEST       = new Color(255, 220, 80);
-    private static final Color OBJECTIVE_COLOR = new Color(160, 210, 240);
-    private static final Color SECTION_COLOR   = new Color(230, 200, 100);
-    private static final Color DONE_TEXT       = new Color(100, 160, 100);
-    private static final Color CARD_BG         = new Color(30, 25, 35, 180);
-    private static final Color CARD_BORDER     = new Color(60, 55, 65, 200);
-    private static final Color PROG_BG         = new Color(15, 10, 20, 255);
-    private static final Color PROG_FILL       = new Color(90, 160, 200, 255);
 
-    private static final Stroke STROKE_2 = new Stroke(2f);
-    private static final Stroke STROKE_1 = new Stroke(1f);
-    private static final Color DESC_COLOR    = new Color(160, 155, 145);
-    private static final Color HINT_COLOR    = new Color(150, 150, 150);
-    private Font fontPlain14, fontBold28, fontBold16, fontPlain20, fontPlain16, fontPlain14b;
 
     // Scroll state for the quest log
     private int logScrollOffset = 0;
@@ -188,31 +174,8 @@ public class QuestManager {
 
     /** Scroll the quest log. dir = -1 (up) or +1 (down). */
     public void scrollLog(int dir) {
-        logScrollOffset = Math.max(0, Math.min(logScrollMax, logScrollOffset + dir * 22));
+        logScrollOffset = Math.max(0, Math.min(logScrollMax, logScrollOffset + dir * 8));
     }
-
-    private void ensureFonts(GdxRenderer g2) {
-        if (fontPlain14 == null) {
-            // Load the custom pixel font once. Integer sizes keep the font crisp.
-            Font base;
-            try {
-                base = Font.createFont(Font.TRUETYPE_FONT,
-                        util.ResourceCache.openClasspathStream("/res/fonts/Pixeloid Sans.ttf"),
-                        "Pixeloid Sans");
-            } catch (Exception e) {
-                System.out.println("[QuestManager] Pixeloid Sans not found, using system font");
-                base = g2.getFont();
-            }
-            float sf = gp.screenWidth / (float) Config.UI_BASE_W;
-            fontPlain14  = base.deriveFont(Font.PLAIN, (float) Math.round(14f * sf));
-            fontBold28   = base.deriveFont(Font.BOLD,  (float) Math.round(28f * sf));
-            fontBold16   = base.deriveFont(Font.BOLD,  (float) Math.round(16f * sf));
-            fontPlain20  = base.deriveFont(Font.PLAIN, (float) Math.round(20f * sf));
-            fontPlain16  = base.deriveFont(Font.PLAIN, (float) Math.round(16f * sf));
-            fontPlain14b = base.deriveFont(Font.PLAIN, (float) Math.round(14f * sf));
-        }
-    }
-
 
     public QuestManager(GamePanel gp) {
         this.gp = gp;
@@ -304,6 +267,16 @@ public class QuestManager {
             Quest q = quests.get(i);
             out.put(q.id, q.isComplete());
         }
+        return out;
+    }
+
+    /** What a quest in progress is waiting for. */
+    public record ActiveStep(String quest, QuestStep step) { }
+
+    /** The current step of every unfinished quest that has steps. */
+    public List<ActiveStep> activeSteps() {
+        List<ActiveStep> out = new ArrayList<>();
+        for (Quest q : quests) if (!q.isComplete() && q.steps != null) out.add(new ActiveStep(q.name, q.steps[q.currentStep]));
         return out;
     }
 
@@ -518,297 +491,95 @@ public class QuestManager {
         }
         if (active == null) return;
 
-        ensureFonts(g2);
-        g2.setFont(fontPlain14);
-
-        String tracker;
-        if (active.steps != null && active.currentStep < active.steps.length) {
+        String detail = null;
+        if (active.steps == null) {
+            detail = active.current + "/" + active.target;
+        } else if (active.currentStep < active.steps.length) {
             QuestStep step = active.steps[active.currentStep];
-            if (step.description != null && !step.description.isEmpty()) {
-                tracker = active.name + ": " + step.description;
-            } else if (step.count > 1) {
-                tracker = active.name + "  (" + active.stepProgress + "/" + step.count + ")";
-            } else {
-                tracker = active.name;
-            }
-        } else if (active.steps != null) {
-            tracker = active.name;
-        } else {
-            tracker = active.name + "  (" + active.current + "/" + active.target + ")";
+            detail = step.description;
+            if (step.count > 1) detail = (detail == null ? "" : detail + " ") + "(" + active.stepProgress + "/" + step.count + ")";
         }
-
-        // Layout, mirror the pill dimensions from UI.drawPlayerLife()
-        float sf    = gp.screenWidth / (float) Config.UI_BASE_W;
-        int margin  = (int)(12 * sf);
-        int pillH   = (int)(28 * sf);
-        int pillGap = (int)(5 * sf);
-        int maxW    = (int)(230 * sf);   // maximum tracker width (truncate beyond this)
-        int padH    = (int)(8 * sf);     // horizontal text padding inside pill
-
-        // Measure text; truncate with … if too wide
-        gfx.FontMetrics fm = g2.getFontMetrics();
-        String display = tracker;
-        int textW = fm.stringWidth(display);
-        if (textW > maxW - padH * 2) {
-            // Binary-ish shrink: strip from right until it fits
-            while (display.length() > 3 && fm.stringWidth(display + "\u2026") > maxW - padH * 2) {
-                display = display.substring(0, display.length() - 1).stripTrailing();
-            }
-            display = display + "\u2026";
-            textW = fm.stringWidth(display);
-        }
-        int trackerW = Math.min(maxW, textW + padH * 2);
-
-        // Position: right-aligned with the pill stack; vertically below the 3 pills + gap
-        int x = gp.screenWidth - margin - trackerW;
-        int y = margin + 3 * pillH + 2 * pillGap + (int)(6 * sf);
-
-        g2.setAlpha(0.82f);
-        g2.setColor(BG);
-        g2.fillRoundRect(x, y, trackerW, pillH, 8, 8);
-        g2.setColor(INCOMPLETE);
-        g2.fillRoundRect(x, y + (int)(4 * sf), (int)(3 * sf), pillH - (int)(8 * sf), 3, 3);
-        g2.setAlpha(1f);
-
-        g2.setFont(fontPlain14);
-        g2.setColor(INCOMPLETE);
-        int textY = y + pillH / 2 + fm.getAscent() / 2 - 1;
-        g2.drawString(display, x + padH, textY);
+        gp.ui.drawQuestTracker(g2, active.name, detail);
     }
 
-    /** Draw the full quest log screen. */
+    private final PixelUi ui = new PixelUi(PixelUi.WOOD);
+
+    /** Draw the full quest log screen. All sizes are in art pixels, see {@link PixelUi}. */
     public void drawLog(GdxRenderer g2) {
         if (!logOpen) return;
 
-        ensureFonts(g2);
+        PixelUi.Theme t = ui.theme;
+        ui.begin(g2, gp.screenWidth, gp.screenHeight, -1, -1);
+        int w = Math.min(230, ui.w - 12), h = Math.min(190, ui.h - 12);
+        int x = (ui.w - w) / 2, y = (ui.h - h) / 2;
+        ui.window(x, y, w, h);
 
-        final int W = 520, H = 500;
-        final int x = (gp.screenWidth - W) / 2;
-        final int y = (gp.screenHeight - H) / 2;
-        final int TITLE_H   = 48;
-        final int FOOTER_H  = 26;
-        final int PADDING   = 16;
-        final int contentTop    = y + TITLE_H;
-        final int contentBottom = y + H - FOOTER_H;
-        final int contentH      = contentBottom - contentTop;
+        int done = 0;
+        for (Quest q : quests) if (q.isComplete()) done++;
+        ui.text("Quest Log", x + 10, y + 9, t.gold());
+        String summary = (quests.size() - done) + " active, " + done + " done";
+        ui.text(summary, x + w - 10 - ui.textWidth(summary), y + 9, t.dim());
+        ui.rect(x + 8, y + 20, w - 16, 1, t.edgeLo());
 
-        g2.setAlpha(0.97f);
-        g2.setColor(BG);
-        g2.fillRoundRect(x, y, W, H, 18, 18);
-        g2.setAlpha(1f);
-        g2.setColor(BORDER);
-        g2.setStroke(STROKE_2);
-        g2.drawRoundRect(x + 2, y + 2, W - 4, H - 4, 16, 16);
-
-        g2.setColor(new Color(25, 20, 15, 240));
-        g2.fillRect(x + 3, y + 3, W - 6, TITLE_H - 3);
-        // thin gold separator under title
-        g2.setColor(BORDER);
-        g2.setStroke(STROKE_1);
-        g2.drawLine(x + PADDING, y + TITLE_H, x + W - PADDING, y + TITLE_H);
-        g2.setStroke(STROKE_2);
-
-        g2.setFont(fontBold28);
-        g2.setColor(NEW_QUEST);
-        g2.drawString("Quest Log", x + PADDING + 2, y + 36);
-
-        // quest count summary (top-right of title)
-        int activeCount = 0, doneCount = 0;
-        for (int i = 0; i < quests.size(); i++) {
-            if (quests.get(i).isComplete()) doneCount++; else activeCount++;
-        }
-        g2.setFont(fontPlain14b);
-        g2.setColor(DESC_COLOR);
-        String summary = activeCount + " active  •  " + doneCount + " done";
-        int sw = g2.getFontMetrics().stringWidth(summary);
-        g2.drawString(summary, x + W - sw - PADDING, y + 36);
-
-        g2.setClip(x + 4, contentTop, W - 8, contentH);
-
-        int qy = contentTop + 10 - logScrollOffset;
-
-        if (activeCount > 0) {
-            // Leading arrow dropped: Pixeloid Sans (this project's pixel font) has no arrow glyph
-            // and drawString silently rendered it as an empty box. The colored underline already
-            // marks this as a section header.
-            drawSectionHeader(g2, x, qy, W, PADDING, "ACTIVE QUESTS", SECTION_COLOR, 130);
-            qy += 34;
-
-            for (int i = 0; i < quests.size(); i++) {
-                Quest q = quests.get(i);
-                if (q.isComplete()) continue;
-
-                String objective = null;
-                boolean hasProgress = false;
-                int progC = 0, progT = 1;
-                String badgeText = null;
-
-                if (q.steps != null && q.currentStep < q.steps.length) {
-                    QuestStep step = q.steps[q.currentStep];
-                    if (step.description != null && !step.description.isEmpty()) {
-                        objective = step.description;
-                    } else if (step.count > 1) {
-                        objective = String.format("Gather/Kill %d required", step.count);
-                    } else {
-                        objective = q.description;
-                    }
-
-                    if (step.count > 1) {
-                        hasProgress = true;
-                        progC = q.stepProgress;
-                        progT = step.count;
-                    } else if (q.steps.length > 1) {
-                        hasProgress = true;
-                        progC = q.currentStep;
-                        progT = q.steps.length;
-                        badgeText = "Step " + (q.currentStep + 1) + " / " + q.steps.length;
-                    }
-
-                } else if (q.steps == null) {
-                    objective = q.description;
-                    if (q.target > 1) {
-                        hasProgress = true;
-                        progC = q.current;
-                        progT = q.target;
-                        badgeText = "Progress " + q.current + " / " + q.target;
-                    }
-                }
-
-                int objMaxWidth = W - PADDING * 2 - 32;
-                java.util.List<String> objLines = java.util.List.of();
-                if (objective != null && !objective.isEmpty()) {
-                    g2.setFont(fontPlain14b);
-                    objLines = wrapText(g2, objective, objMaxWidth);
-                }
-
-                int cardH = 34;
-                if (!objLines.isEmpty()) cardH += 18 * objLines.size() + 4;
-                if (hasProgress) cardH += 18;
-
-                g2.setColor(CARD_BG);
-                g2.fillRoundRect(x + PADDING, qy - 20, W - PADDING * 2, cardH, 12, 12);
-                g2.setColor(CARD_BORDER);
-                g2.setStroke(STROKE_1);
-                g2.drawRoundRect(x + PADDING, qy - 20, W - PADDING * 2, cardH, 12, 12);
-                g2.setStroke(STROKE_2);
-
-                // Quest Title
-                // No leading icon: Pixeloid Sans has no glyph for it and drawString silently
-                // rendered it as an empty box (same issue fixed for the section headers above).
-                g2.setFont(fontPlain20);
-                g2.setColor(TEXT);
-                g2.drawString(q.name, x + PADDING + 12, qy);
-
-                qy += 6;
-
-                // Objective (word-wrapped so long step descriptions don't run past the card edge)
-                if (!objLines.isEmpty()) {
-                    g2.setFont(fontPlain14b);
-                    g2.setColor(OBJECTIVE_COLOR);
-                    for (String objLine : objLines) {
-                        g2.drawString(objLine, x + PADDING + 20, qy + 14);
-                        qy += 18;
-                    }
-                    qy += 4;
-                }
-
-                if (hasProgress) {
-                    qy += 4;
-                    int bx = x + PADDING + 20;
-                    int bw = W - PADDING * 2 - 40;
-                    g2.setColor(PROG_BG);
-                    g2.fillRoundRect(bx, qy, bw, 6, 3, 3);
-                    int fillW = (int) ((double) progC / progT * bw);
-                    if (fillW > 0) {
-                        g2.setColor(PROG_FILL);
-                        g2.fillRoundRect(bx, qy, fillW, 6, 3, 3);
-                    }
-                    g2.setColor(CARD_BORDER);
-                    g2.setStroke(STROKE_1);
-                    g2.drawRoundRect(bx, qy, bw, 6, 3, 3);
-                    g2.setStroke(STROKE_2);
-
-                    if (badgeText == null) badgeText = progC + " / " + progT;
-                    g2.setFont(fontPlain14b);
-                    g2.setColor(INCOMPLETE);
-                    int tw = g2.getFontMetrics().stringWidth(badgeText);
-                    g2.drawString(badgeText, bx + bw - tw, qy - 6);
-                    qy += 14;
-                }
-
-                qy += 26; // Space after card
-            }
-            qy += 6;
-        }
-
-        // ── COMPLETED section ──
-        if (doneCount > 0) {
-            // Leading checkmark dropped: Pixeloid Sans has no glyph for it (same issue as
-            // the ACTIVE QUESTS header) and it silently rendered as an empty box.
-            drawSectionHeader(g2, x, qy, W, PADDING, "COMPLETED (" + doneCount + ")", COMPLETE, 150);
-            qy += 30;
-
-            for (int i = 0; i < quests.size(); i++) {
-                Quest q = quests.get(i);
+        int top = y + 23, bottom = y + h - 18;
+        g2.setClip(x * ui.p, top * ui.p, w * ui.p, (bottom - top) * ui.p);
+        int qy = top - logScrollOffset;
+        for (Quest q : quests) if (!q.isComplete()) qy += drawQuest(q, x + 8, qy, w - 16) + 3;
+        if (done > 0) {
+            ui.text("Completed", x + 10, qy + 4, t.dim());
+            qy += 16;
+            for (Quest q : quests) {
                 if (!q.isComplete()) continue;
-                g2.setFont(fontPlain16);
-                g2.setColor(DONE_TEXT);
-                g2.drawString(q.name, x + PADDING + 14, qy);
-                qy += 28;
+                ui.rect(x + 12, qy + 2, 3, 3, COMPLETE);
+                ui.text(q.name, x + 20, qy, t.text());
+                qy += 11;
             }
         }
-
-        // Update scroll max
-        logScrollMax = Math.max(0, (qy + logScrollOffset) - contentBottom + 8);
-
+        logScrollMax = Math.max(0, qy + logScrollOffset - bottom);
+        logScrollOffset = Math.min(logScrollOffset, logScrollMax);
         g2.clearClip();
 
-        // ── Footer ──
-        g2.setColor(new Color(20, 16, 12, 230));
-        g2.fillRect(x + 3, contentBottom, W - 6, FOOTER_H - 1);
-        g2.setColor(BORDER);
-        g2.setStroke(STROKE_1);
-        g2.drawLine(x + PADDING, contentBottom, x + W - PADDING, contentBottom);
-        g2.setStroke(STROKE_2);
-        g2.setFont(fontPlain14b);
-        g2.setColor(HINT_COLOR);
-        String hint = logScrollMax > 0 ? "\u2191 \u2193 to scroll  \u2022  Q to close" : "Q to close";
-        int hw = g2.getFontMetrics().stringWidth(hint);
-        g2.drawString(hint, x + (W - hw) / 2, contentBottom + 17);
+        ui.textCentered(logScrollMax > 0 ? "Up/Down: Scroll   Q: Close" : "Q: Close", x, y + h - 14, w, t.dim());
+        ui.end();
     }
 
-    /** Word-wraps text to fit maxWidth under g2's currently set font. Splits on spaces only. */
-    private java.util.List<String> wrapText(GdxRenderer g2, String text, int maxWidth) {
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        if (text == null || text.isEmpty()) { lines.add(""); return lines; }
-        var fm = g2.getFontMetrics();
-        StringBuilder line = new StringBuilder();
-        for (String word : text.split(" ")) {
-            if (line.length() == 0) {
-                line.append(word);
-            } else if (fm.stringWidth(line + " " + word) > maxWidth) {
-                lines.add(line.toString());
-                line.setLength(0);
-                line.append(word);
-            } else {
-                line.append(' ').append(word);
+    /** One quest still being worked on. Returns how tall it came out. */
+    private int drawQuest(Quest q, int x, int y, int w) {
+        PixelUi.Theme t = ui.theme;
+        String objective = q.description, progress = null;
+        int now = 0, goal = 1;
+        if (q.steps != null && q.currentStep < q.steps.length) {
+            QuestStep step = q.steps[q.currentStep];
+            if (step.description != null && !step.description.isEmpty()) objective = step.description;
+            if (step.count > 1) {
+                now = q.stepProgress;
+                goal = step.count;
+                progress = now + "/" + goal;
+            } else if (q.steps.length > 1) {
+                now = q.currentStep;
+                goal = q.steps.length;
+                progress = "Step " + (now + 1) + "/" + goal;
             }
+        } else if (q.steps == null && q.target > 1) {
+            now = q.current;
+            goal = q.target;
+            progress = now + "/" + goal;
         }
-        if (line.length() > 0) lines.add(line.toString());
-        if (lines.isEmpty()) lines.add("");
-        return lines;
-    }
 
-    /** Helper: draws a section header with label and a horizontal rule. */
-    private void drawSectionHeader(GdxRenderer g2, int x, int qy, int W, int pad,
-                                    String label, Color col, int lineStart) {
-        g2.setFont(fontBold16);
-        g2.setColor(col);
-        g2.drawString(label, x + pad, qy + 14);
-        g2.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 80));
-        g2.setStroke(STROKE_1);
-        g2.drawLine(x + pad + lineStart, qy + 10, x + W - pad, qy + 10);
-        g2.setStroke(STROKE_2);
+        List<String> lines = objective == null || objective.isEmpty() ? List.of() : ui.wrap(objective, w - 14);
+        int h = 19 + lines.size() * 11 + (progress != null ? 7 : 0);
+        ui.box(x, y, w, h, t.button(), t.edgeLo());
+        int nameW = w - 14;
+        if (progress != null) {
+            int pw = ui.textWidth(progress);
+            ui.text(progress, x + w - 7 - pw, y + 6, t.dim());
+            nameW -= pw + 6;
+            float part = now / (float) goal;
+            ui.bar(x + 7, y + h - 9, w - 14, 5, part, part, goal, t.gold());
+        }
+        ui.text(ui.fit(q.name, nameW), x + 7, y + 6, t.gold());
+        for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 7, y + 17 + i * 11, t.text());
+        return h;
     }
 
     //  INTERNAL HELPERS
