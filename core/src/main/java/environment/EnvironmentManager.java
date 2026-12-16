@@ -25,7 +25,13 @@ public class EnvironmentManager {
     public final int dayDuration = 10800;      // 3 minute, timp * 60 (FPS) = cadre totale pentru ciclul zi/noapte
     public final int transitionDuration = 3600; // tranzitie 2 minute (3600 cadre la 60 FPS)
 
-    float transitionSpeed = 0.95f / transitionDuration;
+    float transitionSpeed = 1f / transitionDuration;
+
+    /** How far into the night the day cycle is: 0 = day, 1 = night. Maps with their own fixed light leave it alone. */
+    private float nightLevel = 0f;
+    public static final float DEFAULT_NIGHT_DARKNESS = 0.95f;
+    /** How dark the night gets on this map (Tiled: nightDarkness). */
+    public float nightDarkness = DEFAULT_NIGHT_DARKNESS;
     public static final int WEATHER_CLEAR = 0;
     public static final int WEATHER_RAIN  = 1;
     public static final int WEATHER_STORM = 2;
@@ -78,9 +84,9 @@ public class EnvironmentManager {
                 }
             }
             if (dayState == dusk) {
-                filterAlpha += transitionSpeed;
-                if (filterAlpha >= 0.95f) {
-                    filterAlpha = 0.95f;
+                nightLevel += transitionSpeed;
+                if (nightLevel >= 1f) {
+                    nightLevel = 1f;
                     dayState = night;
                 }
             }
@@ -92,12 +98,13 @@ public class EnvironmentManager {
                 }
             }
             if (dayState == dawn) {
-                filterAlpha -= transitionSpeed;
-                if (filterAlpha <= 0f) {
-                    filterAlpha = 0f;
+                nightLevel -= transitionSpeed;
+                if (nightLevel <= 0f) {
+                    nightLevel = 0f;
                     dayState = day;
                 }
             }
+            filterAlpha = nightLevel * nightDarkness;
         }
 
         if (weatherTarget != WEATHER_CLEAR) {
@@ -151,12 +158,25 @@ public class EnvironmentManager {
     public void setTimeOfDay(int state) {
         dayState = Math.max(day, Math.min(dawn, state));
         switch (dayState) {
-            case day   -> filterAlpha = 0f;
-            case night -> filterAlpha = 0.95f;
-            case dusk  -> filterAlpha = 0.45f;
-            case dawn  -> filterAlpha = 0.45f;
+            case day   -> nightLevel = 0f;
+            case night -> nightLevel = 1f;
+            case dusk  -> nightLevel = 0.47f;
+            case dawn  -> nightLevel = 0.47f;
         }
         dayCounter = 0;
+        useCycleLight();
+    }
+
+    /** True where day and night follow each other. */
+    public boolean hasDayAndNight() { return pinnedFilterAlpha < 0f && weatherCycleEnabled; }
+
+    /** Show the time of day at once, unless this map has its own fixed light. */
+    public void useCycleLight() { filterAlpha = pinnedFilterAlpha >= 0f ? pinnedFilterAlpha : nightLevel * nightDarkness; }
+
+    /** 0..1: how much the low sun colours the evening or morning right now. */
+    public float lowSun() {
+        if (!hasDayAndNight() || dayState != dusk && dayState != dawn) return 0f;
+        return (float) Math.sin(Math.PI * nightLevel);
     }
 
     public void reset() {
@@ -167,7 +187,8 @@ public class EnvironmentManager {
         weatherTimer     = 0;
         weatherCycleEnabled = true;
         dayState         = day;
-        filterAlpha      = 0f;
+        filterAlpha      = nightLevel = 0f;
+        nightDarkness    = DEFAULT_NIGHT_DARKNESS;
         dayCounter       = 0;
         pinnedFilterAlpha = -1f;
         if (lightning != null) lightning.clearShadowCaches();

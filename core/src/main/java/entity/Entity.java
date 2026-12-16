@@ -164,7 +164,8 @@ public class Entity {
         return invincible && invincibleOwnerPid == attackerPid;
     }
     public int shotAvailableCounter = 0;
-    int dyingCounter = 0;
+    protected int dyingCounter = 0;
+    protected int dyingBlinkTicks = 14, dyingFadeTicks = 12; // bosses take longer
     int hpBarCounter = 0;
     public int crowdControlTimer = 0;
 
@@ -186,8 +187,8 @@ public class Entity {
     public int hitFlashCounter = 0;
     private static final int HIT_FLASH_DURATION = 6;
     public int attackWindupFlash = 0;
-    private static final Color HP_BAR_BG = new Color(35, 35, 35);
-    private static final Color HP_BAR_FG = new Color(255, 0, 30);
+    private static final Color HP_BAR_BG = new Color(43, 24, 20), HP_BAR_LOST = new Color(246, 222, 160);
+    private static final Color HP_BAR_FG = new Color(200, 44, 48), HP_BAR_SHINE = new Color(240, 104, 84);
     private static final Color SPARK_COLOR_1 = new Color(255, 235, 120);
     private static final Color SPARK_COLOR_2 = new Color(255, 200, 80);
     private static final Color COIN_MSG_COLOR = new Color(255, 210, 90);
@@ -401,6 +402,8 @@ public class Entity {
 
 
 
+    public WeaponTraits traits = WeaponTraits.PLAIN; // for weapons
+    int burnTicks = 0, burnDamage = 0;               // on fire, see Player.ignite
     public int attackValue; //pentru arme: cat adauga la atac cand e echipata
     public int defenseValue; //pentru scuturi: cat adauga la aparare cand e echipat
     public String itemId = null; // stable ItemFactory identifier for save/load and Tiled references
@@ -593,6 +596,25 @@ public class Entity {
     public void interact() {}
     public void damageReaction() {}
 
+    /** True if this is about to hurt the player, within so many ticks, where they stand now. */
+    public boolean strikesSoon(int ticks) { return false; }
+    /** The player got away from that at the last moment: this one strike cannot hurt any more. */
+    public void wasDodged() {}
+    /** Too big to be pushed. Being pushed also stops what it is doing, so quick swings would never let it act. */
+    protected boolean holdsGround;
+    /** For the ones with a health bar of their own at the top of the screen. */
+    public boolean shouldShowHpBar() { return false; }
+    public void drawBossHPBar(GdxRenderer g2) {}
+
+    /** Whether running into it hurts. */
+    public boolean hurtsByTouch() { return true; }
+    /** Size and place of the current picture, for one that has bigger pictures for some things it does. */
+    protected float poseScale() { return spriteScale; }
+    protected int poseX() { return 0; }
+    protected int poseY() { return 0; }
+    /** True if there are pictures of it dying, so that it need not blink. */
+    protected boolean playsDeath() { return false; }
+
     /**
      * Called right before a melee hit would apply damage to this entity. Return true to dodge the
  * hit entirely (no damage, no knockback, no hit reaction), the caller is responsible for
@@ -703,7 +725,7 @@ public class Entity {
         gp.cChecker.checkEntity(this, gp.iTile);
         boolean contactPlayer = gp.cChecker.checkPlayer(this);
 
-        if (type == TYPE_MONSTER && contactPlayer && !gp.player.invincible) {
+        if (type == TYPE_MONSTER && contactPlayer && hurtsByTouch() && !gp.player.invincible) {
             int damage = Math.max(1, attack - gp.player.defense);
             int knockbackPower = Math.max(1, (attack + 1) / 2);
             gp.player.onHitByEnemy(damage, worldX, worldY, knockbackPower);
@@ -1025,8 +1047,8 @@ public class Entity {
             worldY + gp.tileSize > gp.getCamWorldY() - gp.player.screenY &&
             worldY - gp.tileSize < gp.getCamWorldY() + (gp.screenHeight - gp.player.screenY)) {
 
-            int drawW = (int)(gp.tileSize * spriteScale);
-            int drawH = (int)(gp.tileSize * spriteScale);
+            int drawW = (int)(gp.tileSize * poseScale());
+            int drawH = drawW;
 
             currentSprite = resolveCurrentSprite();
 
@@ -1043,14 +1065,7 @@ public class Entity {
             // Monster HP Bar, never draw once the monster is dying/dead, even if hpBarOn was still
             // set from the killing hit (a lingering bar with residual HP looks like a bug).
             if (type == TYPE_MONSTER && hpBarOn && !dying && alive) {
-                double oneScale = (double)gp.tileSize / maxLife;
-                double hpBarValue = oneScale * life;
-
-                g2.setColor(HP_BAR_BG);
-                g2.fillRect(screenX - 1, screenY - 16, gp.tileSize + 2, 12);
-
-                g2.setColor(HP_BAR_FG);
-                g2.fillRect(screenX, screenY - 15, (int)hpBarValue, 10);
+                drawHpBar(g2, screenX, screenY - 16);
 
                 hpBarCounter++;
                 if (hpBarCounter > 300) {
@@ -1060,21 +1075,25 @@ public class Entity {
             }
 
             if (invincible) {
-                hpBarOn = true;
-                hpBarCounter = 0;
+                if (!phasing || life < maxLife) { // one that only fades out was not hit
+                    hpBarOn = true;
+                    hpBarCounter = 0;
+                }
                 // Phasing monsters: more transparent during invulnerable phase
-                changeAlpha(g2, phasing ? 0.25F : 0.4F);
+                if (phasing) changeAlpha(g2, 0.25F);
+                else if (type != TYPE_MONSTER) changeAlpha(g2, 0.4F); // monsters flash instead, see below
             }
             if (dying) {
-                int deathJitter = Math.max(0, 6 - dyingCounter / 8);
-                if (deathJitter > 0) {
+                if (hitFlashCounter > 0 && gp.globalHitstopTimer == 0) hitFlashCounter--; // update() no longer runs for it
+                int deathJitter = Math.max(0, 6 - dyingCounter / 4);
+                if (deathJitter > 0 && !playsDeath()) {
                     screenX += (int) ((Math.random() * (deathJitter * 2 + 1)) - deathJitter);
                     screenY += (int) ((Math.random() * (deathJitter * 2 + 1)) - deathJitter);
                 }
 
                 // Arcade squash/pop before fade out.
-                if (dyingCounter < 22) {
-                    float t = dyingCounter / 22f;
+                if (dyingCounter < 14 && !playsDeath()) {
+                    float t = dyingCounter / 14f;
                     float stretchX = 1.0f + (float)Math.sin(t * Math.PI) * 0.25f;
                     float squashY = 1.0f - (float)Math.sin(t * Math.PI) * 0.20f;
                     drawW = Math.max(1, (int)(gp.tileSize * stretchX));
@@ -1087,10 +1106,14 @@ public class Entity {
             // mask (drawOccluder) and the light shader ray-marches them. No hardcoded blob shadow, the
             // old oval drop-shadow was a fake "shadow object" independent of any light and is removed.
 
+            // While the world holds its breath after a hit, the one that was hit shivers.
+            if (hitFlashCounter > 0 && gp.globalHitstopTimer > 0 && !dying) {
+                screenX += (gp.globalHitstopTimer % 2 == 0 ? 1 : -1) * (int) Math.round(gp.scale);
+            }
+            int drawX = screenX - (drawW - gp.tileSize) / 2 + poseX();
+            int drawY = screenY - (drawH - gp.tileSize) + poseY();
             // Safe guard against null images
             if (currentSprite != null) {
-                int drawX = screenX - (drawW - gp.tileSize) / 2;
-                int drawY = screenY - (drawH - gp.tileSize);
                 g2.drawImage(currentSprite, drawX, drawY, drawW, drawH);
             }
 
@@ -1099,20 +1122,38 @@ public class Entity {
             // masks the tint to its silhouette (equivalent to the old SRC_ATOP buffer composite).
             if (attackWindupFlash > 0 && currentSprite != null && hitFlashCounter == 0) {
                 float telegraphAlpha = Math.min(0.7f, attackWindupFlash / 20f * 0.7f);
-                g2.drawImageTinted(currentSprite, screenX, screenY, gp.tileSize, gp.tileSize,
+                g2.drawImageTinted(currentSprite, drawX, drawY, drawW, drawH,
                         TELEGRAPH_TINT, telegraphAlpha);
                 attackWindupFlash--;
             }
 
             // HIT FLASH: tint sprite white when recently damaged (same GPU-native silhouette tint).
             if (hitFlashCounter > 0 && currentSprite != null) {
-                float flashAlpha = Math.min(1f, hitFlashCounter / (float) HIT_FLASH_DURATION * 0.8f);
-                g2.drawImageTinted(currentSprite, screenX, screenY, gp.tileSize, gp.tileSize,
-                        Color.WHITE, flashAlpha);
+                g2.setAlpha(1F);
+                g2.drawImageFlash(currentSprite, drawX, drawY, drawW, drawH, hitFlashCounter / (float) HIT_FLASH_DURATION);
             }
 
             g2.setAlpha(1F);
         }
+    }
+
+    private float hpShown = -1f; // runs after the real value, so that you see what a hit took
+
+    private void drawHpBar(GdxRenderer g2, int x, int y) {
+        int px = Math.max(1, (int) Math.round(gp.scale)), w = gp.tileSize - 2 * px;
+        if (hpShown < life || hpShown > maxLife) hpShown = life;
+        else if (hitFlashCounter == 0) hpShown = Math.max(life, hpShown - maxLife * 0.03f);
+        int now = life <= 0 ? 0 : Math.max(px, Math.round(w * life / (float) maxLife) / px * px);
+        int before = Math.round(w * hpShown / maxLife) / px * px;
+        g2.setColor(HP_BAR_BG);
+        g2.fillRect(x, y + px, gp.tileSize, 3 * px);
+        g2.fillRect(x + px, y, w, 5 * px);
+        g2.setColor(HP_BAR_LOST);
+        g2.fillRect(x + px, y + px, before, 3 * px);
+        g2.setColor(HP_BAR_FG);
+        g2.fillRect(x + px, y + px, now, 3 * px);
+        g2.setColor(HP_BAR_SHINE);
+        g2.fillRect(x + px, y + px, now, px);
     }
 
     private static final Color TELEGRAPH_TINT = new Color(255, 60, 60);
@@ -1196,15 +1237,15 @@ public class Entity {
         if (s == null) return;
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;
         int screenY = worldY - gp.getCamWorldY() + gp.player.screenY;
-        int drawW = (int)(gp.tileSize * spriteScale);
-        int drawH = (int)(gp.tileSize * spriteScale);
+        int drawW = (int)(gp.tileSize * poseScale());
+        int drawH = drawW;
         // Match draw()'s aspect-preserving size exactly, so the occluder silhouette lines up with
         // the visible sprite instead of a squashed-to-square version of it.
         if (s.getWidth() > 0) {
             drawH = Math.round(drawW * (s.getHeight() / (float) s.getWidth()));
         }
-        int drawX = screenX - (drawW - gp.tileSize) / 2;
-        int drawY = screenY - (drawH - gp.tileSize);
+        int drawX = screenX - (drawW - gp.tileSize) / 2 + poseX();
+        int drawY = screenY - (drawH - gp.tileSize) + poseY();
         // Solid black tint at full alpha: the sprite's own alpha carves the silhouette into the mask.
         g2.drawImageTinted(s, drawX, drawY, drawW, drawH, Color.BLACK, 1f);
     }
@@ -1271,13 +1312,13 @@ public class Entity {
     public void dyingAnimation(GdxRenderer g2) {
         dyingCounter++;
 
-        // Phase 1 (frames 1-24): arcade flicker + pulse
-        if (dyingCounter <= 24) {
+        // Phase 1 (first dyingBlinkTicks): arcade flicker + pulse
+        if (dyingCounter <= dyingBlinkTicks) {
             int interval = 3;
             int phase = (dyingCounter - 1) / interval;
-            changeAlpha(g2, (phase % 2 == 0) ? 0.25f : 0.95f);
+            changeAlpha(g2, playsDeath() ? 1f : (phase % 2 == 0) ? 0.25f : 0.95f);
 
-            if (dyingCounter % 6 == 0) {
+            if (dyingCounter % 6 == 0 && !playsDeath()) {
                 for (int i = 0; i < 4; i++) {
                     Particle p = gp.particlePool.get();
                     float angle = (float)(Math.random() * Math.PI * 2.0);
@@ -1288,13 +1329,14 @@ public class Entity {
                 }
             }
         }
-        // Phase 2 (frames 25-44): fade out
-        else if (dyingCounter <= 44) {
-            float alpha = 1f - ((dyingCounter - 24) / 20f);
+        // Phase 2 (then dyingFadeTicks): fade out
+        else if (dyingCounter <= dyingBlinkTicks + dyingFadeTicks) {
+            float alpha = 1f - ((dyingCounter - dyingBlinkTicks) / (float) dyingFadeTicks);
             changeAlpha(g2, Math.max(0f, alpha));
         }
         // Phase 3: emit death burst particles and remove
         else {
+            changeAlpha(g2, 0f); // it has faded out already
             grantQueuedDeathRewards();
 
             // Burst of 12 spark particles on death
@@ -1327,6 +1369,13 @@ public class Entity {
      */
     protected boolean tickKnockback() {
         if (!knockBack) return false;
+        if (holdsGround) {
+            knockBack = false;
+            knockBackVectorX = 0;
+            knockBackVectorY = 0;
+            knockBackRemaining = 0;
+            return false;
+        }
 
         // A caller just triggered this knockback this frame: seed the burst velocity from the
         // vector they set, then clear it so it isn't re-seeded every frame while decaying.

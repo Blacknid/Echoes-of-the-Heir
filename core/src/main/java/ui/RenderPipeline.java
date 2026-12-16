@@ -26,7 +26,6 @@ public class RenderPipeline {
     // re-added in the optimization pass if paused-state CPU cost ever matters (it won't on the GPU).
     private boolean worldCacheValid = false;
 
-    private Sprite agroIndicator;
     private Sprite agroEnemyIndicator;
 
     ArrayList<Entity> entityList = new ArrayList<>(150);
@@ -54,10 +53,8 @@ public class RenderPipeline {
 
     public RenderPipeline(GamePanel gp) {
         this.gp = gp;
-        agroIndicator = util.ResourceCache.loadScaledImageIfPresent(
-            "/res/effects/aggro_indicator.png", gp.tileSize / 2, gp.tileSize / 2);
         agroEnemyIndicator = util.ResourceCache.loadScaledImageIfPresent(
-            "/res/effects/aggro_enemy.png", gp.tileSize, gp.tileSize);
+            "/res/effects/aggro_enemy.png", gp.tileSize / 2, gp.tileSize / 2);
     }
 
     public void invalidateWorldCache() {
@@ -190,16 +187,16 @@ public class RenderPipeline {
         }
 
         boolean title = gp.gameState == GamePanel.titleState; // scenery only: no player, no hints
-        if (!title) gp.drawLocalPlayerNametag(g2);
+        if (!title) {
+            gp.player.drawCombatFx(g2);
+            gp.drawLocalPlayerNametag(g2);
+        }
 
         gp.tileM.drawForeground(g2);
-
-        drawBossHpBar(g2);
 
         clearRenderableEntities();
 
         if (!title) {
-            drawNPCInteractIndicators(g2);
             drawEnemyAlertIndicators(g2);
         }
 
@@ -232,6 +229,7 @@ public class RenderPipeline {
                 || gp.mapEditor.isFullBright();
         if (!suppressLights) {
             gp.eManager.draw(g2);
+            gp.lightBeams.draw(g2);
 
             if (gp.mapShader != null) {
                 gp.mapShader.drawAmbientParticles(g2);
@@ -243,6 +241,7 @@ public class RenderPipeline {
 
         gp.cloudLayer.draw(g2);
         gp.dustFogLayer.draw(g2);
+        gp.ambientParticles.draw(g2);
         gp.fireflyLayer.draw(g2);
 
         // Finish scene capture: blit the world back to screen and add the bloom glow (HIGH only). Must
@@ -286,6 +285,10 @@ public class RenderPipeline {
 
         if (gp.minimap != null && gp.gameState == GamePanel.playState) gp.minimap.drawPinInWorld(g2);
 
+        if (gp.gameState == GamePanel.playState) {
+            gp.ui.drawNpcHints(g2);
+            drawBossHpBar(g2);
+        }
         gp.ui.draw(g2);
 
         if (gp.questManager != null && gp.gameState == GamePanel.playState) {
@@ -665,20 +668,16 @@ public class RenderPipeline {
         for (Entity m : gp.monster) {
             if (m == null || m.alertTick <= 0 || m.dying) continue;
             float progress = m.alertTick / (float) ALERT_DURATION; // 1.0 → 0.0
-            // Pop-out: grow 0→1.3 in first 30%, hold at 1.0 until 80%, fade out last 20%
-            float scale;
-            if (progress > 0.7f)      scale = (1.0f - progress) / 0.3f * 1.3f;  // grow in (progress 1→0.7)
-            else if (progress > 0.2f) scale = 1.0f;                               // hold
-            else                       scale = progress / 0.2f;                    // shrink out (progress 0.2→0)
-            float alpha = progress < 0.15f ? progress / 0.15f : 1f;               // fade out last 15%
-            if (scale <= 0f || alpha <= 0f) continue;
-            int drawW = Math.max(1, (int)(iw * scale));
-            int drawH = Math.max(1, (int)(ih * scale));
+            // Hops up and settles, by whole art pixels and never scaled; blinks away at the end.
+            if (progress < 0.2f && m.alertTick / 3 % 2 == 0) continue;
+            float in = Math.min(1f, (1f - progress) / 0.25f);
+            int hop = (int) Math.round(Math.sin(in * Math.PI) * 6 - (1 - in) * 4) * Math.max(1, (int) Math.round(gp.scale));
+            int drawW = iw, drawH = ih;
             int sx = m.worldX - pwx + psx;
             int sy = m.worldY - pwy + psy;
             int drawX = sx + (gp.tileSize - drawW) / 2;
-            int drawY = sy - drawH - 6;
-            g2.setAlpha(alpha);
+            int drawY = sy - drawH - 6 - hop;
+            g2.setAlpha(1f);
             g2.drawImage(agroEnemyIndicator, drawX, drawY, drawW, drawH);
             g2.setAlpha(1f);
         }
@@ -693,35 +692,11 @@ public class RenderPipeline {
      */
     private void drawBossHpBar(GdxRenderer g2) {
         for (Entity m : gp.monster) {
-            if (m instanceof entity.Boss boss && boss.shouldShowHpBar()) {
-                boss.drawBossHPBar(g2);
+            if (m != null && m.shouldShowHpBar()) {
+                m.drawBossHPBar(g2);
                 return;
             }
         }
     }
 
-    private void drawNPCInteractIndicators(GdxRenderer g2) {
-        if (agroIndicator == null || gp.gameState != GamePanel.playState) return;
-        int pwx = gp.getCamWorldX();
-        int pwy = gp.getCamWorldY();
-        int psx = gp.player.screenX;
-        int psy = gp.player.screenY;
-        int pcx = gp.player.getCenterX();
-        int pcy = gp.player.getCenterY();
-        int iw  = agroIndicator.getWidth();
-        int ih  = agroIndicator.getHeight();
-        for (Entity n : gp.npc) {
-            if (n == null || n.interactRange <= 0) continue;
-            int dx     = n.getCenterX() - pcx;
-            int dy     = n.getCenterY() - pcy;
-            boolean inRange = (dx * dx + dy * dy) <= (long) n.interactRange * n.interactRange;
-            if (!inRange) continue;
-            int sx = n.worldX - pwx + psx;
-            int sy = n.worldY - pwy + psy;
-            // centre the indicator horizontally above the NPC sprite, bobbing slightly
-            int drawX = sx + (gp.tileSize - iw) / 2;
-            int drawY = sy - ih - 4 + (int)(Math.sin(System.currentTimeMillis() / 300.0) * 3);
-            g2.drawImage(agroIndicator, drawX, drawY);
-        }
-    }
 }

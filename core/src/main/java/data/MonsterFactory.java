@@ -113,6 +113,25 @@ public class MonsterFactory {
         return ids;
     }
 
+    private static final gfx.Color DEFAULT_LIGHT = new gfx.Color(205, 185, 235);
+
+    /** Every monster glows a little, so you see it coming in the dark. monsters.json: lightRadius (0 = none), lightColor. */
+    private static void applyLight(Entity m, Map<String, String> def, int defaultRadius) {
+        m.lightRadius = intVal(def, "lightRadius", defaultRadius);
+        m.lightSource = m.lightRadius > 0;
+        m.lightColor = DEFAULT_LIGHT;
+        String color = def.get("lightColor");
+        if (color == null || color.isBlank()) return;
+        try { m.lightColor = gfx.Color.decode(color.trim()); }
+        catch (NumberFormatException e) { System.out.println("MonsterFactory: bad lightColor '" + color + "'"); }
+    }
+
+    /** What can be set for a boss without touching its class. */
+    private static void readBoss(Entity boss, Map<String, String> def) {
+        boss.maxLife = boss.life = intVal(def, "maxLife", boss.maxLife);
+        boss.exp = intVal(def, "exp", boss.exp);
+    }
+
     private static Entity buildMonster(GamePanel gp, Map<String, String> def, int col, int row) {
         // Boss types get their own dedicated class
         String aiBehavior = def.getOrDefault("aiBehavior", "melee_chase");
@@ -120,12 +139,18 @@ public class MonsterFactory {
             BOSS_WitheredTree boss = new BOSS_WitheredTree(gp);
             boss.worldX = col * gp.tileSize;
             boss.worldY = row * gp.tileSize;
+            applyLight(boss, def, 4);
+            boss.setBaseAttack(intVal(def, "attack", boss.attack));
+            readBoss(boss, def);
             return boss;
         }
         if ("boss_phantom".equals(aiBehavior)) {
             BOSS_Phantom boss = new BOSS_Phantom(gp);
             boss.worldX = col * gp.tileSize;
             boss.worldY = row * gp.tileSize;
+            applyLight(boss, def, 3);
+            boss.attack = intVal(def, "attack", boss.attack);
+            readBoss(boss, def);
             return boss;
         }
 
@@ -183,19 +208,7 @@ public class MonsterFactory {
             m.projectile = new object.OBJ_Arrow(gp);
         }
 
-        // lightRadius / lightColor: make this monster emit a small light so it's visible (and
-        // telegraphed) in dark areas. Same convention as NPCFactory's identical fields, opt-in,
-        // unset by default (radius -1 sentinel = no light).
-        int monsterLightRadius = intVal(def, "lightRadius", -1);
-        if (monsterLightRadius > 0) {
-            m.lightSource = true;
-            m.lightRadius = monsterLightRadius;
-            String monsterLightColor = def.get("lightColor");
-            if (monsterLightColor != null && !monsterLightColor.isBlank()) {
-                try { m.lightColor = gfx.Color.decode(monsterLightColor.trim()); }
-                catch (NumberFormatException ignored) {}
-            }
-        }
+        applyLight(m, def, 2);
 
         // New combat properties
         m.frontalArmor = boolVal(def, "frontalArmor", false);
@@ -214,7 +227,27 @@ public class MonsterFactory {
         int fleeDist = intVal(def, "fleeDist", 2);
 
         // Store AI config in a behavior wrapper that overrides setAction/damageReaction
-        return new DataDrivenMonster(gp, m, monsterAI, fleeThreshold, shootCooldown, preferredDist, fleeDist);
+        DataDrivenMonster monster = new DataDrivenMonster(gp, m, monsterAI, fleeThreshold, shootCooldown, preferredDist, fleeDist);
+        monster.readPoses(def);
+        return monster;
+    }
+
+    /** Load a sheet with a row per side. "poseRows" names the rows from top to bottom, if not down, left, right, up. */
+    static gfx.Sprite[][] loadPoses(Entity m, String sheet, int count, Map<String, String> def) {
+        gfx.Sprite[][] rows = m.loadSheetVariable(sheet, new int[] { count, count, count, count });
+        if (rows == null || rows.length < 4) return null;
+        String[] names = def.getOrDefault("poseRows", "down,left,right,up").split(",");
+        gfx.Sprite[][] sides = new gfx.Sprite[4][];
+        for (int i = 0; i < 4 && i < names.length; i++) {
+            switch (names[i].trim()) {
+                case "down"  -> sides[Entity.DIR_DOWN] = rows[i];
+                case "left"  -> sides[Entity.DIR_LEFT] = rows[i];
+                case "right" -> sides[Entity.DIR_RIGHT] = rows[i];
+                case "up"    -> sides[Entity.DIR_UP] = rows[i];
+                default      -> System.out.println("MonsterFactory: unknown side '" + names[i] + "' in poseRows");
+            }
+        }
+        return sides;
     }
 
     // --- Minimal JSON parsing (flat array of objects with nested solidArea) ---
@@ -308,19 +341,19 @@ public class MonsterFactory {
         }
     }
 
-    private static int intVal(Map<String, String> m, String key, int def) {
+    static int intVal(Map<String, String> m, String key, int def) {
         String v = m.get(key);
         if (v == null) return def;
         try { return Integer.parseInt(v); } catch (NumberFormatException e) { return def; }
     }
 
-    private static float floatVal(Map<String, String> m, String key, float def) {
+    static float floatVal(Map<String, String> m, String key, float def) {
         String v = m.get(key);
         if (v == null) return def;
         try { return Float.parseFloat(v); } catch (NumberFormatException e) { return def; }
     }
 
-    private static boolean boolVal(Map<String, String> m, String key, boolean def) {
+    static boolean boolVal(Map<String, String> m, String key, boolean def) {
         String v = m.get(key);
         if (v == null) return def;
         return "true".equalsIgnoreCase(v);

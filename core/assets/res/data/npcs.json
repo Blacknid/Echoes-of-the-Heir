@@ -1,6 +1,7 @@
 {
   "alucard": {
     "name": "Alucard",
+    "greetings": ["The castle remembers you, spirit.", "Still searching?"],
     "sprite": "/res/npc/Alucard_walking-sheet",
     "speed": 1,
     "walkFrameCount": 6,
@@ -54,6 +55,8 @@
 
   "cobold": {
     "name": "Cobold",
+    "greetings": ["Grr! Look at my shark!", "Strongest cobold around, that's me!"],
+    "lightColor": "#8FD8FF",
     "idleSprite": "/res/NPC/Cobold_on_shark",
     "staticNPC": true,
     "idleFramesPerRow": [3],
@@ -98,6 +101,8 @@
   
   "blacksmith": {
     "name": "Blacksmith",
+    "greetings": ["Mind the sparks.", "Good steel takes its time.", "Hot iron, coming through!"],
+    "lightColor": "#FF9A4D",
     "staticNPC": true,
     "interactRange": 96,
     "spriteScale": 2,
@@ -184,6 +189,7 @@
 
   "sword_giver_npc": {
     "name": "Soldier",
+    "greetings": ["...Over here.", "Watch the road..."],
     "sprite": "/res/NPC/Tutorial_idle",
     "idleSprite": "/res/NPC/Tutorial_idle",
     "walkFramesPerRow": [12, 12, 12, 12],
@@ -228,6 +234,7 @@
   },
   "fruit_trader": {
     "name": "Fruit Trader",
+    "greetings": ["Fresh fruit! Best in the castle!", "Apples, oranges, bananas!", "Careful, the peaches bruise!"],
     "idleSprite": "/res/NPC/Fruit_Trader",
     "idleFramesPerRow": [9],
     "staticNPC": true,
@@ -283,6 +290,7 @@
 
   "drink_trader": {
     "name": "Drink Trader",
+    "greetings": ["Thirsty, traveler?", "Cold drinks, warm company!"],
     "idleSprite": "/res/NPC/Drinks_Trader",
     "idleFramesPerRow": [12],
     "staticNPC": true,
@@ -344,6 +352,7 @@
 
   "archer": {
     "name": "Archer",
+    "greetings": ["Breathe in. Aim. Let go.", "Mind the targets!"],
     "idleSprite": "/res/NPC/Archer_idle",
     "idleFramesPerRow": [6],
     "staticNPC": true,
@@ -382,6 +391,7 @@
   },
   "weapon_trader": {
     "name": "Weapon Trader",
+    "greetings": ["Sharp blades, fair prices!", "That sword has seen better days."],
     "idleSprite": "/res/NPC/Weapon_Trader_idle",
     "idleFramesPerRow": [8],
     "staticNPC": true,
@@ -434,6 +444,7 @@
   },
   "explorer": {
     "name": "Explorer",
+    "greetings": ["These walls have stories.", "So much left to map..."],
     "idleSprite": "/res/NPC/Explorer",
     "idleFramesPerRow": [12, 12, 12, 6],
     "staticNPC": true,
@@ -462,6 +473,7 @@
 
   "fighter": {
     "name": "Fighter",
+    "greetings": ["Ninety-eight... ninety-nine...", "Don't stand in my swing."],
     "sprite": "/res/NPC/Fighter_Training",
     "idleSprite": "/res/NPC/Fighter_Training",
     "walkFramesPerRow": [6, 6, 6, 6],
@@ -499,7 +511,8 @@
     ]
   },
   "bread_trader": {
-    "name": "bread_trader",
+    "name": "Bread Trader",
+    "greetings": ["Warm bread, just out of the oven!", "Smell that? Fresh loaves!"],
     "idleSprite": "/res/NPC/Bread_Trader_idle",
     "staticNPC": true,
     "idleFramesPerRow": [12],
@@ -553,6 +566,8 @@
 
   "fisher_trader": {
     "name": "Fisher Trader",
+    "greetings": ["They're biting today.", "Fresh fish! Still a bit wet!"],
+    "lightColor": "#A8D8FF",
     "idleSprite": "/res/NPC/Fisher_Trader",
     "idleFramesPerRow": [12],
     "interactRange": 128,
@@ -642,6 +657,7 @@
   },
   "drunk": {
     "name": "Drunk",
+    "greetings": ["*hic*", "Who moved the floor?"],
     "idleSprite": "/res/NPC/drunk",
     "idleFramesPerRow": [4],
     "interactRange": 96,
@@ -673,6 +689,7 @@
 
   "musician": {
     "name": "Musician",
+    "greetings": ["La, la... no, that's not it.", "How did that part go..."],
     "idleSprite": "/res/NPC/Main/Musician",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -747,6 +764,7 @@
 
   "flutist": {
     "name": "Flutist",
+    "greetings": ["~ ~ ~", "Sit, if you like. Listen."],
     "idleSprite": "/res/NPC/Main/Flutist",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -790,6 +808,7 @@
 
   "eater": {
     "name": "Eater",
+    "greetings": ["Mmph. So good.", "Are you going to eat that?"],
     "idleSprite": "/res/NPC/Eater",
     "idleFramesPerRow": [10],
     "interactRange": 96,
@@ -818,6 +837,7 @@
 
   "dancer": {
     "name": "Dancer",
+    "greetings": ["Yohuuu! Watch this!", "Dance with me, little one!"],
     "idleSprite": "/res/NPC/Dancer_Tavern",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -870,6 +890,7 @@
 
   "host": {
     "name": "Host",
+    "greetings": ["Welcome, welcome!", "Off the tables, please!"],
     "idleSprite": "/res/NPC/Host_Tavern",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -927,6 +948,8 @@
 
   "magic_trader": {
     "name": "Magic Trader",
+    "greetings": ["Don't touch the green one.", "Something is bubbling..."],
+    "lightColor": "#C08CFF",
     "idleSprite": "/res/NPC/Magic_Trader",
     "idleFramesPerRow": [8],
     "interactRange": 64,
@@ -978,6 +1001,7 @@
   },
   "knight": {
     "name": "Knight",
+    "greetings": ["Stay safe, traveler.", "I keep my watch."],
     "idleSprite": "/res/NPC/Knight",
     "idleFramesPerRow": [10],
     "interactRange": 96,
@@ -1048,6 +1072,8 @@
 
   "village_elder": {
     "name": "Village Elder",
+    "greetings": ["Ah... there you are.", "I almost remember..."],
+    "lightColor": "#FFE2A8",
     "idleSprite": "/res/NPC/Main/Elder",
     "idleFramesPerRow": [7],
     "idleDirection": 0,

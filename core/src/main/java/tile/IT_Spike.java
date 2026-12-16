@@ -155,7 +155,7 @@ public class IT_Spike extends interactiveTile {
                 case Entity.DIR_RIGHT -> srcX -= gp.tileSize;
             }
             if (target == gp.player) {
-                gp.player.onHitByEnemy(DAMAGE, srcX, srcY, KNOCKBACK_POWER, false);
+                gp.player.onHitByEnemy(DAMAGE, srcX, srcY, KNOCKBACK_POWER);
             } else {
                 damageEntity(target, srcX, srcY);
             }

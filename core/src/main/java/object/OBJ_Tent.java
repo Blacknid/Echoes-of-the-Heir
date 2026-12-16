@@ -41,9 +41,7 @@ public class OBJ_Tent extends Entity {
         // 3. Reset Environment to Day
         if (gp.eManager != null && gp.eManager.dayState != gp.eManager.day ) {
             gp.player.inventory.remove(this);
-            gp.eManager.dayState = gp.eManager.day;
-            gp.eManager.dayCounter = 0;
-            gp.eManager.filterAlpha = 0f;
+            gp.eManager.setTimeOfDay(gp.eManager.day);
         }
 
         // 4. Feedback

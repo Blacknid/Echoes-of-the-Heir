@@ -91,6 +91,22 @@ final class PixelHud {
         px.bar(x + 4, y + 12, SKILL_W - 8, 4, ready, ready, 0, full ? c : CHARGING);
     }
 
+    // ── A boss ───────────────────────────────────────────────────────────────
+
+    private static final int BOSS_W = 190;
+
+    void boss(GdxRenderer g2, String name, String says, float life, float trail, Color c, float... marks) {
+        begin(g2);
+        int w = Math.min(BOSS_W, px.w - 2 * (LIFE_W + MARGIN) - 24), x = (px.w - w) / 2, y = MARGIN + 6;
+        px.box(x, y, w, 18, T.panel(), T.edge());
+        px.bar(x + 5, y + 8, w - 10, 6, life, trail, 0, c);
+        for (float m : marks) if (m > 0f) px.rect(x + 6 + Math.round((w - 12) * m), y + 8, 1, 6, T.gold());
+        int tag = px.textWidth(name) + 12, tx = (px.w - tag) / 2;
+        px.box(tx, y - 7, tag, 14, T.button(), T.edge());
+        px.text(name, tx + 6, y - 4, T.gold());
+        if (says != null) px.textCentered(says, x, y + 21, w, c);
+    }
+
     // ── Quest tracker ────────────────────────────────────────────────────────
 
     void quest(GdxRenderer g2, String name, String detail) {

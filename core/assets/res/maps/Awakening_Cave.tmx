@@ -2,7 +2,9 @@
 <map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="25" nextobjectid="137">
  <properties>
   <property name="ambientLight" type="float" value="1"/>
+  <property name="lightBeams" value="cave"/>
   <property name="music" type="int" value="1"/>
+  <property name="particles" value="spores"/>
   <property name="weather" value="CLEAR"/>
   <property name="weatherCycle" type="bool" value="false"/>
  </properties>

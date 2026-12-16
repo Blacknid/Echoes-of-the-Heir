@@ -905,7 +905,8 @@ public class Lightning {
             int wx = e.worldX + gp.tileSize / 2;
             int wy = e.worldY + gp.tileSize / 2;
             // Entity torch color: warm, matches the reflective glow warmth.
-            count = addShaderLight(count, sx, sy, wx, wy, rWorld, TORCH_LIGHT_COLOR, SHADER_PUNCH_STRENGTH,
+            Color color = (e.type == entity.Entity.TYPE_MONSTER || e instanceof entity.NPC_Generic) && e.lightColor != null ? e.lightColor : TORCH_LIGHT_COLOR;
+            count = addShaderLight(count, sx, sy, wx, wy, rWorld, color, SHADER_PUNCH_STRENGTH,
                                    screenWidth, screenHeight);
         }
         return count;
@@ -1033,7 +1034,10 @@ public class Lightning {
         // Fill the mask with the night color at the darkness alpha.
         g2.setBlendMode(GdxRenderer.BLEND_NORMAL);
         g2.setColor(nightColor);
-        g2.setAlpha(currentMaxDarkness);
+        // Blending into the empty mask multiplies the alpha by itself (0.6 ends up as 0.36). Maps with a
+        // fixed ambientLight were tuned by eye with that; the day cycle undoes it, so that LOW nights are
+        // as dark and blue as on MEDIUM and HIGH.
+        g2.setAlpha(gp.eManager.hasDayAndNight() ? (float) Math.sqrt(currentMaxDarkness) : currentMaxDarkness);
         g2.fillRect(0, 0, screenWidth, screenHeight);
         g2.setAlpha(1f);
 

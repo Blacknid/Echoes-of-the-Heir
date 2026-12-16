@@ -1,8 +1,6 @@
 package entity;
 
 import gfx.Color;
-import gfx.Font;
-import gfx.FontMetrics;
 import gfx.GdxRenderer;
 import gfx.Sprite;
 
@@ -21,12 +19,9 @@ import main.GamePanel;
  * order, see its javadoc.
  */
 public abstract class Boss extends Entity {
+    { dyingBlinkTicks = 24; dyingFadeTicks = 20; holdsGround = true; }
 
-    private static final Font NAME_FONT = new Font("SansSerif", Font.BOLD, 16);
-    private static final Color NAME_SHADOW = new Color(0, 0, 0, 180);
-    private static final Color HP_BG = new Color(35, 35, 35);
     private static final Color HP_FG = new Color(220, 50, 30);
-    private static final Color HP_BORDER = new Color(160, 140, 100);
 
     protected Sprite[][] hurtFrames;
     protected Sprite[][] deathFrames;
@@ -37,6 +32,8 @@ public abstract class Boss extends Entity {
     protected int attackFrameIndex = 0;
     protected int attackCooldownTimer = 0;
     private boolean attackHitApplied = false;
+    private boolean attackDodged = false;
+    private static final int WARNING = 11;  // a red glint this long before it lands
 
     protected int attackHitFrame = 3;       // frame index (0-based) within attackFrames that lands the hit
     protected int attackFrameSpeed = 6;     // ticks per attack frame
@@ -287,9 +284,10 @@ public abstract class Boss extends Entity {
     }
 
     /** Whether this boss's HP bar overlay should currently be drawn (see RenderPipeline.drawBossHpBars). */
+    @Override
     public boolean shouldShowHpBar() {
         if (gp.bossIntroCutscene != null && gp.bossIntroCutscene.getBoss() == this) return false;
-        if (requiresIntroForHpBar && !introSeen) return false;
+        if (requiresIntroForHpBar && !introSeen && life >= maxLife) return false; // a fight that began without it shows the bar too
         return hpBarOn && alive && !dying && isPlayerInRange(16 * gp.tileSize);
     }
 
@@ -297,7 +295,7 @@ public abstract class Boss extends Entity {
         attackingNow = true;
         attackFrameCounter = 0;
         attackFrameIndex = 0;
-        attackHitApplied = false;
+        attackHitApplied = attackDodged = false;
         attackCone = null;
         onPath = false;
         speed = 0;
@@ -314,6 +312,7 @@ public abstract class Boss extends Entity {
     /** Advances the attack animation and applies damage on the hit frame. Call from update(). */
     protected void updateAttack() {
         attackFrameCounter++;
+        if (attackFrameCounter == attackHitFrame * attackFrameSpeed - WARNING) gp.player.warnOf(this);
         int newIndex = attackFrameCounter / attackFrameSpeed;
         int maxFrames = frameCount(attackFrames, direction);
 
@@ -332,16 +331,27 @@ public abstract class Boss extends Entity {
         }
     }
 
+    @Override
+    public boolean strikesSoon(int ticks) {
+        if (!attackingNow || attackHitApplied || attackDodged || attackHitFrame * attackFrameSpeed - attackFrameCounter > ticks) return false;
+        gfx.geom.Cone cone = new gfx.geom.Cone(getCenterX(), getCenterY(), gp.tileSize * attackConeRadiusScale, attackAngle, attackConeHalfAngle);
+        return gp.cChecker.checkEntityCone(cone, new Entity[]{gp.player}) != 999;
+    }
+
+    /** The player slipped away at the last moment, so this one cannot hurt any more. */
+    @Override
+    public void wasDodged() { attackDodged = true; }
+
+    @Override
+    public boolean hurtsByTouch() { return false; }
+
     /** Called once, on the hit frame of the attack animation. Default: cone-hitbox melee damage, same shape as the player's attack. */
     protected void onAttackHit() {
         double radius = gp.tileSize * attackConeRadiusScale;
         attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, attackConeHalfAngle);
 
         int hit = gp.cChecker.checkEntityCone(attackCone, new Entity[]{gp.player});
-        if (hit != 999 && !gp.player.invincible) {
-            int damage = Math.max(1, attack - gp.player.defense);
-            gp.player.onHitByEnemy(damage, worldX, worldY, Math.max(1, (attack + 1) / 2));
-        }
+        if (hit != 999 && !gp.player.invincible && !attackDodged) gp.player.hurtBy(this);
     }
 
     @Override
@@ -647,8 +657,6 @@ public abstract class Boss extends Entity {
 
         Sprite sprite = currentSprite();
 
-        if (invincible) changeAlpha(g2, 0.4f);
-
         int drawX = screenX - (drawSize - gp.tileSize) / 2;
         int drawY = screenY - (drawSize - gp.tileSize);
 
@@ -667,7 +675,7 @@ public abstract class Boss extends Entity {
 
         if (hitFlashCounter > 0 && sprite != null) {
             float flashAlpha = Math.min(1f, hitFlashCounter / 6f * 0.8f);
-            g2.drawImageTinted(sprite, drawX, drawY, drawSize, drawSize, Color.WHITE, flashAlpha);
+            g2.drawImageFlash(sprite, drawX, drawY, drawSize, drawSize, flashAlpha);
         }
 
         changeAlpha(g2, 1f);
@@ -681,32 +689,14 @@ public abstract class Boss extends Entity {
      * overlay anyway (not tied to the boss's world position beyond which boss it belongs to), so it
      * belongs in a pass that always runs after everything else in the world.
      */
+    @Override
     public void drawBossHPBar(GdxRenderer g2) {
-        int barWidth = gp.screenWidth / 2;
-        int barHeight = 16;
-        int barX = (gp.screenWidth - barWidth) / 2;
-        int barY = 22;
-
-        g2.setColor(new Color(0, 0, 0, 200));
-        g2.fillRoundRect(barX - 4, barY - 4, barWidth + 8, barHeight + 8, 8, 8);
-        g2.setColor(HP_BG);
-        g2.fillRect(barX, barY, barWidth, barHeight);
-
-        float hpRatio = Math.max(0f, (float) life / maxLife);
-        g2.setColor(HP_FG);
-        g2.fillRect(barX, barY, (int) (barWidth * hpRatio), barHeight);
-
-        g2.setColor(HP_BORDER);
-        g2.drawRoundRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2, 4, 4);
-
-        g2.setFont(NAME_FONT);
-        FontMetrics fm = g2.getFontMetrics();
-        int textX = barX + (barWidth - fm.stringWidth(name)) / 2;
-        g2.setColor(NAME_SHADOW);
-        g2.drawString(name, textX + 1, barY - 7);
-        g2.setColor(Color.WHITE);
-        g2.drawString(name, textX, barY - 8);
+        float part = Math.max(0f, life / (float) maxLife);
+        hpTrail = hpTrail < part ? part : Math.max(part, hpTrail - 0.005f);
+        gp.ui.drawBossBar(g2, name, null, part, hpTrail, HP_FG, phase2Active ? 0f : phase2HealthFraction);
     }
+
+    private float hpTrail = 1f; // runs after the real value, so that you see what a hit took
 
     private static Sprite safeFrame(Sprite[][] frames, int dir, int frame) {
         if (frames == null) return null;

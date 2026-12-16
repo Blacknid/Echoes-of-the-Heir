@@ -223,13 +223,19 @@ public class FireflyLayer {
         return slot;
     }
 
+    /** Where day and night follow each other, fireflies come out in the evening. */
+    private float nightOnly() {
+        if (!gp.eManager.hasDayAndNight()) return 1f;
+        return Math.max(0f, Math.min(1f, gp.eManager.filterAlpha / Math.max(0.01f, gp.eManager.nightDarkness) * 2.5f - 1f));
+    }
+
     /** Current pulse brightness (0..1) for firefly i, factoring in its life fade. */
     private float glowAlpha(int i) {
         float pulse = PULSE_MIN_ALPHA + (1f - PULSE_MIN_ALPHA)
             * (0.5f + 0.5f * (float) Math.sin(pulsePhase[i]));
         float fadeIn = Math.min(1f, age[i] / (float) FADE_TICKS);
         float fadeOut = Math.min(1f, (lifeTicks[i] - age[i]) / (float) FADE_TICKS);
-        return pulse * Math.min(fadeIn, fadeOut);
+        return pulse * Math.min(fadeIn, fadeOut) * nightOnly();
     }
 
     /** Registers each active firefly as a small light. Call after {@code lightning.clearLights()}. */

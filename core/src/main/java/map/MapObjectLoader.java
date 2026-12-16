@@ -56,6 +56,9 @@ import util.ResourceCache;
  *   dialogueTrigger (String) Message shown to the player once when they spawn on this map
  *   clouds        (bool)    true enables drifting cloud shadows for this map (default false)
  *   fireflies     (bool)    true enables glowing fireflies for this map (default false)
+ *   particles     (String)  in the air, separated by commas: pollen petals spores ash mist dust embers
+ *   lightBeams    (String)  sun | moon | cave: pixelated beams of light across the map
+ *   nightDarkness (float)   how dark nights get where ambientLight is not set (default 0.95)
  *
  * ENTITY PROPERTIES (custom Tiled properties on any object):
  *   facing        (String)  up|down|left|right
@@ -507,6 +510,9 @@ public class MapObjectLoader {
         gp.cloudLayer.spawningEnabled = false;
         gp.dustFogLayer.spawningEnabled = false;
         gp.fireflyLayer.spawningEnabled = false;
+        gp.ambientParticles.set(getStringProperty(mapEl, "particles", null));
+        gp.lightBeams.set(getStringProperty(mapEl, "lightBeams", null));
+        gp.eManager.nightDarkness = getFloatProperty(mapEl, "nightDarkness", environment.EnvironmentManager.DEFAULT_NIGHT_DARKNESS);
         gp.tensionBeats.enabled = false;
         gp.mapManager.defaultSpawnCol = -1;
         gp.mapManager.defaultSpawnRow = -1;
@@ -575,6 +581,8 @@ public class MapObjectLoader {
                 System.out.println("MapObjectLoader: lightLevel=" + llStr.trim());
             } catch (NumberFormatException ignored) {}
         }
+
+        gp.eManager.useCycleLight(); // the last map's fixed light must not linger
 
         int sc = getIntProperty(mapEl, "spawnCol", -1);
         int sr = getIntProperty(mapEl, "spawnRow", -1);

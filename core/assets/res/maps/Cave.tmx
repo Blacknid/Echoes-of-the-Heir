@@ -4,6 +4,7 @@
   <property name="actTitle" value="Beholder's Cave"/>
   <property name="ambientLight" type="float" value="1"/>
   <property name="fog" type="bool" value="true"/>
+  <property name="particles" value="dust"/>
   <property name="tensionBeats" type="bool" value="true"/>
   <property name="weather" value="CLEAR"/>
   <property name="weatherCycle" type="bool" value="false"/>

@@ -14,6 +14,7 @@ import main.GamePanel;
  *   phase2Behavior     (String)  AI swap on phase 2 (optional, e.g. "ranged_archer")
  */
 public class BossMonster extends Entity {
+    { dyingBlinkTicks = 24; dyingFadeTicks = 20; holdsGround = true; }
 
     public int bossId = 0;  // 1–4
     public String onDeathQuestId = ""; // quest to progress when this boss dies

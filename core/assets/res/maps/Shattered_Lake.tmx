@@ -3,6 +3,7 @@
  <properties>
   <property name="ambientLight" type="float" value="0.15"/>
   <property name="music" value="0"/>
+  <property name="particles" value="mist"/>
   <property name="weather" value="RAIN"/>
   <property name="weatherCycle" type="bool" value="true"/>
  </properties>

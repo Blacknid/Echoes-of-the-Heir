@@ -869,8 +869,7 @@ public class MouseHandler implements InputProcessor {
 
     // ════════════════════════════════════════════════════════════════════════
     // WORLD, NPC click-to-interact
-    // Click anywhere in playState while an NPC is within its interactRange.
-    // No sprite hit-test needed, range proximity is the only requirement.
+    // Click on somebody who is close enough.
     // ════════════════════════════════════════════════════════════════════════
 
     private void clickWorld() {
@@ -880,26 +879,20 @@ public class MouseHandler implements InputProcessor {
         // While the wind painter is active, the mouse paints, ignore world interactions.
         if (gp.windPainter != null && gp.windPainter.isActive()) { leftClicked = false; return; }
 
-        // Don't steal click if it's meant for combat (handled by Player.update via leftClicked)
-        // We only handle NPC interaction here; combat consumes leftClicked separately.
-        int playerCX = gp.player.getCenterX();
-        int playerCY = gp.player.getCenterY();
-        for (int i = 0; i < gp.npc.length; i++) {
-            Entity n = gp.npc[i];
-            if (n == null || n.interactRange <= 0) continue;
-            int dx     = n.getCenterX() - playerCX;
-            int dy     = n.getCenterY() - playerCY;
-            int distSq = dx * dx + dy * dy;
-            if (distSq > (long)n.interactRange * n.interactRange) continue;
-            // Face the player toward the NPC before speaking
-            if (Math.abs(dx) >= Math.abs(dy))
-                gp.player.direction = dx >= 0 ? Entity.DIR_RIGHT : Entity.DIR_LEFT;
-            else
-                gp.player.direction = dy >= 0 ? Entity.DIR_DOWN : Entity.DIR_UP;
-            gp.npc[i].speak();
-            leftClicked = false;  // consume so Player.update doesn't also fire an attack
-            return;
-        }
+        // Only a click on somebody talks to them, every other click is a swing (Player.update reads leftClicked).
+        Entity n = personUnderMouse();
+        if (n == null) return;
+        gp.player.lookAt(n);
+        n.speak();
+        leftClicked = false;
+    }
+
+    /** Whoever the pointer is on and who is close enough to talk to, or null. */
+    public Entity personUnderMouse() {
+        if (gp.gameState != GamePanel.playState) return null;
+        int x = gameX - gp.player.screenX + gp.getCamWorldX(), y = gameY - gp.player.screenY + gp.getCamWorldY();
+        for (Entity n : gp.npc) if (gp.player.canTalkTo(n) && n.artBounds().contains(x, y)) return n;
+        return null;
     }
 
     // ════════════════════════════════════════════════════════════════════════

@@ -18,6 +18,18 @@ public class Projectile extends Entity implements Poolable {
         super(gp);
     }
 
+    public boolean isPlayers() { return user == gp.player; }
+
+    /** True if it is about to hit the player, where they stand now. */
+    @Override
+    public boolean strikesSoon(int ticks) {
+        if (!alive || isPlayers()) return false;
+        int dx = gp.player.getCenterX() - getCenterX(), dy = gp.player.getCenterY() - getCenterY();
+        boolean upright = direction == DIR_UP || direction == DIR_DOWN;
+        int ahead = (upright ? dy : dx) * (direction == DIR_UP || direction == DIR_LEFT ? -1 : 1), beside = upright ? dx : dy;
+        return ahead > -gp.tileSize / 4 && ahead < speed * ticks + gp.tileSize / 2 && Math.abs(beside) < gp.tileSize / 2;
+    }
+
     public void set(int worldX, int worldY, int direction, boolean alive, Entity user) {
 
         this.worldX = worldX;

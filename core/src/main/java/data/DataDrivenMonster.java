@@ -22,6 +22,11 @@ public class DataDrivenMonster extends Entity {
     private final int fleeDist;
     private int shootCooldown = 0;
 
+    private static final int HURT_TICKS = 16;
+    private MonsterAttack strike;               // null: it only hurts when touched
+    private gfx.Sprite[][] hurtFrames, deathFrames;
+    private int hurtTicks;
+
     /**
      * Construct from a pre-configured template entity.
      * Copies all stats/sprites from the template, then adds AI behavior.
@@ -65,11 +70,83 @@ public class DataDrivenMonster extends Entity {
         this.frontalArmor = template.frontalArmor;
         this.rootOnContactDuration = template.rootOnContactDuration;
         this.phasing = template.phasing;
+        this.lightSource = template.lightSource;
+        this.lightRadius = template.lightRadius;
+        this.lightColor = template.lightColor;
         this.phasingCycleDuration = template.phasingCycleDuration;
+    }
+
+    /** The attack, and the pictures for being hit and dying, if monsters.json has them. */
+    void readPoses(java.util.Map<String, String> def) {
+        strike = MonsterAttack.of(gp, this, def);
+        if (def.get("hurtSheet") != null) hurtFrames = MonsterFactory.loadPoses(this, def.get("hurtSheet"), MonsterFactory.intVal(def, "hurtFrames", 1), def);
+        if (def.get("deathSheet") != null) {
+            deathFrames = MonsterFactory.loadPoses(this, def.get("deathSheet"), MonsterFactory.intVal(def, "deathFrames", 1), def);
+            if (deathFrames != null) { dyingBlinkTicks = 26; dyingFadeTicks = 14; }
+        }
+    }
+
+    boolean isWindingUp() { return strike != null && strike.windingUp(); }
+
+    @Override
+    public boolean strikesSoon(int ticks) { return strike != null && !remoteControlled && strike.strikesSoon(ticks); }
+
+    @Override
+    public void wasDodged() { if (strike != null) strike.dodged(); }
+
+    /** One that attacks is only dangerous when it does. Somebody else's monster does not attack here. */
+    @Override
+    public boolean hurtsByTouch() { return strike == null || remoteControlled; }
+
+    @Override
+    public void update() {
+        if (hurtTicks > 0) hurtTicks--;
+        super.update();
+    }
+
+    @Override
+    protected gfx.Sprite resolveCurrentSprite() {
+        gfx.Sprite s = null;
+        if (dying) {
+            if (playsDeath()) {
+                gfx.Sprite[] row = deathFrames[direction];
+                s = row[Math.min(row.length - 1, dyingCounter * row.length / dyingBlinkTicks)];
+            }
+        } else if (showsHurt()) {
+            gfx.Sprite[] row = hurtFrames[direction];
+            s = row[Math.min(row.length - 1, (HURT_TICKS - hurtTicks) * row.length / HURT_TICKS)];
+        } else if (strike != null) {
+            s = strike.picture();
+        }
+        return s != null ? s : super.resolveCurrentSprite();
+    }
+
+    private boolean showsHurt()   { return hurtTicks > 0 && hurtFrames != null && hurtFrames[direction] != null; }
+    private boolean showsAttack() { return strike != null && !dying && !showsHurt() && strike.picture() != null; }
+
+    @Override
+    protected boolean playsDeath() { return deathFrames != null && deathFrames[direction] != null; }
+
+    @Override
+    protected float poseScale() { return showsAttack() ? strike.scale : spriteScale; }
+
+    @Override
+    protected int poseX() { return strike == null || dying ? 0 : strike.leanX() * (int) Math.round(gp.scale); }
+
+    @Override
+    protected int poseY() {
+        if (strike == null || dying) return 0;
+        return showsAttack() ? strike.offsetY : strike.leanY() * (int) Math.round(gp.scale);
     }
 
     @Override
     public void setAction() {
+        if (strike != null && strike.running()) {
+            onPath = true;                      // so that update() does not walk it along
+            strike.advance();
+            if (!showsAttack()) attackWindupFlash = Math.round(14 * strike.tension()); // else its pictures show it
+            return;
+        }
         switch (aiBehavior) {
             case "ranged_archer"    -> setActionRanged();
             case "stationary_trap" -> setActionStationaryTrap();
@@ -82,6 +159,8 @@ public class DataDrivenMonster extends Entity {
     @Override
     public void damageReaction() {
         actionLockCounter = 0;
+        hurtTicks = HURT_TICKS;
+        if (strike != null) strike.interrupt(gp.player.swingStaggers());
         switch (aiBehavior) {
             case "stationary_trap" -> { /* stationary, no flee reaction */ }
             case "ranged_archer", "phasing_ranged" -> {
@@ -112,6 +191,12 @@ public class DataDrivenMonster extends Entity {
                 fleeCounter = 0;
                 speed = defaultSpeed;
             }
+            return;
+        }
+
+        if (strike != null && strike.consider()) {
+            if (!everAggroed) { everAggroed = true; alertTick = 60; }
+            onPath = true;
             return;
         }
 

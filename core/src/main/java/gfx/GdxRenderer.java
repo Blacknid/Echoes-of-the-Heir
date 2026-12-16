@@ -418,6 +418,19 @@ public class GdxRenderer {
         batch.setColor(1f, 1f, 1f, 1f);
     }
 
+    private com.badlogic.gdx.graphics.glutils.ShaderProgram flashShader;
+
+    /** Draw only the shape of a picture, in white. Tinting cannot do this: it can only make things darker. */
+    public void drawImageFlash(Sprite img, int x, int y, int w, int h, float a) {
+        if (img == null || a <= 0f) return;
+        if (flashShader == null) flashShader = gfx.shader.ShaderPipeline.flash();
+        if (!flashShader.isCompiled()) return;
+        useShader(flashShader, u -> { });
+        batch.setColor(1f, 1f, 1f, Math.min(1f, a) * alpha);
+        batch.draw(img.region(), x, y, w, h);
+        clearShader();
+    }
+
     /** Rotated image draw (replaces AffineTransform rotate on a sprite). originX/Y in pixels. */
     public void drawImageRotated(Sprite img, float x, float y, float w, float h,
                                  float originX, float originY, float rotationDeg) {
@@ -567,6 +580,30 @@ public class GdxRenderer {
         } else {
             Gdx.gl.glViewport(worldVpX, worldVpY, worldVpW, worldVpH);
         }
+    }
+
+    /** Draw into {@code target} (top left = 0, its own pixels, replacing what was there) until {@link #endOffscreen}. */
+    public void beginOffscreen(com.badlogic.gdx.graphics.glutils.FrameBuffer target) {
+        flush();
+        target.begin(); // also sets the viewport
+        batch.setProjectionMatrix(new Matrix4().setToOrtho(0, target.getWidth(), target.getHeight(), 0, 0, 1));
+        batch.setTransformMatrix(new Matrix4());
+        batch.disableBlending();
+    }
+
+    public void endOffscreen(com.badlogic.gdx.graphics.glutils.FrameBuffer target) {
+        flush();
+        batch.enableBlending();
+        target.end();
+        rebindActiveTarget();
+        applyProjection();
+    }
+
+    /** Draw what {@link #beginOffscreen} collected, with the current alpha. */
+    public void drawOffscreen(com.badlogic.gdx.graphics.glutils.FrameBuffer source, int x, int y, int w, int h) {
+        useBatch();
+        batch.setColor(1f, 1f, 1f, alpha);
+        batch.draw(source.getColorBufferTexture(), x, y, w, h, 0f, 1f, 1f, 0f);
     }
 
     // ── Occluder mask FBO (silhouette shadow casting) ─────────────────────────

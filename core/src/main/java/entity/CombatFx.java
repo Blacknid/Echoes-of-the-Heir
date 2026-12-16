@@ -1,0 +1,371 @@
+package entity;
+
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+
+import gfx.Color;
+import gfx.GdxRenderer;
+import gfx.Sprite;
+import main.GamePanel;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What a fight looks like from the player's side: the sword in the hand or on the back, the slash and
+ * the sparks where it lands. Everything is worked out per art pixel, so nothing is ever rotated or scaled
+ * on screen. The sword is made from the weapon's own item picture, which must point to the upper right.
+ */
+final class CombatFx {
+
+    private static final int DIRECTIONS = 32;         // angles a sword is drawn at
+    private static final int SWORD_SIZE = 72;         // art pixels, the hand is in the middle
+    private static final int SLASH_SIZE = 112;
+    private static final float HAND_SCALE = 0.8f, BACK_SCALE = 0.65f;
+    private static final double GRIP_X = 6.5, GRIP_Y = 25.5; // in the 32x32 item picture
+    private static final int SHEATHE_AFTER = 240;     // ticks after the last swing
+    private static final int RING_TICKS = 14;
+    private static final Color WARNING = new Color(255, 96, 84), FOCUS = new Color(140, 232, 255), FOCUS_SHADE = new Color(74, 132, 232),
+            SHADOW = new Color(150, 96, 240), SHADOW_DARK = new Color(58, 30, 110), SHADOW_LIGHT = new Color(226, 200, 255),
+            FLAME_TIP = new Color(214, 62, 38), FLAME = new Color(250, 140, 44), FLAME_CORE = new Color(255, 226, 120);
+    static final double HALF_ARC = Math.toRadians(70), HALF_ARC_HEAVY = Math.toRadians(85);
+
+    private static final class Spark {
+        int x, y, age;
+        boolean heavy, ring;
+        Color color;
+    }
+
+    private final GamePanel gp;
+    private final Player player;
+    private final List<Spark> sparks = new ArrayList<>();
+    private int sinceSwing = SHEATHE_AFTER;
+
+    // The weapon's picture, and the angles of it that were needed so far (in the hand, on the back).
+    private Sprite picture;
+    private int[] pixels;
+    private int pictureW, pictureH;
+    private final Sprite[][] swords = new Sprite[2][DIRECTIONS];
+    private Color light = Color.WHITE, shade = Color.WHITE;
+
+    /** A picture a slash is painted into, anew every tick. The shadow needs its own: both are on screen at once. */
+    private static final class Canvas {
+        Pixmap pixels;
+        Texture texture;
+        Sprite sprite;
+    }
+    private final Canvas slash = new Canvas(), shadowSlash = new Canvas();
+    private int tick;
+
+    CombatFx(GamePanel gp, Player player) {
+        this.gp = gp;
+        this.player = player;
+    }
+
+    void update() {
+        tick++;
+        sinceSwing = player.attacking ? 0 : Math.min(SHEATHE_AFTER, sinceSwing + 1);
+        for (int i = sparks.size() - 1; i >= 0; i--) {
+            Spark s = sparks.get(i);
+            if (++s.age > (s.ring ? RING_TICKS : s.heavy ? 9 : 6)) sparks.remove(i);
+        }
+    }
+
+    /** A star of pixels at a place in the world. */
+    void spark(int worldX, int worldY, boolean heavy) {
+        Spark s = new Spark();
+        s.x = worldX;
+        s.y = worldY;
+        s.heavy = heavy;
+        sparks.add(s);
+    }
+
+    /** A monster gives its strike away: a red glint above it. */
+    void warn(Entity monster) {
+        spark(monster.getCenterX(), monster.getCenterY() - gp.tileSize / 2, false);
+        sparks.get(sparks.size() - 1).color = WARNING;
+    }
+
+    /** The shadow hits something. */
+    void shadowSpark(Entity monster) {
+        spark(monster.getCenterX(), monster.getCenterY(), true);
+        sparks.get(sparks.size() - 1).color = SHADOW;
+    }
+
+    /** A dash at the last moment: a ring of pixels that runs outwards. */
+    void ring(int worldX, int worldY) {
+        spark(worldX, worldY, true);
+        sparks.get(sparks.size() - 1).ring = true;
+    }
+
+    // ── The sword when nobody is being hit ───────────────────────────────────
+
+    /**
+     * Draw the sword the player carries, if it belongs on this side of the body.
+     *
+     * @param x,y the player's picture on screen
+     */
+    void drawCarried(GdxRenderer g2, int x, int y, boolean behindBody) {
+        if (player.attacking || !readPicture()) return;
+        boolean inHand = sinceSwing < SHEATHE_AFTER;
+        int dir = player.direction;
+        boolean front = inHand ? dir != Entity.DIR_UP : dir == Entity.DIR_UP;
+        if (front == behindBody) return;
+        int hx, hy, angle;
+        if (inHand) {
+            switch (dir) {
+                case Entity.DIR_UP    -> { hx = 8;  hy = 4; angle = 65; }
+                case Entity.DIR_LEFT  -> { hx = 2;  hy = 4; angle = 35; }
+                case Entity.DIR_RIGHT -> { hx = -2; hy = 4; angle = 145; }
+                default               -> { hx = -8; hy = 4; angle = 115; }
+            }
+        } else {
+            switch (dir) {
+                case Entity.DIR_UP    -> { hx = -7; hy = -8; angle = 55; }
+                case Entity.DIR_LEFT  -> { hx = 4;  hy = -9; angle = 75; }
+                case Entity.DIR_RIGHT -> { hx = -4; hy = -9; angle = 105; }
+                default               -> { hx = 8;  hy = -9; angle = 125; }
+            }
+        }
+        int px = pixel(), half = gp.tileSize / 2;
+        int bob = player.isWalking() && player.spriteNum % 2 == 0 ? 1 : 0;
+        drawSword(g2, x + half + hx * px, y + half + (hy + bob) * px, Math.toRadians(angle), inHand ? 0 : 1);
+        if (player.focus() > 0) flashSword(g2, x + half + hx * px, y + half + (hy + bob) * px, Math.toRadians(angle), inHand ? 0 : 1);
+    }
+
+    // ── The swing ────────────────────────────────────────────────────────────
+
+    /** Slash, swinging sword and sparks. Drawn after every monster, tree and wall. */
+    void drawOver(GdxRenderer g2) {
+        int px = pixel();
+        int camX = gp.getCamWorldX() - player.screenX, camY = gp.getCamWorldY() - player.screenY;
+        for (Entity m : gp.monster) if (m != null && m.burnTicks > 0 && m.alive && !m.dying) drawFlames(g2, m, camX, camY, px);
+        if (player.shadowIsThere()) drawShadow(g2, camX, camY, px);
+        float t = player.swingPosition();
+        if (player.attacking && t > -2f && readPicture()) {
+            double aim = player.swingAngle();
+            boolean heavy = player.swingIsHeavy(), flip = player.swingIsFlipped();
+            int cx = player.worldX - camX + gp.tileSize / 2 + player.leanX(), cy = player.worldY - camY + gp.tileSize / 2 + player.leanY();
+            if (t >= 0f && t < 1f) {
+                boolean focused = player.swingIsFocused();
+                paintSlash(slash, aim, t, flip, heavy, player.swingReach() / 100f, Color.WHITE, focused ? FOCUS : light, focused ? FOCUS_SHADE : shade);
+                int size = SLASH_SIZE * px;
+                g2.setAlpha(1f);
+                g2.drawImage(slash.sprite, cx - size / 2, cy - size / 2, size, size);
+            }
+            double half = heavy ? HALF_ARC_HEAVY : HALF_ARC;
+            double back = t < 0f ? -half - 0.35 : -half + 2 * half * head(t); // pulled back first
+            double angle = aim + (flip ? -back : back);
+            // Held a little further out when swinging up, so the blade does not cover the hood.
+            double reach = 8 - 4 * Math.min(0, Math.sin(angle));
+            drawSword(g2, cx + (int) Math.round(Math.cos(angle) * reach) * px, cy + (int) Math.round(Math.sin(angle) * reach + 2) * px, angle, 0);
+        }
+        for (Spark s : sparks) drawSpark(g2, s, s.x - camX, s.y - camY, px);
+        g2.setAlpha(1f);
+    }
+
+    /** The shadow of the player, striking a moment later. */
+    private void drawShadow(GdxRenderer g2, int camX, int camY, int px) {
+        int x = player.shadowX() - camX, y = player.shadowY() - camY, cx = x + gp.tileSize / 2, cy = y + gp.tileSize / 2;
+        float t = player.shadowPosition(), strength = player.shadowStrength();
+        Sprite body = player.shadowPicture();
+        if (body != null) g2.drawImageFlash(body, x, y, gp.tileSize, gp.tileSize, 0.35f * strength);
+        if (body != null) g2.drawImageTinted(body, x, y, gp.tileSize, gp.tileSize, SHADOW_DARK, 0.85f * strength);
+        if (t >= 0f && t < 1f) {
+            paintSlash(shadowSlash, player.shadowAngle(), t, player.shadowFlip(), true, 1f, SHADOW_LIGHT, SHADOW, SHADOW_DARK);
+            int size = SLASH_SIZE * px;
+            g2.setAlpha(1f);
+            g2.drawImage(shadowSlash.sprite, cx - size / 2, cy - size / 2, size, size);
+        }
+    }
+
+    /** Little flames along the bottom of a burning monster, pixel by pixel. */
+    private void drawFlames(GdxRenderer g2, Entity m, int camX, int camY, int px) {
+        int left = m.worldX - camX + m.solidArea.x, bottom = m.worldY - camY + m.solidArea.y + m.solidArea.height;
+        int count = Math.max(3, m.solidArea.width / px / 5), beat = tick / 4;
+        g2.setAlpha(1f);
+        for (int i = 0; i < count; i++) {
+            int roll = (i * 7919 + beat * 104729 + i * beat * 31) >>> 3 & 7, height = 6 + roll % 5;
+            int x = left + m.solidArea.width * (2 * i + 1) / (2 * count) / px * px, y = bottom - (i % 2) * 4 * px;
+            for (int h = 0; h < height; h++) {
+                int half = h > 0 && h < height / 3 ? 2 : h < height * 2 / 3 ? 1 : 0, sway = h > height / 2 && (beat + i) % 2 == 0 ? 1 : 0;
+                g2.setColor(h >= height - 2 ? FLAME_TIP : FLAME);
+                g2.fillRect(x + (sway - half) * px, y - h * px, (2 * half + 1) * px, px);
+                if (h < height / 2) {
+                    g2.setColor(FLAME_CORE);
+                    int core = h > 0 && h < height / 3 ? 1 : 0;
+                    g2.fillRect(x - core * px, y - h * px, (2 * core + 1) * px, px);
+                }
+            }
+        }
+    }
+
+    /** Where the blade is along its arc, 0..1: quick at first, there well before the slash has faded. */
+    private static double head(float t) {
+        double k = Math.min(1.0, t * 1.7);
+        return 1 - (1 - k) * (1 - k);
+    }
+
+    private static double tail(float t) { return Math.max(0.0, t * 1.5 - 0.5); }
+
+    private void paintSlash(Canvas on, double aim, float t, boolean flip, boolean heavy, float reach, Color edge, Color inside, Color fade) {
+        if (on.sprite == null) {
+            on.pixels = new Pixmap(SLASH_SIZE, SLASH_SIZE, Pixmap.Format.RGBA8888);
+            on.pixels.setBlending(Pixmap.Blending.None);
+            on.texture = new Texture(on.pixels);
+            on.sprite = new Sprite(on.texture);
+        }
+        Pixmap slashPixels = on.pixels;
+        slashPixels.setColor(0f, 0f, 0f, 0f);
+        slashPixels.fill();
+        double half = heavy ? HALF_ARC_HEAVY : HALF_ARC, outer = Math.min(SLASH_SIZE / 2 - 1, (heavy ? 46 : 41) * reach);
+        double to = -half + 2 * half * head(t), from = -half + 2 * half * tail(t);
+        if (to - from < 0.02) to = from + 0.02;
+        int rim = rgba(edge), middle = rgba(inside), dark = rgba(fade);
+        for (int y = 0; y < SLASH_SIZE; y++) {
+            for (int x = 0; x < SLASH_SIZE; x++) {
+                double dx = x + 0.5 - SLASH_SIZE / 2.0, dy = y + 0.5 - SLASH_SIZE / 2.0;
+                double r = Math.sqrt(dx * dx + dy * dy);
+                if (r > outer || r < outer - 22) continue;
+                double a = Math.IEEEremainder(Math.atan2(dy, dx) - aim, 2 * Math.PI);
+                if (flip) a = -a;
+                if (a < from || a > to) continue;
+                double along = (a - from) / (to - from);                    // 0 where it fades, 1 at the blade
+                double round = Math.pow(Math.max(0, Math.sin((a + half) / (2 * half) * Math.PI)), 0.6); // thin ends
+                double width = (heavy ? 17 : 12) * Math.pow(along, 0.7) * (0.35 + 0.65 * round);
+                double in = outer - r - (1 - round) * 3;
+                if (in < 0 || in > width) continue;
+                double part = in / width;
+                if (part >= 0.7 && along < 0.6 && ((x + y) & 1) == 1) continue; // dotted where it fades
+                slashPixels.drawPixel(x, y, part < 0.35 ? rim : part < 0.7 ? middle : dark);
+            }
+        }
+        on.texture.draw(slashPixels, 0, 0);
+    }
+
+    private void drawSpark(GdxRenderer g2, Spark s, int x, int y, int px) {
+        int life = s.heavy ? 9 : 6, rays = s.heavy ? 8 : 4;
+        float age = s.age / (float) life;
+        int from = Math.round(age * (s.heavy ? 13 : 9)), to = from + Math.round((1 - age) * (s.heavy ? 8 : 6));
+        x = Math.floorDiv(x, px) * px;
+        y = Math.floorDiv(y, px) * px;
+        g2.setAlpha(1f);
+        if (s.ring) {
+            float t = s.age / (float) RING_TICKS;
+            double r = 10 + 34 * (1 - (1 - t) * (1 - t));
+            int dots = (int) (r * 6);
+            for (int i = 0; i < dots; i++) {
+                if (t > 0.45f && i % 3 != 0 || t > 0.75f && i % 2 != 0) continue; // falls apart into dots
+                double a = Math.PI * 2 * i / dots;
+                g2.setColor(t < 0.3f ? Color.WHITE : FOCUS);
+                g2.fillRect(x + (int) Math.round(Math.cos(a) * r) * px, y + (int) Math.round(Math.sin(a) * r) * px, px, px);
+            }
+            return;
+        }
+        Color color = s.color != null ? s.color : light;
+        if (s.age < 2) {
+            int r = s.heavy ? 4 : s.color != null ? 2 : 3;
+            g2.setColor(Color.WHITE);
+            g2.fillRect(x - r * px, y - (r - 1) * px, (2 * r + 1) * px, (2 * r - 1) * px);
+            g2.fillRect(x - (r - 1) * px, y - r * px, (2 * r - 1) * px, (2 * r + 1) * px);
+        }
+        for (int i = 0; i < rays; i++) {
+            double a = Math.PI * 2 * i / rays + Math.PI / 4 + (s.heavy ? 0.2 : 0);
+            for (int d = from; d <= to; d++) {
+                g2.setColor(d == to || age > 0.5f ? color : Color.WHITE);
+                g2.fillRect(x + (int) Math.round(Math.cos(a) * d) * px, y + (int) Math.round(Math.sin(a) * d) * px, px, px);
+            }
+        }
+    }
+
+    // ── Pictures of the sword ────────────────────────────────────────────────
+
+    private int pixel() { return Math.max(1, (int) Math.round(gp.scale)); }
+
+    /** Take over the equipped weapon's picture. False if there is nothing to show. */
+    private boolean readPicture() {
+        Sprite now = player.currentWeapon == null ? null : player.currentWeapon.down1;
+        if (now == null || now.isHeadless()) return false;
+        if (now == picture) return true;
+        picture = now;
+        for (Sprite[] angles : swords) {
+            for (int i = 0; i < DIRECTIONS; i++) {
+                if (angles[i] != null) angles[i].texture().dispose();
+                angles[i] = null;
+            }
+        }
+        pictureW = now.nativeWidth();
+        pictureH = now.nativeHeight();
+        pixels = new int[pictureW * pictureH];
+        Sprite.beginPixelBatch();
+        try {
+            for (int i = 0; i < pixels.length; i++) pixels[i] = now.getRGB(i % pictureW, i / pictureW);
+        } catch (com.badlogic.gdx.utils.GdxRuntimeException e) {
+            java.util.Arrays.fill(pixels, 0);   // half-saved picture: no sword rather than a crash
+        } finally {
+            Sprite.endPixelBatch();
+        }
+        chooseSlashColors();
+        return true;
+    }
+
+    /** The slash takes the colours of the blade: its brightest one, and a darker one under it. */
+    private void chooseSlashColors() {
+        int best = 0xFFFFFFFF, bestSum = -1;
+        for (int p : pixels) {
+            int sum = (p >> 16 & 255) + (p >> 8 & 255) + (p & 255);
+            if ((p >>> 24) > 127 && sum > bestSum) { bestSum = sum; best = p; }
+        }
+        int r = best >> 16 & 255, g = best >> 8 & 255, b = best & 255;
+        light = new Color((r + 255) / 2, (g + 255) / 2, (b + 255) / 2);
+        shade = new Color(r * 3 / 4, g * 3 / 4, b * 3 / 4);
+    }
+
+    private static int rgba(Color c) { return c.getRed() << 24 | c.getGreen() << 16 | c.getBlue() << 8 | 255; }
+
+    private void drawSword(GdxRenderer g2, int handX, int handY, double angle, int use) {
+        int i = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * DIRECTIONS), DIRECTIONS);
+        if (swords[use][i] == null) swords[use][i] = turned(2 * Math.PI * i / DIRECTIONS, use == 0 ? HAND_SCALE : BACK_SCALE);
+        int size = SWORD_SIZE * pixel();
+        g2.drawImage(swords[use][i], handX - size / 2, handY - size / 2, size, size);
+    }
+
+    /** The blade shines while the next swing is a strong one, and blinks when that is nearly over. */
+    private void flashSword(GdxRenderer g2, int handX, int handY, double angle, int use) {
+        int left = player.focus(), i = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * DIRECTIONS), DIRECTIONS);
+        if (left < 40 && left / 4 % 2 == 0) return;
+        int size = SWORD_SIZE * pixel();
+        g2.drawImageFlash(swords[use][i], handX - size / 2, handY - size / 2, size, size, left / 6 % 2 == 0 ? 0.75f : 0.45f);
+    }
+
+    /** The item picture turned and made smaller: each new pixel takes the colour found most under it. */
+    private Sprite turned(double angle, float scale) {
+        Pixmap out = new Pixmap(SWORD_SIZE, SWORD_SIZE, Pixmap.Format.RGBA8888);
+        out.setBlending(Pixmap.Blending.None);
+        double grow = pictureW / 32.0, a = -(angle + Math.PI / 4), cos = Math.cos(a) / scale, sin = Math.sin(a) / scale;
+        int[] found = new int[9];
+        for (int y = 0; y < SWORD_SIZE; y++) {
+            for (int x = 0; x < SWORD_SIZE; x++) {
+                int n = 0;
+                for (int s = 0; s < 9; s++) {
+                    double dx = x + (s % 3 + 0.5) / 3 - SWORD_SIZE / 2.0, dy = y + (s / 3 + 0.5) / 3 - SWORD_SIZE / 2.0;
+                    int u = (int) Math.floor((dx * cos - dy * sin + GRIP_X) * grow), v = (int) Math.floor((dx * sin + dy * cos + GRIP_Y) * grow);
+                    if (u < 0 || v < 0 || u >= pictureW || v >= pictureH) continue;
+                    int p = pixels[v * pictureW + u];
+                    if ((p >>> 24) > 127) found[n++] = p;
+                }
+                if (n < 4) continue;
+                int best = found[0], most = 0;
+                for (int i = 0; i < n; i++) {
+                    int same = 0;
+                    for (int j = 0; j < n; j++) if (found[j] == found[i]) same++;
+                    if (same > most) { most = same; best = found[i]; }
+                }
+                out.drawPixel(x, y, best << 8 | 255);
+            }
+        }
+        Sprite s = new Sprite(new Texture(out));
+        out.dispose();
+        return s;
+    }
+}

@@ -5,8 +5,10 @@
   <property name="ambientLight" type="float" value="0.6"/>
   <property name="clouds" type="bool" value="true"/>
   <property name="fireflies" type="bool" value="true"/>
+  <property name="lightBeams" value="moon"/>
   <property name="music" value="0"/>
   <property name="nightColor" value="#141b3a"/>
+  <property name="particles" value="ash"/>
   <property name="weather" value="CLEARs"/>
   <property name="weatherCycle" type="bool" value="true"/>
  </properties>

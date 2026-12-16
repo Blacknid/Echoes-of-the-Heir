@@ -4,6 +4,7 @@
   <property name="actTitle" value="The Unknown Dungeon"/>
   <property name="ambientLight" type="float" value="1"/>
   <property name="fog" type="bool" value="true"/>
+  <property name="particles" value="embers"/>
   <property name="tensionBeats" type="bool" value="true"/>
   <property name="weather" value="CLEAR"/>
   <property name="weatherCycle" type="bool" value="false"/>

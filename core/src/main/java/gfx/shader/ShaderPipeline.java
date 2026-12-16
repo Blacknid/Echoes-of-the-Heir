@@ -410,6 +410,21 @@ public final class ShaderPipeline {
         return p; // both failed; return the original so its log surfaces
     }
 
+    /** Paints the shape of a sprite in the batch colour, for hit flashes. */
+    public static ShaderProgram flash() {
+        ShaderProgram.pedantic = false;
+        return new ShaderProgram(ShaderSources.FLASH_VERT, ShaderSources.FLASH_FRAG);
+    }
+
+    /** The light beam shader, or null if this graphics card cannot run it. */
+    public static ShaderProgram beams() {
+        ShaderProgram.pedantic = false;
+        ShaderProgram p = compile(ShaderSources.BEAMS_VERT, ShaderSources.BEAMS_VERT, "res/shaders/beams.frag", ShaderSources.BEAMS_FRAG);
+        if (p.isCompiled()) return p;
+        p.dispose();
+        return null;
+    }
+
     /**
      * Diagnostic: compile every BAKED-IN fallback source (including the MED/cheap light variant) against
      * the current GL context and return a human-readable per-variant report, with "FAIL" appearing in it
@@ -441,6 +456,12 @@ public final class ShaderPipeline {
               .append(p.isCompiled() ? "PASS" : "FAIL — " + p.getLog()).append('\n');
             p.dispose();
         }
+        ShaderProgram beams = new ShaderProgram(ShaderSources.BEAMS_VERT, ShaderSources.BEAMS_FRAG);
+        sb.append("  baked BEAMS: ").append(beams.isCompiled() ? "PASS" : "FAIL — " + beams.getLog()).append('\n');
+        beams.dispose();
+        ShaderProgram flash = flash();
+        sb.append("  baked FLASH: ").append(flash.isCompiled() ? "PASS" : "FAIL — " + flash.getLog()).append('\n');
+        flash.dispose();
         return sb.toString();
     }
 

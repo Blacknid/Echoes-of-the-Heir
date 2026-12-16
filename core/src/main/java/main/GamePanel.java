@@ -143,6 +143,8 @@ public class GamePanel {
     public environment.CloudLayer cloudLayer = new environment.CloudLayer(this);
     public environment.DustFogLayer dustFogLayer = new environment.DustFogLayer(this);
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
+    public environment.AmbientParticles ambientParticles = new environment.AmbientParticles(this);
+    public environment.LightBeams lightBeams = new environment.LightBeams(this);
     public environment.TensionBeats tensionBeats = new environment.TensionBeats(this);
     public MapShaderManager mapShader;
     public environment.TileParticleEmitter tileParticleEmitter;
@@ -660,6 +662,14 @@ public class GamePanel {
     }
 
 
+    private int slowWorldTicks = 0;
+
+    /** For so many ticks monsters and their shots only move every third tick. The player does not slow down. */
+    public void slowWorld(int ticks) { slowWorldTicks = Math.max(slowWorldTicks, ticks); }
+
+    /** 0..1, for the cool light that goes with it. */
+    public float worldSlowness() { return Math.min(1f, slowWorldTicks / 12f); }
+
     /** Trigger a global hit-stop freeze. Only overrides if stronger than current. */
     public void triggerHitstop(int frames) {
         if (frames > globalHitstopTimer) globalHitstopTimer = frames;
@@ -770,6 +780,8 @@ public class GamePanel {
                 windField.update();
                 cloudLayer.update();
                 dustFogLayer.update();
+                ambientParticles.update();
+                lightBeams.update();
                 return;
             }
 
@@ -787,6 +799,8 @@ public class GamePanel {
                 cloudLayer.update();
                 dustFogLayer.update();
                 fireflyLayer.update();
+                ambientParticles.update();
+                lightBeams.update();
                 screenShake.update();
                 for (int i = damageNumbers.size() - 1; i >= 0; i--) {
                     entity.DamageNumber dn = damageNumbers.get(i);
@@ -798,6 +812,7 @@ public class GamePanel {
 
             // Player input/movement is frozen during dialogue (tickAnimations() above keeps
             // its sprite animating in place); everything below still simulates.
+            boolean worldHolds = slowWorldTicks > 0 && slowWorldTicks-- % 3 != 0;
             if (gameState == playState) {
                 player.update();
                 travels.update();
@@ -836,6 +851,8 @@ public class GamePanel {
                             // would fight the incoming positions and make the mob jitter between
                             // where we think it is and where the owner says it is.
                             monster[i].stepRemoteInterp();
+                        } else if (worldHolds) {
+                            continue; // see slowWorld
                         } else if (isEntityInViewport(monster[i], tileSize * 2)) {
                             monster[i].update();
                         } else if (isEntityInViewport(monster[i], tileSize * 6)
@@ -861,7 +878,7 @@ public class GamePanel {
                 Entity proj = projectilesList.get(i);
                 if (proj != null) {
                     if (proj.alive) {
-                        proj.update();
+                        if (!worldHolds || proj instanceof Projectile p && p.isPlayers()) proj.update();
                     } else {
                         projectilesList.remove(i);
                         projectilePool.release((Projectile) proj);
@@ -901,6 +918,8 @@ public class GamePanel {
                 cloudLayer.update();
                 dustFogLayer.update();
                 fireflyLayer.update();
+                ambientParticles.update();
+                lightBeams.update();
                 tensionBeats.update();
             }
             mobSpawner.update();
@@ -917,6 +936,8 @@ public class GamePanel {
                 addColoredGlows(obj, flickerBase, 0f);
                 // NPC lights (e.g. a glowing figure beckoning in a dark cave) get a colored glow too.
                 addColoredGlows(npc, flickerBase, 100f);
+                addColoredGlows(monster, flickerBase, 200f);
+                player.addSwingLight(eManager.lightning);
                 // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
                 // broadcast the same warm glow as the local player's own torch light, see
                 // RemotePlayerEntity and syncRemotePlayerEntities().
@@ -1005,6 +1026,7 @@ public class GamePanel {
         for (int i = 0; i < arr.length; i++) {
             Entity e = arr[i];
             if (e == null || !e.lightSource || e.lightRadius <= 0) continue;
+            if (arr == monster && !isEntityInViewport(e, e.lightRadius * tileSize)) continue; // there is room for 50
             float flicker = 0.22f + 0.06f * MapShaderManager.fastSin(flickerBase + phaseOffset + i * 1.7);
             gfx.Color lc = (e.lightColor != null) ? e.lightColor : DEFAULT_TORCH_COLOR;
             eManager.lightning.addLight(
@@ -1074,6 +1096,8 @@ public class GamePanel {
         windField.update();
         cloudLayer.update();
         fireflyLayer.update();
+        ambientParticles.update();
+        lightBeams.update();
         tileM.update();
         if (eManager.lightning != null) {
             eManager.lightning.clearLights();
@@ -1393,6 +1417,8 @@ public class GamePanel {
         aSetter.setInteractiveTile();
         aSetter.loadEntitiesFromTMX("Objects");
         aSetter.loadEntitiesFromTMX("InteractiveTiles");
+        eHandler.reset();
+        aSetter.loadEventsFromTMX(); // the lights of the Events layer live among the objects
         ui.addMessage("Objects reloaded", new gfx.Color(255, 220, 100), 120);
         playSE(SFX.MENU_SELECT);
     }

@@ -238,6 +238,8 @@ public class NPCFactory {
      * both need exactly this, and only this, to put something on screen. Dialogues, states and
      * the shop are deliberately NOT here: in multiplayer they belong to the server.
      */
+    private static final gfx.Color LANTERN = new gfx.Color(255, 208, 140);
+
     private static void applyPresentation(GamePanel gp, NPC_Generic npc, NPCDef def) {
         String id = def.props.getOrDefault("id", def.props.getOrDefault("npcId", "?"));
 
@@ -280,7 +282,7 @@ public class NPCFactory {
             npc.setOctagonHurt(hcx, hcy, hr);
         }
         int interactRangeVal = intVal(def.props, "interactRange", 0);
-        npc.interactRange = interactRangeVal;
+        npc.interactRange = interactRangeVal > 0 ? interactRangeVal : gp.tileSize * 5 / 4;
         int depthSortYOffsetVal = intVal(def.props, "depthSortYOffset", 0);
         npc.depthSortYOffset = depthSortYOffsetVal;
         // Activity key to switch to while this NPC is being talked to (e.g. blacksmith stops
@@ -291,13 +293,16 @@ public class NPCFactory {
         }
         String portrait = def.props.get("portrait");
         if (portrait != null && !portrait.isBlank()) npc.portraitPath = portrait;
+        if (!def.greetings.isEmpty()) npc.greetings = def.greetings.toArray(new String[0]);
 
         // lightRadius / lightColor: make this NPC emit light so it beckons the player in dark areas.
         // Mirrors MapObjectLoader's Tiled "lightRadius"/"lightColor" NPC properties, but data-driven from npcs.json.
-        int npcLightRadius = intVal(def.props, "lightRadius", -1);
+        // Everybody carries a little light; 0 for none.
+        int npcLightRadius = intVal(def.props, "lightRadius", 2);
         if (npcLightRadius > 0) {
             npc.lightSource = true;
             npc.lightRadius = npcLightRadius;
+            npc.lightColor = LANTERN;
             String npcLightColor = def.props.get("lightColor");
             if (npcLightColor != null && !npcLightColor.isBlank()) {
                 try { npc.lightColor = gfx.Color.decode(npcLightColor.trim()); }
@@ -427,6 +432,7 @@ public class NPCFactory {
         HashMap<String, ActivityDef> activities = new HashMap<>();
         LinkedHashMap<String, ArrayList<String>> dialogues = new LinkedHashMap<>();
         ArrayList<StateDef> states = new ArrayList<>();
+        ArrayList<String> greetings = new ArrayList<>();
         ShopDef shop = null;
     }
 
@@ -564,6 +570,15 @@ public class NPCFactory {
         // "framesPerRow"), since the generic parseKeyValues below can't handle array values.
         json = extractIntArrayProp(json, "walkFramesPerRow", def.props);
         json = extractIntArrayProp(json, "idleFramesPerRow", def.props);
+
+        // "greetings": [ "...", "..." ], things said in passing
+        int grIdx = json.indexOf("\"greetings\""), grStart = grIdx < 0 ? -1 : json.indexOf('[', grIdx);
+        int grEnd = grStart < 0 ? -1 : findMatchingBracket(json, grStart);
+        if (grEnd > 0) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json.substring(grStart, grEnd));
+            while (m.find()) def.greetings.add(m.group(1).replace("\\\"", "\"").replace("\\n", "\n"));
+            json = json.substring(0, grIdx) + json.substring(grEnd + 1);
+        }
 
         // Parse remaining flat keys
         parseKeyValues(json, def.props);

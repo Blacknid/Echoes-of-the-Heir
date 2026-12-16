@@ -525,6 +525,7 @@ public class UI {
     }
 
     private final PixelHud hud;
+    private final NpcHints npcHints;
     private final PixelCharacter character;
     private final PixelDialogue dialogueBox;
     private final PixelTitle title;
@@ -666,6 +667,7 @@ public class UI {
     public UI(GamePanel gp) {
         this.gp = gp;
         hud = new PixelHud(gp);
+        npcHints = new NpcHints(gp);
         character = new PixelCharacter(gp);
         dialogueBox = new PixelDialogue(gp);
         title = new PixelTitle(gp);
@@ -1059,6 +1061,12 @@ public class UI {
         messageIcon.clear();
         messageDuration.clear();
     }
+
+    /** The health of a boss, at the top of the screen. marks are the parts of it at which something changes. */
+    public void drawBossBar(GdxRenderer g2, String name, String says, float life, float trail, Color c, float... marks) { hud.boss(g2, name, says, life, trail, c, marks); }
+
+    /** Names, quest marks and greetings over people. */
+    public void drawNpcHints(GdxRenderer g2) { npcHints.draw(g2); }
 
     /** Small panel under the coins naming the current quest and what to do next. */
     public void drawQuestTracker(GdxRenderer g2, String name, String detail) { hud.quest(g2, name, detail); }
@@ -1567,6 +1575,11 @@ public class UI {
     public int pauseSelection = 0;
 
     private final HashMap<String, Sprite> portraitCache = new HashMap<>();
+    private Sprite portraitOf(Entity who) {
+        Sprite painted = getPortrait(who.portraitPath);
+        return painted != null ? painted : npcHints.face(who);
+    }
+
     private Sprite getPortrait(String path) {
         if (path == null) return null;
         if (portraitCache.containsKey(path)) {
@@ -1779,7 +1792,7 @@ public class UI {
         // if fullLine is null here the state change is scheduled, skip drawing.
         if (fullLine == null) return;
 
-        dialogueBox.draw(g2, npc.name, getPortrait(npc.portraitPath), fullLine, Math.min(charIndex, fullLine.length()),
+        dialogueBox.draw(g2, npc.name, portraitOf(npc), fullLine, Math.min(charIndex, fullLine.length()),
                 npc.dialogueChoices, npc.selectedChoice, 0f, animTick);
     }
 
@@ -2485,7 +2498,7 @@ public class UI {
     private void drawShopPrompt() {
         if (shopPromptFadeTimer < FADE_IN_FRAMES) shopPromptFadeTimer++;
 
-        dialogueBox.draw(g2, shopNpc != null ? shopNpc.name : null, shopNpc != null ? getPortrait(shopNpc.portraitPath) : null,
+        dialogueBox.draw(g2, shopNpc != null ? shopNpc.name : null, shopNpc != null ? portraitOf(shopNpc) : null,
                 shopGreeting, shopGreeting.length(), null, 0, shopPromptFadeTimer / (float) FADE_IN_FRAMES, animTick);
 
         gp.keyH.enterPressed = false;

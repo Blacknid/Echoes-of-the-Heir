@@ -13,12 +13,13 @@ import gfx.Sprite;
 import main.GamePanel;
 
 /**
- * The mouse pointer as pixel art: a pointer in the game, the chosen tool in the map editor. It is the
+ * The mouse pointer as pixel art: a pointer in the game (a speech bubble over
+ * somebody you can talk to), the chosen tool in the map editor. It is the
  * system's own cursor with our picture, so it never lags behind the hand. Repaint the PNG to change one.
  */
 public final class GameCursor {
 
-    private static final String POINTER = "cursor/arrow";
+    private static final String POINTER = "cursor/arrow", TALK = "cursor/talk";
 
     /** The pixel of each picture that does the pointing. The rest point with their lower left corner. */
     private static final Map<String, int[]> TIPS = Map.of(
@@ -36,7 +37,8 @@ public final class GameCursor {
     /** Once a frame. */
     public void update() {
         if (Gdx.app.getType() != Application.ApplicationType.Desktop) return;
-        String tool = gp.mapEditor.cursor(), name = tool == null ? POINTER : tool;
+        String tool = gp.mapEditor.cursor();
+        String name = tool != null ? tool : gp.mouseH.personUnderMouse() != null ? TALK : POINTER;
         // One step smaller than the menus' pixels, so a tool does not hide the tile it works on.
         int size = Math.max(2, PixelUi.scaleFor(gp.screenHeight) - 1) * Math.max(1, Gdx.graphics.getHeight() / gp.screenHeight);
         String key = name + " " + size;

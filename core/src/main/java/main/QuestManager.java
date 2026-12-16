@@ -486,6 +486,34 @@ public class QuestManager {
         return false;
     }
 
+    /** What somebody has to do with your quests: news for you, they get what they asked for, or still wait for it. */
+    public enum Mark { NEW, READY, WAITING }
+
+    /** The same search as {@link #executeStepForNpc}, without doing anything. Null: just a chat. */
+    public Mark markFor(String npcId) {
+        for (Quest q : quests) {
+            if (q.isComplete() || q.steps == null || q.currentStep >= q.steps.length) continue;
+            QuestStep step = q.steps[q.currentStep];
+            if (!npcId.equals(step.npc)) continue;
+            if ("talk".equals(step.action)) return Mark.NEW;
+            if (!"deliver".equals(step.action)) continue;
+            if (step.item == null) return Mark.READY;
+            int idx = gp.player.searchItemInInventory(step.item);
+            int have = idx != 999 ? Math.max(1, gp.player.inventory.get(idx).amount) : 0;
+            return idx != 999 && have >= step.count ? Mark.READY : Mark.WAITING;
+        }
+        loadRegistry();
+        for (QuestDef def : registry) {
+            String id = def.props.get("id");
+            if (id == null || def.stepDefs.isEmpty() || hasQuest(id)) continue;
+            Map<String, String> first = def.stepDefs.get(0);
+            if (!npcId.equals(first.get("npc")) || !"talk".equals(first.getOrDefault("action", "talk"))) continue;
+            String before = strVal(def.props, "prerequisite", "");
+            if (before.isEmpty() || isComplete(before)) return Mark.NEW;
+        }
+        return null;
+    }
+
     /** Get a read-only snapshot of all quests (for SaveLoad). */
     public ArrayList<QuestState> getQuestStates() {
         ArrayList<QuestState> states = new ArrayList<>();

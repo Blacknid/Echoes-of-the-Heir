@@ -56,6 +56,8 @@ public class MapShaderManager {
     public boolean sepiaMode = false;
     private static final Color SEPIA_TINT = new Color(112, 66, 20, 50);
 
+    private static final Color EVENING_TINT = new Color(255, 100, 45), MORNING_TINT = new Color(255, 150, 150);
+
     private static final int PARTICLE_COUNT = 35;
     private float[] pX, pY, pVX, pVY, pAlpha, pSize, pAlphaDir;
     private Random random = new Random();
@@ -234,12 +236,28 @@ public class MapShaderManager {
         }
     }
 
+    private static final Color SLOW_TINT = new Color(40, 78, 190);
+
     public void drawColorGrading(GdxRenderer g2) {
         if (sepiaMode) {
             // Desaturated sepia overlay for memory flashback sequences
             g2.setColor(SEPIA_TINT);
             g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
             return;
+        }
+        float lowSun = gp.eManager != null ? gp.eManager.lowSun() : 0f;
+        if (lowSun > 0.01f) {
+            g2.setColor(gp.eManager.dayState == gp.eManager.dusk ? EVENING_TINT : MORNING_TINT);
+            g2.setAlpha(0.17f * lowSun);
+            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+            g2.setAlpha(1f);
+        }
+        float slow = gp.worldSlowness();
+        if (slow > 0f) { // a dodge at the last moment
+            g2.setColor(SLOW_TINT);
+            g2.setAlpha(0.26f * slow);
+            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
+            g2.setAlpha(1f);
         }
         // Only apply warm overlay during daytime; let the night system handle darkness
         if (gp.eManager != null && gp.eManager.filterAlpha < 0.5f) {

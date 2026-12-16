@@ -330,6 +330,90 @@ final class ShaderSources {
         "    gl_FragColor = vec4(clamp(graded, 0.0, 1.0), 1.0);\n" +
         "}\n";
 
+    /** The sprite batch's own vertex work, plus where on the screen the pixel is. */
+    static final String BEAMS_VERT =
+        "attribute vec4 a_position;\n" +
+        "attribute vec4 a_color;\n" +
+        "attribute vec2 a_texCoord0;\n" +
+        "uniform mat4 u_projTrans;\n" +
+        "varying vec2 v_screen;\n" +
+        "void main() {\n" +
+        "    v_screen = a_position.xy;\n" +
+        "    gl_Position = u_projTrans * a_position;\n" +
+        "}\n";
+
+    static final String FLASH_VERT =
+        "attribute vec4 a_position;\n" +
+        "attribute vec4 a_color;\n" +
+        "attribute vec2 a_texCoord0;\n" +
+        "uniform mat4 u_projTrans;\n" +
+        "varying vec4 v_color;\n" +
+        "varying vec2 v_uv;\n" +
+        "void main() {\n" +
+        "    v_color = a_color;\n" +
+        "    v_uv = a_texCoord0;\n" +
+        "    gl_Position = u_projTrans * a_position;\n" +
+        "}\n";
+
+    /** The shape of a sprite in one colour. */
+    static final String FLASH_FRAG =
+        "#ifdef GL_ES\n" +
+        "precision mediump float;\n" +
+        "#endif\n" +
+        "varying vec4 v_color;\n" +
+        "varying vec2 v_uv;\n" +
+        "uniform sampler2D u_texture;\n" +
+        "void main() {\n" +
+        "    gl_FragColor = vec4(v_color.rgb, v_color.a * texture2D(u_texture, v_uv).a);\n" +
+        "}\n";
+
+    /** Light beams and drifting shade per map; see res/shaders/beams.frag, which explains each step. */
+    static final String BEAMS_FRAG =
+        PRECISION +
+        "varying vec2 v_screen;\n" +
+        "uniform vec2  u_camera;\n" +
+        "uniform float u_time;\n" +
+        "uniform vec3  u_color;\n" +
+        "uniform vec4  u_shape;\n" +
+        "uniform float u_beam;\n" +
+        "uniform float u_shade;\n" +
+        "float hash(vec2 p) {\n" +
+        "    p = mod(p, 251.0);\n" +
+        "    vec3 q = fract(vec3(p.xyx) * 0.1031);\n" +
+        "    q += dot(q, q.yzx + 33.33);\n" +
+        "    return fract((q.x + q.y) * q.z);\n" +
+        "}\n" +
+        "float noise(vec2 p) {\n" +
+        "    vec2 i = floor(p), f = fract(p);\n" +
+        "    f = f * f * (3.0 - 2.0 * f);\n" +
+        "    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),\n" +
+        "               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n" +
+        "}\n" +
+        "float dither(vec2 p) {\n" +
+        "    vec2 a = mod(p, 2.0), b = mod(floor(p / 2.0), 2.0);\n" +
+        "    float lo = a.x * 2.0 + a.y * 3.0 - a.x * a.y * 4.0;\n" +
+        "    float hi = b.x * 2.0 + b.y * 3.0 - b.x * b.y * 4.0;\n" +
+        "    return (lo * 4.0 + hi + 0.5) / 16.0;\n" +
+        "}\n" +
+        "void main() {\n" +
+        "    vec2 p = floor(v_screen) + u_camera;\n" +
+        "    float d = dither(p);\n" +
+        "    float across = (p.x + p.y * u_shape.x) / u_shape.y;\n" +
+        "    float stripes = noise(vec2(across + u_time * u_shape.w, 7.0)) * 0.65\n" +
+        "                  + noise(vec2(across * 2.7 - u_time * u_shape.w, 31.0)) * 0.35;\n" +
+        "    float patches = noise(vec2(across * 0.22, p.y / u_shape.z) + vec2(u_time * 0.02, 3.0));\n" +
+        "    float light = smoothstep(0.48, 0.85, stripes) * smoothstep(0.30, 0.85, patches);\n" +
+        "    float level = min(floor(light * 4.0 + d), 4.0) / 4.0;\n" +
+        "    float dark = 0.0;\n" +
+        "    if (u_shade > 0.0) {\n" +
+        "        float cover = noise(p / vec2(150.0, 100.0) + vec2(u_time * 0.035, u_time * 0.012)) * 0.75\n" +
+        "                    + noise(p / vec2(48.0, 36.0) + vec2(u_time * 0.05, 0.0)) * 0.25;\n" +
+        "        dark = min(floor(smoothstep(0.52, 0.74, cover) * 2.0 + d), 2.0) / 2.0;\n" +
+        "    }\n" +
+        "    float beam = level * u_beam, shade = dark * u_shade * (1.0 - level);\n" +
+        "    gl_FragColor = beam >= shade ? vec4(u_color, beam) : vec4(0.05, 0.10, 0.22, shade);\n" +
+        "}\n";
+
     /** Additively combine the blurred bloom over the scene already on screen (drawn with additive blend). */
     static final String BLOOM_COMBINE_FRAG =
         "#ifdef GL_ES\n" +

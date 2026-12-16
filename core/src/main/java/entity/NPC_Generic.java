@@ -91,6 +91,24 @@ public class NPC_Generic extends Entity {
      */
     public String serverDialogueRequest = null;
 
+    /** Things said in passing, when the player comes near. npcs.json: greetings. */
+    public String[] greetings;
+
+    private long hopFrom; // a little hop when a talk begins
+
+    @Override
+    protected int poseY() {
+        long ms = (System.nanoTime() - hopFrom) / 1_000_000;
+        if (hopFrom == 0 || ms > 240) return 0;
+        return -(ms < 60 || ms > 180 ? 1 : 3) * (int) Math.round(gp.scale);
+    }
+
+    @Override
+    public void startDialogue(Entity entity, int setNum) {
+        if (entity == this && gp.gameState == GamePanel.playState) hopFrom = System.nanoTime();
+        super.startDialogue(entity, setNum);
+    }
+
     /** Calea sprite-ului setata de MapObjectLoader; incarcata lazy in getImage(). */
     public String spritePath = null;
     /** Calea foii de sprite inactiv; incarcata lazy in getImage(). */

@@ -54,6 +54,41 @@ Everything is reached through `import(name)`.
 | `Mod.modDir()` | Your mod's folder path, for building sprite paths. |
 | `Mod.log(msg)` | Print an attributable line to the game log. |
 
+#### Monster attacks
+
+Without an `attackStyle` a monster hurts whoever touches it. With one it is only dangerous while it strikes,
+and it can be dodged. Monsters with `aiBehavior` `melee_chase` or `pack_hunter` use it. Times are in ticks
+(60 = 1 second), distances in pixels for 64 px tiles; everything but `attackStyle` has a default.
+
+| Field | Meaning |
+|---|---|
+| `attackStyle` | `burst` (all around it), `breath` (straight ahead) or `lunge` (a leap) |
+| `attackWindup`, `attackActive`, `attackRest`, `attackPause` | how long it winds up, hurts, recovers, and waits before the next one |
+| `attackRange`, `attackReach`, `attackSpeed` | how near it starts, how far it hits (burst, breath), how fast it leaps |
+| `attackSteady` | `true`: only a heavy blow interrupts it |
+| `attackSlows` | ticks that a hit slows the player down |
+| `attackSheet`, `attackFrames`, `attackStrikeFrame`, `attackRestFrame`, `attackScale`, `attackOffsetY` | its pictures, and the frames (from 0) where the strike and the recovery begin |
+| `hurtSheet` + `hurtFrames`, `deathSheet` + `deathFrames` | pictures for being hit and dying |
+| `poseRows` | order of the rows in those sheets, e.g. `"down,up,left,right"` |
+
+#### Weapon traits
+
+For items of type `sword`, all optional: `swingSpeed`, `swingReach` and `swingWalk` (walking speed while
+swinging) in percent; `piercing` (heavy hits ignore armour), `staggers` (every hit stops an attack),
+`burning` (sets monsters on fire) and `shadowStrike` (a shadow repeats the third hit and dash strikes),
+each `true` or left out. The weapon's picture is 32x32 and points to the upper right.
+
+#### People
+
+Optional fields of an NPC: `greetings` (a list of short lines, said when the player walks past), `lightRadius`
+in tiles (2 if left out, 0 for no light) and `lightColor` such as `"#FFC878"`. Without a `portrait` the
+dialogue shows the NPC's own picture. The marks over their heads follow from the quests.
+
+#### Bosses
+
+In `monsters.json`, `withered_tree` and `phantom` read `maxLife`, `attack`, `exp`, `lightRadius` and `lightColor`.
+`attack` is the damage in the first phase; the tree gains 1 with every phase.
+
 ### `import("ModStorage")` — local-only saves
 
 ```lua

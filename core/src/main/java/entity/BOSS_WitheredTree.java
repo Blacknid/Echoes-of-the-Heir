@@ -1,11 +1,8 @@
 package entity;
 
 import gfx.Color;
-import gfx.Font;
-import gfx.FontMetrics;
 import gfx.GdxRenderer;
 import gfx.Sprite;
-import gfx.Stroke;
 import java.util.Random;
 
 import audio.SFX;
@@ -23,12 +20,7 @@ import main.GamePanel;
  *   - Whirlwind Fury: rapid spinning multi-hit combo (Phase 3 only)
  */
 public class BOSS_WitheredTree extends Entity {
-
-    private static final Font BOSS_NAME_FONT = new Font("SansSerif", Font.BOLD, 16);
-    private static final Font BOSS_PHASE_FONT = new Font("SansSerif", Font.ITALIC, 12);
-    private static final Stroke BOSS_BAR_STROKE = new Stroke(2f);
-    private static final Color BOSS_BAR_BORDER_COLOR = new Color(160, 140, 100);
-    private static final Color BOSS_NAME_SHADOW = new Color(0, 0, 0, 180);
+    { dyingBlinkTicks = 55; dyingFadeTicks = 25; holdsGround = true; }
 
     // Phase thresholds (fraction of maxLife remaining)
     private static final float PHASE_2_THRESHOLD = 0.66f;
@@ -55,9 +47,9 @@ public class BOSS_WitheredTree extends Entity {
     private Sprite[][] leafBoltFrames; // [direction][frame]
     private static final int LEAF_BOLT_SPEED = 4;
     private static final int LEAF_BOLT_LIFE  = 120; // frames before disappearing
-    private static final int LEAF_BOLT_DMG   = 3;
     private static final int LEAF_BOLT_RANGE = 260; // can fire from this far
     private int leafBoltCooldown = 0;
+    private int volley = 0;                      // leaves that fly when the swing lands; 0 for a blow with the branch
     private static final int LEAF_BOLT_COOLDOWN = 40;
 
     private boolean bossAttacking = false;
@@ -72,9 +64,8 @@ public class BOSS_WitheredTree extends Entity {
     private int stompTimer = 0;
     private float stompRingRadius = 0;
     private float stompRingMaxRadius;
-    private static final int STOMP_TELEGRAPH_FRAMES = 30;
-    private static final int STOMP_EXPAND_FRAMES = 18;
-    private static final float STOMP_RING_SPEED = 6f;
+    private static final int STOMP_TELEGRAPH_FRAMES = 42;
+    private static final int STOMP_EXPAND_FRAMES = 16;
     private boolean stompDamageApplied = false;
     private int stompTelegraphTimer = 0;
 
@@ -83,6 +74,7 @@ public class BOSS_WitheredTree extends Entity {
     private int rootBarrageWave = 0;
     private static final int ROOT_WAVE_COUNT = 5;
     private static final int ROOT_WAVE_INTERVAL = 12;
+    private static final int ROOT_WINDUP = 14;
     private int[] rootTargetX = new int[ROOT_WAVE_COUNT];
     private int[] rootTargetY = new int[ROOT_WAVE_COUNT];
     private int[] rootEruptTimer = new int[ROOT_WAVE_COUNT];
@@ -93,13 +85,13 @@ public class BOSS_WitheredTree extends Entity {
 
     private static final int WHIRLWIND_DURATION = 90;
     private static final int WHIRLWIND_HIT_INTERVAL = 15;
+    private static final int WHIRLWIND_WINDUP = 26; // it spins up before it can hurt
     private float whirlwindAngle = 0;
 
     private boolean thornRingActive = false;
     private int thornRingTimer = 0;
     private static final int THORN_RING_WINDUP    = 24; // frames of telegraph before firing
     private static final int THORN_RING_DURATION  = 36; // total frames of the attack
-    private static final int THORN_RING_DMG        = 4;
     private static final int THORN_RING_SPEED      = 5;
     private static final int THORN_RING_BOLT_LIFE  = 100;
     private boolean thornRingFired = false;
@@ -125,11 +117,15 @@ public class BOSS_WitheredTree extends Entity {
     private static final int BOSS_SCALE = 6;
 
     private static final int[]   ATTACK_COOLDOWNS = {90, 60, 28};
-    private static final int[]   PHASE_ATTACK     = {6, 9, 15};
+    private int baseAttack = 3;                  // one more in each later phase; monsters.json: attack
+    private static final int[]   SWING_FRAME_TICKS = {9, 8, 7}; // the branch lands on the fourth picture
+    private static final int     WARNING = 11;   // a red glint this long before something lands
+    private static final int     ROOT_REACH = 40;
     private static final int[]   PHASE_SPEED      = {1, 2, 3};
     private static final int[]   PHASE_DEFENSE    = {2, 3, 4};
     private static final int     ATTACK_RANGE     = 96;
-    private static final int     STOMP_RANGE      = 240; // wider than melee
+    private static final int     STOMP_RANGE      = 180; // the ring reaches a little further
+    private static final double  WHIRLWIND_REACH  = ATTACK_RANGE * 1.3;
 
     // (Hit flash now tints on the GPU via the batch, no intermediate buffer fields needed.)
 
@@ -142,31 +138,26 @@ public class BOSS_WitheredTree extends Entity {
 
     private float displayedHpRatio = 1f;
     private float targetHpRatio = 1f;
-    private int hpFlashTimer = 0;
 
     private static final String[] PHASE_NAMES = {
         "The Guardian",
         "Wrath Awakened",
         "The Blight"
     };
-    private int phaseNameAlpha = 0;
     private int phaseNameTimer = 0;
 
-    private static final Color HP_BG        = new Color(35, 35, 35);
     private static final Color PHASE_GREEN  = new Color(50, 180, 50);
     private static final Color PHASE_YELLOW = new Color(220, 180, 30);
     private static final Color PHASE_RED    = new Color(220, 50, 30);
-    private static final Color MARKER_COLOR = new Color(200, 200, 200, 150);
     private static final Color LEAF_PARTICLE = new Color(90, 130, 50);
     private static final Color PHASE2_SPARK = new Color(120, 180, 50);
     private static final Color PHASE3_SPARK = new Color(180, 40, 40);
-    private static final Color STOMP_RING   = new Color(160, 120, 60, 180);
-    private static final Color STOMP_WARN   = new Color(255, 200, 80, 100);
-    private static final Color ROOT_COLOR   = new Color(80, 50, 20);
+    private static final Color DANGER = new Color(255, 96, 84), DUST = new Color(206, 172, 118), DUST_DARK = new Color(132, 96, 62);
+    private static final Color ROOT_DARK = new Color(38, 24, 18), ROOT_LIGHT = new Color(142, 98, 58);
+    private static final Color ROOT_COLOR   = new Color(98, 64, 38);
     private static final Color ROOT_TIP     = new Color(50, 120, 30);
     private static final Color WHIRL_TRAIL  = new Color(100, 160, 60, 150);
     private static final Color THORN_COLOR  = new Color(180, 220, 60, 200);
-    private static final Color HP_DAMAGE_FLASH = new Color(255, 255, 255, 120);
 
     public BOSS_WitheredTree(GamePanel gp) {
         super(gp);
@@ -187,7 +178,7 @@ public class BOSS_WitheredTree extends Entity {
         aggroRange = 8 * gp.tileSize;
         invincibleDuration = 15;
 
-        stompRingMaxRadius = gp.tileSize * 4.5f;
+        stompRingMaxRadius = gp.tileSize * 3f;
 
         // Solid area at the tree's base (near worldX/worldY anchor).
         // The visual sprite is drawn offset upward, but the collision
@@ -244,15 +235,23 @@ public class BOSS_WitheredTree extends Entity {
         return matrix;
     }
 
+    /** From monsters.json: how hard it hits in its first phase. */
+    public void setBaseAttack(int attack) {
+        baseAttack = attack;
+        this.attack = attack + currentPhase;
+    }
+
+    private int walkSpeed() { return PHASE_SPEED[currentPhase] + (enraged ? 1 : 0); }
+
     private void applyPhase(int phase) {
         currentPhase = phase;
         walkFrames   = phaseWalkFrames[phase];
         idleFrames   = phaseIdleFrames[phase];
         attackFrames = phaseAttackFrames[phase];
-        speed        = PHASE_SPEED[phase];
-        defaultSpeed = PHASE_SPEED[phase];
+        speed        = walkSpeed();
+        defaultSpeed = speed;
         defense      = PHASE_DEFENSE[phase];
-        attack       = PHASE_ATTACK[phase];
+        attack       = baseAttack + phase;
     }
 
     private void checkPhaseTransition() {
@@ -296,11 +295,12 @@ public class BOSS_WitheredTree extends Entity {
 
         // Show phase name
         phaseNameTimer = 80;
-        phaseNameAlpha = 255;
     }
 
     private void updatePhaseTransition() {
         phaseTransitionTimer--;
+        invincible = true;          // until it is over
+        invincibleCounter = 0;
 
         // At midpoint, actually switch phase
         if (phaseTransitionTimer == PHASE_TRANSITION_DURATION / 2) {
@@ -413,7 +413,6 @@ public class BOSS_WitheredTree extends Entity {
             introTimer = INTRO_DURATION;
             hpBarOn = true;
             phaseNameTimer = 80;
-            phaseNameAlpha = 255;
             gp.screenShake.shakeLight();
             gp.playSE(SFX.MONSTER_HIT);
             // Leaf burst to announce presence
@@ -483,6 +482,7 @@ public class BOSS_WitheredTree extends Entity {
     }
 
     private void startAttack() {
+        volley = 0;
         bossAttacking = true;
         attackFrameCounter = 0;
         attackFrameIndex = 0;
@@ -520,6 +520,7 @@ public class BOSS_WitheredTree extends Entity {
 
         if (attackCooldown > 0) attackCooldown--;
         if (leafBoltCooldown > 0) leafBoltCooldown--;
+        if (spent > 0) spent--;
         if (isHurt) { hurtTimer--; if (hurtTimer <= 0) isHurt = false; }
 
         // Smooth HP bar
@@ -528,14 +529,10 @@ public class BOSS_WitheredTree extends Entity {
             displayedHpRatio -= 0.005f;
             if (displayedHpRatio < targetHpRatio) displayedHpRatio = targetHpRatio;
         }
-        if (hpFlashTimer > 0) hpFlashTimer--;
 
         // Phase name fade
         if (phaseNameTimer > 0) {
             phaseNameTimer--;
-            if (phaseNameTimer < 20) {
-                phaseNameAlpha = Math.max(0, (int)(255 * (phaseNameTimer / 20f)));
-            }
         }
 
         checkPhaseTransition();
@@ -543,7 +540,7 @@ public class BOSS_WitheredTree extends Entity {
         // Enrage at ≤15% HP
         if (!enraged && !dying && (float) life / maxLife <= ENRAGE_THRESHOLD) {
             enraged = true;
-            speed = PHASE_SPEED[currentPhase] + 2;
+            speed = walkSpeed();
             defaultSpeed = speed;
             invincibleDuration = 8;
             gp.screenShake.shakeHeavy();
@@ -558,7 +555,6 @@ public class BOSS_WitheredTree extends Entity {
             }
             gp.ui.addMessage("The Withered Tree ENRAGES!", new Color(220, 50, 30));
             phaseNameTimer = 100;
-            phaseNameAlpha = 255;
         }
 
         // Phase 3: ambient rage particles
@@ -655,13 +651,14 @@ public class BOSS_WitheredTree extends Entity {
 
     private void updateAttack() {
         attackFrameCounter++;
-        int framesPerSprite = 6;
+        int framesPerSprite = SWING_FRAME_TICKS[currentPhase];
+        if (attackFrameCounter == ATTACK_HIT_FRAME * framesPerSprite - WARNING) gp.player.warnOf(this);
         int newIndex = attackFrameCounter / framesPerSprite;
         int maxFrames = safeLen(phaseAttackFrames[currentPhase], direction, 7);
 
         if (newIndex >= maxFrames) {
             bossAttacking = false;
-            speed = PHASE_SPEED[currentPhase];
+            speed = walkSpeed();
             attackCooldown = ATTACK_COOLDOWNS[currentPhase];
             return;
         }
@@ -670,7 +667,8 @@ public class BOSS_WitheredTree extends Entity {
         if (attackFrameIndex == ATTACK_HIT_FRAME && !attackHitApplied) {
             attackHitApplied = true;
             spawnSwingParticle();
-            performBossAttack();
+            if (volley > 0) throwLeaves();
+            else if (playerWithin(ATTACK_RANGE)) strike(0);
         }
     }
 
@@ -680,21 +678,66 @@ public class BOSS_WitheredTree extends Entity {
         gp.particleList.add(swing);
     }
 
-    private void performBossAttack() {
-        int dx = Math.abs(getCenterX() - gp.player.getCenterX());
-        int dy = Math.abs(getVisualCenterY() - gp.player.getCenterY());
-        double dist = Math.sqrt((double) dx * dx + (double) dy * dy);
+    // ── Hurting the player ───────────────────────────────────────────────────
 
-        if (dist <= ATTACK_RANGE && !gp.player.invincible) {
-            int damage = attack - gp.player.defense;
-            if (damage < 1) damage = 1;
-            gp.player.life -= damage;
-            gp.player.invincible = true;
-            gp.playSE(SFX.PLAYER_HIT);
-            gp.screenShake.shakeMedium();
-            gp.triggerHitstop(3);
-            hpFlashTimer = 8;
+    private static final int ROOT_WARNING = 30;
+    private static final int ROOT_RISES = 8;    // ticks from breaking the ground to hurting
+    private int spent; // ticks in which nothing it does can hurt: the player slipped away at the last moment
+
+    private double distanceToPlayer() {
+        return Math.hypot(getCenterX() - gp.player.getCenterX(), getCenterY() - gp.player.getCenterY());
+    }
+
+    private boolean playerWithin(double distance) { return distanceToPlayer() <= distance; }
+
+    private boolean strike(int extra) {
+        if (gp.player.invincible || spent > 0) return false;
+        gp.player.hurtBy(this, attack + extra);
+        return true;
+    }
+
+    @Override
+    public void wasDodged() { spent = 30; }
+
+    @Override
+    public boolean hurtsByTouch() { return false; }
+
+    @Override
+    public boolean strikesSoon(int ticks) {
+        if (spent > 0 || phaseTransitioning || introTimer > 0 || dying) return false;
+        if (stompActive) {
+            int last = stompTimer + ticks - stompTelegraphTimer;
+            for (int t = stompTimer + 1; t <= last && !stompDamageApplied; t++) if (ringTouchesPlayer(t)) return true;
+            return false;
         }
+        if (rootBarrageActive) {
+            for (int i = 0; i < ROOT_WAVE_COUNT; i++) if (!rootErupted[i] && rootLandsIn(i) <= ticks && rootTouchesPlayer(i)) return true;
+            return false;
+        }
+        if (whirlwindActive) {
+            int next = whirlwindTimer < WHIRLWIND_HIT_INTERVAL ? WHIRLWIND_HIT_INTERVAL - whirlwindTimer
+                     : WHIRLWIND_HIT_INTERVAL - whirlwindTimer % WHIRLWIND_HIT_INTERVAL;
+            return next <= ticks && playerWithin(WHIRLWIND_REACH);
+        }
+        return bossAttacking && !thornRingActive && volley == 0 && !attackHitApplied
+                && ATTACK_HIT_FRAME * SWING_FRAME_TICKS[currentPhase] - attackFrameCounter <= ticks && playerWithin(ATTACK_RANGE);
+    }
+
+    private float ringAt(int tick) { return stompRingMaxRadius * Math.min(1f, tick / (float) STOMP_EXPAND_FRAMES); }
+
+    /** The wave of earth is a tile wide, behind the ring that is drawn. */
+    private boolean ringTouchesPlayer(int tick) {
+        if (tick < 1 || tick > STOMP_EXPAND_FRAMES) return false;
+        double d = distanceToPlayer();
+        return d <= ringAt(tick) && d >= ringAt(tick) - gp.tileSize;
+    }
+
+    private int rootLandsIn(int i) {
+        return rootEruptTimer[i] > 0 ? ROOT_RISES - rootEruptTimer[i] : (i + 1) * ROOT_WAVE_INTERVAL + ROOT_RISES - 2 - rootBarrageTimer;
+    }
+
+    private boolean rootTouchesPlayer(int i) {
+        return Math.hypot(rootTargetX[i] - gp.player.getCenterX(), rootTargetY[i] - gp.player.getCenterY()) < ROOT_REACH;
     }
 
 
@@ -717,13 +760,14 @@ public class BOSS_WitheredTree extends Entity {
         if (stompTelegraphTimer > 0) {
             // Telegraph: boss raises up, warning ring pulses
             stompTelegraphTimer--;
+            if (stompTelegraphTimer == WARNING) gp.player.warnOf(this);
             // Slight screen tremble during windup
             if (stompTelegraphTimer % 6 == 0) {
                 gp.screenShake.shake(1.5f, 4);
             }
             // Update attack animation during telegraph
             attackFrameCounter++;
-            attackFrameIndex = Math.min(attackFrameCounter / 8, ATTACK_HIT_FRAME - 1);
+            attackFrameIndex = Math.min(attackFrameCounter / 14, ATTACK_HIT_FRAME - 1);
             return;
         }
 
@@ -736,18 +780,6 @@ public class BOSS_WitheredTree extends Entity {
             gp.playSE(SFX.MONSTER_HIT);
             attackFrameIndex = ATTACK_HIT_FRAME;
             spawnSwingParticle();
-
-            // Ground zero: immediate heavy damage to player standing at boss feet
-            int gzDx = Math.abs(getCenterX() - gp.player.getCenterX());
-            int gzDy = Math.abs(getCenterY() - gp.player.getCenterY());
-            if (gzDx < gp.tileSize && gzDy < gp.tileSize && !gp.player.invincible) {
-                int damage = attack + 4 - gp.player.defense;
-                if (damage < 1) damage = 1;
-                gp.player.life -= damage;
-                gp.player.invincible = true;
-                gp.playSE(SFX.PLAYER_HIT);
-                stompDamageApplied = true;
-            }
 
             // Ground debris particles
             for (int i = 0; i < 20; i++) {
@@ -764,40 +796,14 @@ public class BOSS_WitheredTree extends Entity {
 
         // Expanding shockwave ring
         if (stompTimer <= STOMP_EXPAND_FRAMES) {
-            stompRingRadius += STOMP_RING_SPEED;
-
-            // Check damage when ring passes player
-            if (!stompDamageApplied) {
-                int dx = Math.abs(getCenterX() - gp.player.getCenterX());
-                int dy = Math.abs(getCenterY() - gp.player.getCenterY());
-                double dist = Math.sqrt((double) dx * dx + (double) dy * dy);
-
-                if (dist <= stompRingRadius + gp.tileSize / 2.0 && dist >= stompRingRadius - gp.tileSize
-                        && !gp.player.invincible) {
-                    stompDamageApplied = true;
-                    int damage = attack + 2 - gp.player.defense;
-                    if (damage < 1) damage = 1;
-                    gp.player.life -= damage;
-                    gp.player.invincible = true;
-                    gp.playSE(SFX.PLAYER_HIT);
-                    gp.screenShake.shakeMedium();
-
-                    // Knockback player away from boss
-                    int kbDx = gp.player.getCenterX() - getCenterX();
-                    int kbDy = gp.player.getCenterY() - getCenterY();
-                    double kbDist = Math.max(1, Math.hypot(kbDx, kbDy));
-                    gp.player.knockBack = true;
-                    gp.player.knockBackVectorX = (int)(kbDx / kbDist * 6);
-                    gp.player.knockBackVectorY = (int)(kbDy / kbDist * 6);
-                    gp.player.knockBackRemaining = 30;
-                }
-            }
+            stompRingRadius = ringAt(stompTimer);
+            if (!stompDamageApplied && ringTouchesPlayer(stompTimer)) stompDamageApplied = strike(1);
         }
 
         if (stompTimer >= STOMP_EXPAND_FRAMES + 10) {
             stompActive = false;
             bossAttacking = false;
-            speed = PHASE_SPEED[currentPhase];
+            speed = walkSpeed();
             attackCooldown = ATTACK_COOLDOWNS[currentPhase] + 20;
         }
     }
@@ -806,7 +812,7 @@ public class BOSS_WitheredTree extends Entity {
     private void startRootBarrage() {
         faceBossTowardPlayer();
         rootBarrageActive = true;
-        rootBarrageTimer = 0;
+        rootBarrageTimer = -ROOT_WINDUP;
         rootBarrageWave = 0;
         speed = 0;
         isMoving = false;
@@ -853,18 +859,9 @@ public class BOSS_WitheredTree extends Entity {
                 rootEruptTimer[i]++;
 
                 // Damage check at eruption moment
-                if (rootEruptTimer[i] == 8 && !rootErupted[i]) {
+                if (rootEruptTimer[i] == ROOT_RISES && !rootErupted[i]) {
                     rootErupted[i] = true;
-                    int dx = Math.abs(rootTargetX[i] - gp.player.getCenterX());
-                    int dy = Math.abs(rootTargetY[i] - gp.player.getCenterY());
-                    if (dx < gp.tileSize && dy < gp.tileSize && !gp.player.invincible) {
-                        int damage = attack - 1 - gp.player.defense;
-                        if (damage < 1) damage = 1;
-                        gp.player.life -= damage;
-                        gp.player.invincible = true;
-                        gp.playSE(SFX.PLAYER_HIT);
-                        gp.screenShake.shakeLight();
-                    }
+                    if (rootTouchesPlayer(i)) strike(0);
 
                     // Root burst particles
                     for (int j = 0; j < 6; j++) {
@@ -884,7 +881,7 @@ public class BOSS_WitheredTree extends Entity {
                 && rootBarrageTimer > ROOT_WAVE_COUNT * ROOT_WAVE_INTERVAL + 30) {
             rootBarrageActive = false;
             bossAttacking = false;
-            speed = PHASE_SPEED[currentPhase];
+            speed = walkSpeed();
             attackCooldown = ATTACK_COOLDOWNS[currentPhase] + 10;
         }
     }
@@ -893,9 +890,9 @@ public class BOSS_WitheredTree extends Entity {
     private void startWhirlwind() {
         faceBossTowardPlayer();
         whirlwindActive = true;
-        whirlwindTimer = 0;
+        whirlwindTimer = -WHIRLWIND_WINDUP;
         whirlwindAngle = 0;
-        speed = PHASE_SPEED[currentPhase] + 1; // faster during whirlwind
+        speed = walkSpeed() + 1; // faster during whirlwind
         isMoving = true;
         bossAttacking = true;
         attackFrameCounter = 0;
@@ -907,6 +904,7 @@ public class BOSS_WitheredTree extends Entity {
 
     private void updateWhirlwind() {
         whirlwindTimer++;
+        if (whirlwindTimer == WHIRLWIND_HIT_INTERVAL - WARNING) gp.player.warnOf(this);
         whirlwindAngle += 0.3f;
 
         // Rapidly cycle through attack frames for spinning effect
@@ -915,28 +913,17 @@ public class BOSS_WitheredTree extends Entity {
         attackFrameIndex = (attackFrameCounter / 3) % totalFrames;
 
         // Chase the player while spinning
-        int goalCol = gp.player.getTileCol();
-        int goalRow = gp.player.getTileRow();
-        directChase(goalCol, goalRow);
-        checkCollision();
+        if (whirlwindTimer > 0) {
+            directChase(gp.player.getTileCol(), gp.player.getTileRow());
+            checkCollision();
+        }
 
         // Cycle directions for visual spinning
-        direction = (whirlwindTimer / 4) % 4;
+        direction = Math.floorMod(whirlwindTimer / (whirlwindTimer < 0 ? 7 : 4), 4);
 
         // Periodic damage pulses
-        if (whirlwindTimer % WHIRLWIND_HIT_INTERVAL == 0) {
-            int dx = Math.abs(getCenterX() - gp.player.getCenterX());
-            int dy = Math.abs(getCenterY() - gp.player.getCenterY());
-            double dist = Math.sqrt((double) dx * dx + (double) dy * dy);
-
-            if (dist <= ATTACK_RANGE * 1.3 && !gp.player.invincible) {
-                int damage = attack - 2 - gp.player.defense;
-                if (damage < 1) damage = 1;
-                gp.player.life -= damage;
-                gp.player.invincible = true;
-                gp.playSE(SFX.PLAYER_HIT);
-                gp.screenShake.shakeLight();
-            }
+        if (whirlwindTimer > 0 && whirlwindTimer % WHIRLWIND_HIT_INTERVAL == 0) {
+            if (playerWithin(WHIRLWIND_REACH)) strike(0);
 
             // Swing trail particles
             spawnSwingParticle();
@@ -955,7 +942,7 @@ public class BOSS_WitheredTree extends Entity {
         if (whirlwindTimer >= WHIRLWIND_DURATION) {
             whirlwindActive = false;
             bossAttacking = false;
-            speed = PHASE_SPEED[currentPhase];
+            speed = walkSpeed();
             // Dizzy pause after whirlwind
             attackCooldown = ATTACK_COOLDOWNS[currentPhase] + 40;
             crowdControlTimer = 20; // brief stun after spinning
@@ -981,6 +968,7 @@ public class BOSS_WitheredTree extends Entity {
 
     private void updateThornRing() {
         thornRingTimer++;
+        if (thornRingTimer == THORN_RING_WINDUP - WARNING) gp.player.warnOf(this);
 
         // Update attack animation during windup
         attackFrameCounter++;
@@ -1021,7 +1009,7 @@ public class BOSS_WitheredTree extends Entity {
                 bolt.name = "Thorn";
                 bolt.speed = THORN_RING_SPEED;
                 bolt.maxLife = THORN_RING_BOLT_LIFE;
-                bolt.attack = THORN_RING_DMG - gp.player.defense < 1 ? 1 : THORN_RING_DMG;
+                bolt.attack = attack;
                 bolt.alive = true;
                 bolt.user = this;
                 bolt.solidArea.x      = gp.tileSize * 20 / 64; // 20 at 64px
@@ -1052,79 +1040,29 @@ public class BOSS_WitheredTree extends Entity {
         if (thornRingTimer >= THORN_RING_DURATION) {
             thornRingActive = false;
             bossAttacking = false;
-            speed = PHASE_SPEED[currentPhase];
+            speed = walkSpeed();
             attackCooldown = ATTACK_COOLDOWNS[currentPhase] + 30;
         }
     }
 
 
-    private void fireLeafBolt() {
-        faceBossTowardPlayer();
-        leafBoltCooldown = LEAF_BOLT_COOLDOWN;
-        attackCooldown = ATTACK_COOLDOWNS[currentPhase] / 2; // shorter cooldown for ranged
+    private void fireLeafBolt()   { startVolley(1, LEAF_BOLT_COOLDOWN); }
+    private void fireTripleBolt() { startVolley(3, LEAF_BOLT_COOLDOWN + 20); }
 
-        // Quick attack animation (no locking bossAttacking for a long time)
-        bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
-        attackHitApplied = false;
-
-        // Spawn the projectile from the pool
-        Projectile bolt = gp.projectilePool.get();
-        bolt.name = "Leaf Bolt";
-        bolt.speed = LEAF_BOLT_SPEED + currentPhase; // faster in later phases
-        bolt.maxLife = LEAF_BOLT_LIFE;
-        bolt.attack = LEAF_BOLT_DMG + currentPhase;
-        bolt.alive = true;
-        bolt.user = this;
-
-        // Hitbox
-        bolt.solidArea.x      = gp.tileSize * 24 / 64; // 24 at 64px
-        bolt.solidArea.y      = gp.tileSize * 24 / 64;
-        bolt.solidArea.width  = gp.tileSize / 4;        // 16 at 64px
-        bolt.solidArea.height = gp.tileSize / 4;
-        bolt.solidAreaDefaultX = bolt.solidArea.x;
-        bolt.solidAreaDefaultY = bolt.solidArea.y;
-
-        // Set leaf sprites for 2-frame animation per direction
-        bolt.walkFrames = leafBoltFrames;
-
-        // Fire from the boss's visual center (tree body, not feet)
-        bolt.set(getCenterX() - gp.tileSize / 2, getVisualCenterY() - gp.tileSize / 2,
-                 direction, true, this);
-
-        gp.projectilesList.add(bolt);
-        gp.playSE(SFX.WEAPON_SWING);
-
-        // Leaf burst particles at launch
-        for (int i = 0; i < 6; i++) {
-            Particle p = gp.particlePool.get();
-            int pdx = rng.nextInt(3) - 1;
-            int pdy = rng.nextInt(3) - 1;
-            p.setWithPosition(this, this, LEAF_PARTICLE, 4, 2, 15, pdx, pdy, Particle.STYLE_DEFAULT);
-            gp.particleList.add(p);
-        }
-
-        // Release attack animation after a brief moment (handled in updateAttack)
+    private void startVolley(int leaves, int cooldown) {
+        startAttack();
+        volley = leaves;
+        leafBoltCooldown = cooldown;
     }
 
-    private void fireTripleBolt() {
-        faceBossTowardPlayer();
-        leafBoltCooldown = LEAF_BOLT_COOLDOWN + 20;
-        attackCooldown = ATTACK_COOLDOWNS[currentPhase] / 2;
-
-        bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
-        attackHitApplied = false;
-
-        int[] dirs = {direction, rotateCW(direction), rotateCCW(direction)};
+    private void throwLeaves() {
+        int[] dirs = volley == 1 ? new int[] { direction } : new int[] { direction, rotateCW(direction), rotateCCW(direction) };
         for (int d : dirs) {
             Projectile bolt = gp.projectilePool.get();
             bolt.name = "Leaf Bolt";
-            bolt.speed = LEAF_BOLT_SPEED + currentPhase;
+            bolt.speed = LEAF_BOLT_SPEED + currentPhase; // faster in later phases
             bolt.maxLife = LEAF_BOLT_LIFE;
-            bolt.attack = Math.max(1, LEAF_BOLT_DMG + currentPhase - 1);
+            bolt.attack = Math.max(1, attack - 1);
             bolt.alive = true;
             bolt.user = this;
             bolt.solidArea.x      = gp.tileSize * 24 / 64; // 24 at 64px
@@ -1134,16 +1072,15 @@ public class BOSS_WitheredTree extends Entity {
             bolt.solidAreaDefaultX = bolt.solidArea.x;
             bolt.solidAreaDefaultY = bolt.solidArea.y;
             bolt.walkFrames = leafBoltFrames;
+            // From the tree's body, not its feet
             bolt.set(getCenterX() - gp.tileSize / 2, getVisualCenterY() - gp.tileSize / 2, d, true, this);
             gp.projectilesList.add(bolt);
         }
         gp.playSE(SFX.WEAPON_SWING);
 
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 4 + 2 * dirs.length; i++) {
             Particle p = gp.particlePool.get();
-            int pdx = rng.nextInt(5) - 2;
-            int pdy = rng.nextInt(5) - 2;
-            p.setWithPosition(this, this, LEAF_PARTICLE, 5, 3, 18, pdx, pdy, Particle.STYLE_DEFAULT);
+            p.setWithPosition(this, this, LEAF_PARTICLE, 4, 2, 16, rng.nextInt(5) - 2, rng.nextInt(5) - 2, Particle.STYLE_DEFAULT);
             gp.particleList.add(p);
         }
     }
@@ -1245,117 +1182,9 @@ public class BOSS_WitheredTree extends Entity {
             return;
         }
 
-        // ── Stomp telegraph warning ring ──
-        if (stompActive && stompTelegraphTimer > 0) {
-            float telegraphPulse = (float)(0.5 + 0.5 * Math.sin(stompTelegraphTimer * 0.4));
-            int warnAlpha = (int)(80 * telegraphPulse);
-            Color warn = new Color(STOMP_WARN.getRed(), STOMP_WARN.getGreen(), STOMP_WARN.getBlue(), Math.min(255, Math.max(0, warnAlpha)));
-            int warnR = (int) stompRingMaxRadius;
-            g2.setColor(warn);
-            g2.fillOval(bossCX - warnR, bossCY - warnR, warnR * 2, warnR * 2);
-        }
-
-        // ── Stomp expanding shockwave ring ──
-        if (stompActive && stompTimer > 0 && stompRingRadius > 0) {
-            float alpha = Math.max(0, 1f - stompRingRadius / stompRingMaxRadius);
-            int ringAlpha = (int)(180 * alpha);
-            Color ring = new Color(STOMP_RING.getRed(), STOMP_RING.getGreen(), STOMP_RING.getBlue(), Math.min(255, Math.max(0, ringAlpha)));
-            g2.setColor(ring);
-            Stroke oldStroke = g2.getStroke();
-            g2.setStroke(new Stroke(4f));
-            int r = (int) stompRingRadius;
-            g2.drawOval(bossCX - r, bossCY - r, r * 2, r * 2);
-            // Inner fill
-            Color fill = new Color(STOMP_RING.getRed(), STOMP_RING.getGreen(), STOMP_RING.getBlue(), Math.min(255, Math.max(0, ringAlpha / 3)));
-            g2.setColor(fill);
-            g2.fillOval(bossCX - r, bossCY - r, r * 2, r * 2);
-            g2.setStroke(oldStroke);
-        }
-
-        // ── Root barrage ground markers ──
-        if (rootBarrageActive) {
-            for (int i = 0; i < ROOT_WAVE_COUNT; i++) {
-                int rx = rootTargetX[i] - gp.getCamWorldX() + gp.player.screenX;
-                int ry = rootTargetY[i] - gp.getCamWorldY() + gp.player.screenY;
-
-                if (rootEruptTimer[i] == 0) {
-                    // Warning crack on ground
-                    if (rootBarrageTimer >= i * ROOT_WAVE_INTERVAL - 10) {
-                        float pulse = (float)(0.5 + 0.5 * Math.sin(rootBarrageTimer * 0.5));
-                        int wAlpha = (int)(120 * pulse);
-                        g2.setColor(new Color(120, 80, 30, Math.min(255, Math.max(0, wAlpha))));
-                        g2.fillOval(rx - 16, ry - 16, 32, 32);
-                    }
-                } else if (rootEruptTimer[i] < 25) {
-                    // Erupting root spike
-                    float eruptPct = Math.min(1f, rootEruptTimer[i] / 10f);
-                    int rootH = (int)(gp.tileSize * 1.5f * eruptPct);
-                    int rootW = (int)(gp.tileSize * 0.4f);
-                    float fadeAlpha = rootEruptTimer[i] > 15 ? Math.max(0, 1f - (rootEruptTimer[i] - 15) / 10f) : 1f;
-
-                    changeAlpha(g2, fadeAlpha);
-                    // Root body
-                    g2.setColor(ROOT_COLOR);
-                    g2.fillRoundRect(rx - rootW / 2, ry - rootH, rootW, rootH, 6, 6);
-                    // Root tip
-                    g2.setColor(ROOT_TIP);
-                    int tipH = Math.max(4, rootH / 4);
-                    g2.fillRoundRect(rx - rootW / 2 + 2, ry - rootH, rootW - 4, tipH, 4, 4);
-                    // Ground crack
-                    g2.setColor(new Color(60, 40, 15, (int)(180 * fadeAlpha)));
-                    g2.fillOval(rx - 18, ry - 8, 36, 16);
-                    changeAlpha(g2, 1f);
-                }
-            }
-        }
-
-        // ── Whirlwind trail ring ──
-        if (whirlwindActive) {
-            float trailAlpha = 0.3f + 0.15f * (float)Math.sin(whirlwindAngle * 2);
-            changeAlpha(g2, trailAlpha);
-            int trailR = (int)(ATTACK_RANGE * 1.3);
-            g2.setColor(WHIRL_TRAIL);
-            Stroke oldStroke = g2.getStroke();
-            g2.setStroke(new Stroke(3f));
-            g2.drawOval(bossCX - trailR, bossCY - trailR, trailR * 2, trailR * 2);
-            g2.setStroke(oldStroke);
-            changeAlpha(g2, 1f);
-        }
-
-        // ── Thorn Ring windup glow ──
-        if (thornRingActive && !thornRingFired) {
-            float windupPct = (float) thornRingTimer / THORN_RING_WINDUP;
-            float pulse = (float)(0.5 + 0.5 * Math.sin(thornRingTimer * 0.6));
-            int glowAlpha = (int)(60 + 100 * windupPct * pulse);
-            int glowR = (int)(gp.tileSize * (0.5f + windupPct * 1.5f));
-            g2.setColor(new Color(180, 220, 60, Math.min(255, Math.max(0, glowAlpha))));
-            g2.fillOval(bossCX - glowR, bossCY - glowR, glowR * 2, glowR * 2);
-            Stroke oldStroke = g2.getStroke();
-            g2.setStroke(new Stroke(2f + 2f * windupPct));
-            g2.setColor(new Color(120, 200, 40, Math.min(255, Math.max(0, glowAlpha + 40))));
-            g2.drawOval(bossCX - glowR, bossCY - glowR, glowR * 2, glowR * 2);
-            g2.setStroke(oldStroke);
-        }
+        drawGroundMarks(g2, bossCX, bossCY);
 
         Sprite currentSprite = getCurrentSprite();
-
-        // Boss HP bar: draw at top of screen when player is within 20 tiles
-        if (hpBarOn && isPlayerInRange(20 * gp.tileSize)) {
-            drawBossHPBar(g2);
-        }
-
-        if (invincible) {
-            hpBarOn = true;
-            hpBarCounter = 0;
-            changeAlpha(g2, 0.4f);
-        }
-
-        // Phase transition flash
-        if (phaseTransitioning) {
-            float flashPct = (float) phaseTransitionTimer / PHASE_TRANSITION_DURATION;
-            float flashAlpha = (float)(0.4 * Math.sin(flashPct * Math.PI));
-            changeAlpha(g2, Math.max(0.2f, 1f - flashAlpha));
-        }
 
         int drawW = drawSize;
         int drawH = drawSize;
@@ -1376,95 +1205,80 @@ public class BOSS_WitheredTree extends Entity {
             float flashAlpha = Math.min(1f, hitFlashCounter / 6f * 0.8f);
             int drawX = bossCX - drawSize / 2;
             int drawY = bossCY - drawSize / 2;
-            g2.drawImageTinted(currentSprite, drawX, drawY, drawSize, drawSize, Color.WHITE, flashAlpha);
+            g2.drawImageFlash(currentSprite, drawX, drawY, drawSize, drawSize, flashAlpha);
         }
 
         changeAlpha(g2, 1f);
     }
 
 
+    private void drawGroundMarks(GdxRenderer g2, int cx, int cy) {
+        int px = Math.max(1, (int) Math.round(gp.scale));
+        cx = Math.floorDiv(cx, px) * px;
+        cy = Math.floorDiv(cy, px) * px;
+        if (stompActive && stompTelegraphTimer > 0) {
+            GroundMarks.area(g2, cx, cy, (int) stompRingMaxRadius / px, 1f - stompTelegraphTimer / (float) STOMP_TELEGRAPH_FRAMES, px, DANGER);
+        } else if (stompActive && stompTimer <= STOMP_EXPAND_FRAMES + 6) {
+            int r = (int) stompRingRadius / px, late = stompTimer > STOMP_EXPAND_FRAMES ? 3 : 0;
+            GroundMarks.ring(g2, cx, cy, r, 3, late, px, DUST);
+            GroundMarks.ring(g2, cx, cy, r - 3, 4, late > 0 ? 4 : 2, px, DUST_DARK);
+            GroundMarks.ring(g2, cx, cy, r - 10, 5, 4, px, DUST_DARK);
+        }
+        if (rootBarrageActive) {
+            int dx = gp.player.screenX - gp.getCamWorldX(), dy = gp.player.screenY - gp.getCamWorldY();
+            for (int i = 0; i < ROOT_WAVE_COUNT; i++) {
+                int x = Math.floorDiv(rootTargetX[i] + dx, px) * px, y = Math.floorDiv(rootTargetY[i] + dy, px) * px, t = rootEruptTimer[i];
+                if (!rootErupted[i] && rootLandsIn(i) < ROOT_WARNING) GroundMarks.area(g2, x, y, ROOT_REACH / px, 1f - rootLandsIn(i) / (float) ROOT_WARNING, px, DANGER);
+                if (t > 0 && t < 30) GroundMarks.root(g2, x, y + 6 * px, 44, t < 20 ? Math.min(1f, t / 9f) : (30 - t) / 10f, px, ROOT_DARK, ROOT_COLOR, ROOT_LIGHT, ROOT_TIP);
+            }
+        }
+        if (whirlwindActive) {
+            int r = (int) WHIRLWIND_REACH / px;
+            if (whirlwindTimer < 0) {
+                GroundMarks.area(g2, cx, cy, r, 1f + whirlwindTimer / (float) WHIRLWIND_WINDUP, px, DANGER);
+            } else {
+                GroundMarks.ring(g2, cx, cy, r, 2, 0, px, LEAF_PARTICLE);
+                for (int i = 0; i < 4; i++) GroundMarks.ring(g2, cx, cy, r - 6 - (whirlwindTimer + i * 9) % 36, 1, 3, px, WHIRL_TRAIL);
+            }
+        }
+        if (thornRingActive && !thornRingFired) {
+            float part = thornRingTimer / (float) THORN_RING_WINDUP;
+            GroundMarks.ring(g2, cx, cy, Math.round(70 - 50 * part), 2, 2, px, THORN_COLOR); // drawn in, then thrown out
+            GroundMarks.ring(g2, cx, cy, Math.round(84 - 50 * part), 1, 3, px, THORN_COLOR);
+        }
+    }
+
     private void drawDeathSequence(GdxRenderer g2, int screenX, int screenY, int drawSize) {
-        int drawW;
-        int drawH;
-        // Center offset relative to screenX/screenY (jitter/collapse shift screenX/Y)
-        int cxOff = solidArea.x + solidArea.width / 2;
-        int cyOff = solidArea.y + solidArea.height / 2;
-
-        // Stage 1: Convulsing jitter (frames 0-30)
-        if (dyingCounter < 30) {
-            int jitter = Math.max(1, 8 - dyingCounter / 4);
-            screenX += rng.nextInt(jitter * 2 + 1) - jitter;
-            screenY += rng.nextInt(jitter * 2 + 1) - jitter;
-
-            // Squash & stretch
-            float t = dyingCounter / 30f;
-            float stretchX = 1.0f + (float) Math.sin(t * Math.PI * 3) * 0.15f;
-            float squashY  = 1.0f - (float) Math.sin(t * Math.PI * 3) * 0.12f;
-            drawW = Math.max(1, (int)(drawSize * stretchX));
-            drawH = Math.max(1, (int)(drawSize * squashY));
-
-            // Shedding bark/leaf particles
-            if (dyingCounter % 3 == 0) {
+        int px = Math.max(1, (int) Math.round(gp.scale));
+        // Shivers, by whole pixels, while it falls apart.
+        if (dyingCounter < 45) {
+            int by = dyingCounter < 25 ? 2 : 1;
+            screenX += (dyingCounter / 2 % 2 == 0 ? by : -by) * px;
+        }
+        if (dyingCounter % 3 == 0 && dyingCounter < dyingBlinkTicks) {
+            for (int i = 0; i < (dyingCounter < 30 ? 1 : 4); i++) {
                 Particle p = gp.particlePool.get();
-                Color c = rng.nextBoolean() ? LEAF_PARTICLE : ROOT_COLOR;
-                p.setWithPosition(this, this, c, rng.nextInt(4) + 3, 2, 20,
-                        rng.nextInt(5) - 2, -(rng.nextInt(3) + 1), Particle.STYLE_DEFAULT);
+                Color c = dyingCounter >= 30 && rng.nextInt(3) == 0 ? PHASE3_SPARK : rng.nextBoolean() ? LEAF_PARTICLE : ROOT_COLOR;
+                p.setWithPosition(this, this, c, rng.nextInt(4) + 3, 3, 24, rng.nextInt(7) - 3, rng.nextInt(5) - 3, Particle.STYLE_HIT);
                 gp.particleList.add(p);
             }
         }
-        // Stage 2: Crumbling collapse (frames 30-55)
-        else if (dyingCounter < 55) {
-            float collapse = (dyingCounter - 30) / 25f;
-            drawH = Math.max(1, (int)(drawSize * (1f - collapse * 0.6f)));
-            drawW = Math.max(1, (int)(drawSize * (1f + collapse * 0.3f)));
-            screenY += (int)(drawSize * collapse * 0.5f);
-
-            // Heavy debris burst
-            if (dyingCounter % 2 == 0) {
-                for (int i = 0; i < 3; i++) {
-                    Particle p = gp.particlePool.get();
-                    Color c = rng.nextInt(3) == 0 ? PHASE3_SPARK : (rng.nextBoolean() ? LEAF_PARTICLE : ROOT_COLOR);
-                    p.setWithPosition(this, this, c, rng.nextInt(5) + 2, 3, 25,
-                            rng.nextInt(7) - 3, rng.nextInt(5) - 3, Particle.STYLE_HIT);
-                    gp.particleList.add(p);
-                }
-            }
-
-            // Screen shake fading out
-            if (dyingCounter == 30) gp.screenShake.shakeHeavy();
-            if (dyingCounter == 40) gp.screenShake.shakeMedium();
-        }
-        // Stage 3: Final fade with light pillar effect (frames 55+)
-        else {
-            float fade = Math.max(0, 1f - (dyingCounter - 55) / 25f);
-            changeAlpha(g2, fade);
-
-            drawH = Math.max(1, (int)(drawSize * 0.4f));
-            drawW = Math.max(1, (int)(drawSize * 1.3f));
-            screenY += (int)(drawSize * 0.5f);
-
-            // Light pillar
-            if (fade > 0.1f) {
-                int pillarX = screenX + cxOff - 20;
-                int pillarAlpha = (int)(120 * fade);
-                g2.setColor(new Color(255, 255, 200, Math.min(255, Math.max(0, pillarAlpha))));
-                g2.fillRect(pillarX, 0, 40, screenY + drawH);
-                g2.setColor(new Color(255, 255, 255, Math.min(255, Math.max(0, pillarAlpha / 2))));
-                g2.fillRect(pillarX + 10, 0, 20, screenY + drawH);
-            }
-        }
+        if (dyingCounter == 30) gp.screenShake.shakeHeavy();
+        if (dyingCounter == 42) gp.screenShake.shakeMedium();
 
         dyingAnimation(g2);
 
         Sprite currentSprite = getCurrentSprite();
         if (currentSprite != null) {
-            int drawX = screenX + cxOff - drawW / 2;
-            int drawY = screenY + cyOff - drawH / 2;
-            g2.drawImage(currentSprite, drawX, drawY, drawW, drawH);
+            int drawX = screenX + solidArea.x + solidArea.width / 2 - drawSize / 2;
+            int drawY = screenY + solidArea.y + solidArea.height / 2 - drawSize / 2;
+            g2.drawImage(currentSprite, drawX, drawY, drawSize, drawSize);
         }
-
         changeAlpha(g2, 1f);
     }
+
+    @Override
+    protected boolean playsDeath() { return true; }
 
     @Override
     public void dyingAnimation(GdxRenderer g2) {
@@ -1483,7 +1297,7 @@ public class BOSS_WitheredTree extends Entity {
 
     private Sprite getCurrentSprite() {
         if (dying) {
-            int deathFrame = Math.min(dyingCounter / 8, 5);
+            int deathFrame = Math.min(dyingCounter / 9, 5);
             return safeFrameWithFallback(phaseDeathFrames[currentPhase], direction, deathFrame);
         }
         if (bossAttacking) {
@@ -1515,96 +1329,15 @@ public class BOSS_WitheredTree extends Entity {
         return img;
     }
 
-    private void drawBossHPBar(GdxRenderer g2) {
-        int barWidth  = gp.screenWidth / 2;
-        int barHeight = 18;
-        int barX = (gp.screenWidth - barWidth) / 2;
-        int barY = 22;
-
-        // Background with outer glow based on phase
-        Color phaseGlow = switch (currentPhase) {
-            case 1  -> new Color(220, 180, 30, 40);
-            case 2  -> new Color(220, 50, 30, 50);
-            default -> new Color(50, 180, 50, 30);
-        };
-        g2.setColor(phaseGlow);
-        g2.fillRoundRect(barX - 8, barY - 8, barWidth + 16, barHeight + 16, 12, 12);
-
-        g2.setColor(new Color(0, 0, 0, 200));
-        g2.fillRoundRect(barX - 4, barY - 4, barWidth + 8, barHeight + 8, 8, 8);
-        g2.setColor(HP_BG);
-        g2.fillRect(barX, barY, barWidth, barHeight);
-
-        // Damage trail (white bar that drains smoothly)
-        if (displayedHpRatio > targetHpRatio) {
-            g2.setColor(HP_DAMAGE_FLASH);
-            g2.fillRect(barX, barY, (int) (barWidth * displayedHpRatio), barHeight);
-        }
-
-        // HP fill
-        float hpRatio = Math.max(0f, (float) life / maxLife);
-        Color barColor = switch (currentPhase) {
-            case 0  -> PHASE_GREEN;
-            case 1  -> PHASE_YELLOW;
-            case 2  -> PHASE_RED;
-            default -> PHASE_RED;
-        };
-        g2.setColor(barColor);
-        int hpWidth = (int) (barWidth * hpRatio);
-        g2.fillRect(barX, barY, hpWidth, barHeight);
-
-        // Shiny highlight on top of HP bar
-        g2.setColor(new Color(255, 255, 255, 50));
-        g2.fillRect(barX, barY, hpWidth, barHeight / 3);
-
-        // Phase markers
-        g2.setColor(MARKER_COLOR);
-        int m2 = barX + (int) (barWidth * PHASE_2_THRESHOLD);
-        int m3 = barX + (int) (barWidth * PHASE_3_THRESHOLD);
-        g2.fillRect(m2 - 1, barY, 2, barHeight);
-        g2.fillRect(m3 - 1, barY, 2, barHeight);
-
-        // Damage flash overlay on bar
-        if (hpFlashTimer > 0) {
-            float flashAlpha = hpFlashTimer / 8f * 0.4f;
-            g2.setColor(new Color(255, 255, 255, (int)(255 * Math.min(1f, flashAlpha))));
-            g2.fillRect(barX, barY, barWidth, barHeight);
-        }
-
-        // Border, thicker, more dramatic
-        Stroke oldStroke = g2.getStroke();
-        g2.setStroke(BOSS_BAR_STROKE);
-        g2.setColor(BOSS_BAR_BORDER_COLOR);
-        g2.drawRoundRect(barX - 1, barY - 1, barWidth + 2, barHeight + 2, 4, 4);
-        g2.setStroke(oldStroke);
-
-        // Boss name + phase subtitle
-        g2.setFont(BOSS_NAME_FONT);
-        FontMetrics fm = g2.getFontMetrics();
-
-        // Drop shadow
-        g2.setColor(BOSS_NAME_SHADOW);
-        int textX = barX + (barWidth - fm.stringWidth(name)) / 2;
-        g2.drawString(name, textX + 1, barY - 7);
-        // Main text
-        g2.setColor(Color.WHITE);
-        g2.drawString(name, textX, barY - 8);
-
-        // Phase subtitle / enrage label
-        if (phaseNameTimer > 0 && phaseNameAlpha > 0) {
-            g2.setFont(BOSS_PHASE_FONT);
-            FontMetrics fm2 = g2.getFontMetrics();
-            String phaseName = enraged ? "ENRAGED!" : PHASE_NAMES[currentPhase];
-            Color labelColor = enraged ? PHASE_RED : barColor;
-            int subX = barX + (barWidth - fm2.stringWidth(phaseName)) / 2;
-            int safeAlpha = Math.min(255, Math.max(0, phaseNameAlpha));
-            g2.setColor(new Color(labelColor.getRed(), labelColor.getGreen(), labelColor.getBlue(), safeAlpha));
-            g2.drawString(phaseName, subX, barY + barHeight + 16);
-        }
-
-        hpBarCounter++;
-        if (hpBarCounter > 600) { hpBarCounter = 0; hpBarOn = false; }
+    @Override
+    public void drawBossHPBar(GdxRenderer g2) {
+        Color bar = currentPhase == 0 ? PHASE_GREEN : currentPhase == 1 ? PHASE_YELLOW : PHASE_RED;
+        String says = phaseNameTimer > 0 ? enraged ? "ENRAGED!" : PHASE_NAMES[phaseTransitioning ? pendingPhase : currentPhase] : null;
+        gp.ui.drawBossBar(g2, name, says, Math.max(0f, life / (float) maxLife), displayedHpRatio, bar, PHASE_2_THRESHOLD, PHASE_3_THRESHOLD);
     }
+
+    @Override
+    public boolean shouldShowHpBar() { return introPlayed && alive && !dying && isPlayerInRange(20 * gp.tileSize); }
 
 
     private static Sprite safeFrame(Sprite[][] frames, int dir, int frame) {

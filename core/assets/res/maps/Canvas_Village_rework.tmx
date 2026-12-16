@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="78" nextobjectid="451">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="78" nextobjectid="471">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
-  <property name="ambientLight" type="float" value="0"/>
   <property name="clouds" type="bool" value="true"/>
+  <property name="fireflies" type="bool" value="true"/>
+  <property name="lightBeams" value="sun"/>
   <property name="music" value="0"/>
+  <property name="nightColor" value="#16235a"/>
+  <property name="nightDarkness" type="float" value="0.72"/>
+  <property name="particles" value="pollen, petals"/>
   <property name="weather" value="CLEAR"/>
   <property name="weatherCycle" type="bool" value="true"/>
  </properties>
@@ -15096,27 +15100,9 @@
   <properties>
    <property name="render" value="depth"/>
   </properties>
-  <object id="161" name="Fruit_trader" type="NPC_Generic" x="1530.75" y="1055">
-   <properties>
-    <property name="npcId" value="fruit_trader"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="162" name="Archer" type="NPC_Generic" x="2132.5" y="1024">
-   <properties>
-    <property name="npcId" value="archer"/>
-   </properties>
-   <point/>
-  </object>
   <object id="163" name="Musician" type="NPC_Generic" x="1536" y="1504">
    <properties>
     <property name="npcId" value="musician"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="164" name="Fighter" type="NPC_Generic" x="2720" y="1216">
-   <properties>
-    <property name="npcId" value="fighter"/>
    </properties>
    <point/>
   </object>
@@ -15150,18 +15136,6 @@
    </properties>
    <point/>
   </object>
-  <object id="186" name="Drink_trader" type="NPC_Generic" x="1760" y="2816">
-   <properties>
-    <property name="npcId" value="drink_trader"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="445" name="Explorer" type="NPC_Generic" x="736" y="1312">
-   <properties>
-    <property name="npcId" value="explorer"/>
-   </properties>
-   <point/>
-  </object>
   <object id="448" name="Flutist" type="NPC_Generic" x="1600" y="2176">
    <properties>
     <property name="npcId" value="flutist"/>
@@ -15171,6 +15145,36 @@
   <object id="449" name="Eater" type="NPC_Generic" x="1535.79" y="2130.25">
    <properties>
     <property name="npcId" value="eater"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="466" name="Fruit_trader" type="NPC_Generic" x="1524" y="1055">
+   <properties>
+    <property name="npcId" value="fruit_trader"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="467" name="Archer" type="NPC_Generic" x="2129" y="1023">
+   <properties>
+    <property name="npcId" value="archer"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="468" name="Fighter" type="NPC_Generic" x="2716" y="1212">
+   <properties>
+    <property name="npcId" value="fighter"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="469" name="Drink_trader" type="NPC_Generic" x="1760" y="2815">
+   <properties>
+    <property name="npcId" value="drink_trader"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="470" name="Explorer" type="NPC_Generic" x="735" y="1312">
+   <properties>
+    <property name="npcId" value="explorer"/>
    </properties>
    <point/>
   </object>
@@ -15979,6 +15983,111 @@
   <object id="447" name="Coming_from_Ashen" type="SpawnPoint" x="160" y="1760">
    <properties>
     <property name="id" value="going_to_canvas"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="451" name="Light Tavern" type="Light" x="1544.5" y="2031.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="452" name="Light Tavern" type="Light" x="1719" y="2031.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="453" name="Light Tavern" type="Light" x="1548.5" y="1919.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="454" name="Light Tavern" type="Light" x="1713.5" y="1919.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="455" name="Light Tavern" type="Light" x="1561" y="1850.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="456" name="Light Tavern" type="Light" x="1701.5" y="1850.5">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="457" name="Light Tavern" type="Light" x="1632.5" y="2020">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="2"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="458" name="Light Fisher" type="Light" x="3167" y="1568">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="459" name="Light Fisher" type="Light" x="3263" y="1568">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="460" name="Light Fisher" type="Light" x="3215" y="1597">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="2"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="461" name="Light Blacksmith" type="Light" x="2527" y="1994">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="462" name="Light Blacksmith" type="Light" x="2578.5" y="1994">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="463" name="Light Blacksmith" type="Light" x="2464.5" y="2023">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="2"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="464" name="Light Blacksmith" type="Light" x="2496" y="1935">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="465" name="Light Blacksmith" type="Light" x="2558" y="1935">
+   <properties>
+    <property name="lightColor" value="#ffb45a"/>
+    <property name="lightRadius" type="int" value="1"/>
    </properties>
    <point/>
   </object>
