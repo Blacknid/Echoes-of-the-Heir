@@ -24,4 +24,39 @@ public final class SFX {
     public static final int ARROW          = 14;
     public static final int MUSIC_BOX_1    = 15;
     public static final int DIALOGUE_TYPE  = 16;
+
+    // The sounds of a fight, res/sound/combat. A hit is the blow itself plus what it lands on.
+    public static final int HIT_LIGHT      = 17;
+    public static final int HIT_HEAVY      = 18;
+    public static final int KILL           = 19;
+    public static final int SPLAT          = 20;
+    public static final int METAL          = 21;
+    public static final int WOOD           = 22;
+    public static final int ICE            = 23;
+    public static final int GHOST          = 24;
+    public static final int SWING_HEAVY    = 25;
+    public static final int DASH           = 26;
+    public static final int SPIN           = 27;
+    public static final int CUT            = 28;
+    public static final int CHARGED        = 29;
+    public static final int DODGE          = 30;
+    public static final int WARN           = 31;
+
+    // The weather, res/sound/weather. The two rains go round and round, see AudioManager.ambience.
+    public static final int RAIN           = 32;
+    public static final int RAIN_INSIDE    = 33;
+    public static final int THUNDER        = 34;
+    public static final int WIND           = 35;
+
+    /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
+    public static int material(String name) {
+        return switch (name == null ? "" : name.trim().toLowerCase()) {
+            case "splat" -> SPLAT;
+            case "metal" -> METAL;
+            case "wood"  -> WOOD;
+            case "ice"   -> ICE;
+            case "ghost" -> GHOST;
+            default      -> -1;
+        };
+    }
 }

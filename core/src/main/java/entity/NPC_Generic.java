@@ -94,6 +94,12 @@ public class NPC_Generic extends Entity {
     /** Things said in passing, when the player comes near. npcs.json: greetings. */
     public String[] greetings;
 
+    /** Other things said in passing, by what is going on: see {@link ui.NpcHints}. npcs.json: reactions. */
+    public java.util.Map<String, String[]> reactions = java.util.Map.of();
+
+    /** A small hop, as when a talk begins. */
+    public void hop() { hopFrom = System.nanoTime(); }
+
     private long hopFrom; // a little hop when a talk begins
 
     @Override

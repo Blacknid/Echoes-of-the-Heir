@@ -20,13 +20,16 @@ final class CombatFx {
 
     private static final int DIRECTIONS = 32;         // angles a sword is drawn at
     private static final int SWORD_SIZE = 72;         // art pixels, the hand is in the middle
-    private static final int SLASH_SIZE = 112;
+    private static final int SLASH_SIZE = 112, STREAK_SIZE = 176;
+    private static final int CHARGE_DOTS = 28;
+    private static final double CHARGE_RADIUS = 21;   // of the circle that fills up around the player
     private static final float HAND_SCALE = 0.8f, BACK_SCALE = 0.65f;
     private static final double GRIP_X = 6.5, GRIP_Y = 25.5; // in the 32x32 item picture
     private static final int SHEATHE_AFTER = 240;     // ticks after the last swing
     private static final int RING_TICKS = 14;
     private static final Color WARNING = new Color(255, 96, 84), FOCUS = new Color(140, 232, 255), FOCUS_SHADE = new Color(74, 132, 232),
             SHADOW = new Color(150, 96, 240), SHADOW_DARK = new Color(58, 30, 110), SHADOW_LIGHT = new Color(226, 200, 255),
+            INK = new Color(52, 34, 30), READY = new Color(255, 206, 84),
             FLAME_TIP = new Color(214, 62, 38), FLAME = new Color(250, 140, 44), FLAME_CORE = new Color(255, 226, 120);
     static final double HALF_ARC = Math.toRadians(70), HALF_ARC_HEAVY = Math.toRadians(85);
 
@@ -50,11 +53,13 @@ final class CombatFx {
 
     /** A picture a slash is painted into, anew every tick. The shadow needs its own: both are on screen at once. */
     private static final class Canvas {
+        final int size;
+        Canvas(int size) { this.size = size; }
         Pixmap pixels;
         Texture texture;
         Sprite sprite;
     }
-    private final Canvas slash = new Canvas(), shadowSlash = new Canvas();
+    private final Canvas slash = new Canvas(SLASH_SIZE), shadowSlash = new Canvas(SLASH_SIZE), streak = new Canvas(STREAK_SIZE);
     private int tick;
 
     CombatFx(GamePanel gp, Player player) {
@@ -64,7 +69,7 @@ final class CombatFx {
 
     void update() {
         tick++;
-        sinceSwing = player.attacking ? 0 : Math.min(SHEATHE_AFTER, sinceSwing + 1);
+        sinceSwing = player.attacking || player.chargePosition() > 0f ? 0 : Math.min(SHEATHE_AFTER, sinceSwing + 1);
         for (int i = sparks.size() - 1; i >= 0; i--) {
             Spark s = sparks.get(i);
             if (++s.age > (s.ring ? RING_TICKS : s.heavy ? 9 : 6)) sparks.remove(i);
@@ -98,6 +103,9 @@ final class CombatFx {
         sparks.get(sparks.size() - 1).ring = true;
     }
 
+    /** The held attack is ready. */
+    void charged() { spark(player.getCenterX(), player.getCenterY(), true); }
+
     // ── The sword when nobody is being hit ───────────────────────────────────
 
     /**
@@ -130,7 +138,9 @@ final class CombatFx {
         int px = pixel(), half = gp.tileSize / 2;
         int bob = player.isWalking() && player.spriteNum % 2 == 0 ? 1 : 0;
         drawSword(g2, x + half + hx * px, y + half + (hy + bob) * px, Math.toRadians(angle), inHand ? 0 : 1);
-        if (player.focus() > 0) flashSword(g2, x + half + hx * px, y + half + (hy + bob) * px, Math.toRadians(angle), inHand ? 0 : 1);
+        float ready = player.chargePosition();
+        float shine = ready >= 1f ? (tick / 4 % 2 == 0 ? 0.85f : 0.4f) : ready > 0f ? 0.5f * ready : focusShine();
+        if (shine > 0f) flashSword(g2, x + half + hx * px, y + half + (hy + bob) * px, Math.toRadians(angle), inHand ? 0 : 1, shine);
     }
 
     // ── The swing ────────────────────────────────────────────────────────────
@@ -142,18 +152,22 @@ final class CombatFx {
         for (Entity m : gp.monster) if (m != null && m.burnTicks > 0 && m.alive && !m.dying) drawFlames(g2, m, camX, camY, px);
         if (player.shadowIsThere()) drawShadow(g2, camX, camY, px);
         float t = player.swingPosition();
-        if (player.attacking && t > -2f && readPicture()) {
+        if (player.chargePosition() > 0f) drawCharge(g2, player.getCenterX() - camX, player.getCenterY() - camY, px);
+        if (player.isCutting() && readPicture()) {
+            drawCut(g2, camX, camY, t, px);
+        } else if (player.attacking && t > -2f && readPicture()) {
             double aim = player.swingAngle();
+            boolean spin = player.isSpinning();
             boolean heavy = player.swingIsHeavy(), flip = player.swingIsFlipped();
             int cx = player.worldX - camX + gp.tileSize / 2 + player.leanX(), cy = player.worldY - camY + gp.tileSize / 2 + player.leanY();
             if (t >= 0f && t < 1f) {
                 boolean focused = player.swingIsFocused();
-                paintSlash(slash, aim, t, flip, heavy, player.swingReach() / 100f, Color.WHITE, focused ? FOCUS : light, focused ? FOCUS_SHADE : shade);
+                paintSlash(slash, aim, t, flip, heavy, spin ? player.spinReach() : (heavy ? 46 : 41) * player.swingReach() / 100.0, spin, Color.WHITE, focused ? FOCUS : light, focused ? FOCUS_SHADE : shade);
                 int size = SLASH_SIZE * px;
                 g2.setAlpha(1f);
                 g2.drawImage(slash.sprite, cx - size / 2, cy - size / 2, size, size);
             }
-            double half = heavy ? HALF_ARC_HEAVY : HALF_ARC;
+            double half = spin ? Math.PI : heavy ? HALF_ARC_HEAVY : HALF_ARC;
             double back = t < 0f ? -half - 0.35 : -half + 2 * half * head(t); // pulled back first
             double angle = aim + (flip ? -back : back);
             // Held a little further out when swinging up, so the blade does not cover the hood.
@@ -172,10 +186,79 @@ final class CombatFx {
         if (body != null) g2.drawImageFlash(body, x, y, gp.tileSize, gp.tileSize, 0.35f * strength);
         if (body != null) g2.drawImageTinted(body, x, y, gp.tileSize, gp.tileSize, SHADOW_DARK, 0.85f * strength);
         if (t >= 0f && t < 1f) {
-            paintSlash(shadowSlash, player.shadowAngle(), t, player.shadowFlip(), true, 1f, SHADOW_LIGHT, SHADOW, SHADOW_DARK);
+            paintSlash(shadowSlash, player.shadowAngle(), t, player.shadowFlip(), true, player.shadowSpins() ? 53 : 46, player.shadowSpins(), SHADOW_LIGHT, SHADOW, SHADOW_DARK);
             int size = SLASH_SIZE * px;
             g2.setAlpha(1f);
             g2.drawImage(shadowSlash.sprite, cx - size / 2, cy - size / 2, size, size);
+        }
+    }
+
+    /** The blade held out in front, and the streak it leaves from where the cut began. */
+    private void drawCut(GdxRenderer g2, int camX, int camY, float t, int px) {
+        double aim = player.swingAngle();
+        int half = gp.tileSize / 2, x = player.worldX - camX + half, y = player.worldY - camY + half;
+        int fromX = player.cutFromX() - camX + half, fromY = player.cutFromY() - camY + half;
+        boolean focused = player.swingIsFocused();
+        double length = Math.hypot(x - fromX, y - fromY) / px;
+        if (t < 1f && length > 1) {
+            paintStreak(aim, length + 26, t, Color.WHITE, focused ? FOCUS : light, focused ? FOCUS_SHADE : shade);
+            double mid = (length + 26) / 2;
+            int size = STREAK_SIZE * px;
+            g2.setAlpha(1f);
+            g2.drawImage(streak.sprite, fromX + (int) Math.round(Math.cos(aim) * mid) * px - size / 2, fromY + (int) Math.round(Math.sin(aim) * mid) * px - size / 2, size, size);
+        }
+        drawSword(g2, x + (int) Math.round(Math.cos(aim) * 8) * px, y + (int) Math.round(Math.sin(aim) * 8 + 2) * px, aim, 0);
+    }
+
+    /** A long blade shape of so many art pixels: pointed in front, thin behind, eaten up from behind. */
+    private void paintStreak(double aim, double length, float t, Color edge, Color inside, Color fade) {
+        Pixmap on = cleared(streak);
+        double cos = Math.cos(aim), sin = Math.sin(aim), gone = Math.max(0, (t - 0.35) / 0.65), from = length * gone;
+        int rim = rgba(edge), middle = rgba(inside), dark = rgba(fade);
+        for (int y = 0; y < STREAK_SIZE; y++) {
+            for (int x = 0; x < STREAK_SIZE; x++) {
+                double dx = x + 0.5 - STREAK_SIZE / 2.0, dy = y + 0.5 - STREAK_SIZE / 2.0;
+                double along = dx * cos + dy * sin + length / 2, off = Math.abs(dy * cos - dx * sin);
+                if (along < from || along > length) continue;
+                double k = (along - from) / (length - from);
+                double wide = 8.5 * (k < 0.8 ? Math.pow(k / 0.8, 0.8) : 1 - Math.pow((k - 0.8) / 0.2, 1.6)) * (1 - 0.6 * gone);
+                if (off > wide) continue;
+                double part = off / wide;
+                if (part > 0.65 && k < 0.6 && ((x + y) & 1) == 1) continue; // dotted where it fades
+                on.drawPixel(x, y, part < 0.35 ? rim : part < 0.7 ? middle : dark);
+            }
+        }
+        streak.texture.draw(on, 0, 0);
+    }
+
+    /** A circle of pixels that closes while the attack is held, and specks that are drawn in. */
+    private void drawCharge(GdxRenderer g2, int x, int y, int px) {
+        float ready = player.chargePosition();
+        x = Math.floorDiv(x, px) * px;
+        y = Math.floorDiv(y, px) * px;
+        int lit = (int) (CHARGE_DOTS * ready), run = tick / 3 % CHARGE_DOTS;
+        g2.setAlpha(1f);
+        for (int i = 0; i < CHARGE_DOTS; i++) {
+            double a = 2 * Math.PI * i / CHARGE_DOTS - Math.PI / 2;
+            boolean on = i < lit, bright = ready >= 1f ? (i - run + CHARGE_DOTS) % 7 < 2 : i == lit - 1;
+            int dx = x + (int) Math.round(Math.cos(a) * CHARGE_RADIUS) * px, dy = y + (int) Math.round(Math.sin(a) * CHARGE_RADIUS) * px;
+            if (!on) {
+                if (i % 2 == 0) continue;
+                g2.setColor(shade);
+                g2.fillRect(dx, dy, px, px);
+                continue;
+            }
+            g2.setColor(INK);                                   // a shade under it, readable on grass and on snow
+            g2.fillRect(dx, dy + px, 2 * px, 2 * px);
+            g2.setColor(bright ? Color.WHITE : ready >= 1f ? READY : light);
+            g2.fillRect(dx, dy, 2 * px, 2 * px);
+        }
+        if (ready >= 1f) return;
+        g2.setColor(light);
+        for (int i = 0; i < 6; i++) {
+            int age = (tick + i * 5) % 18;
+            double a = i * 2.4 + (tick + i * 5) / 18 * 1.7, r = 34 - age * 1.5;
+            g2.fillRect(x + (int) Math.round(Math.cos(a) * r) * px, y + (int) Math.round(Math.sin(a) * r) * px, px, px);
         }
     }
 
@@ -201,24 +284,30 @@ final class CombatFx {
     }
 
     /** Where the blade is along its arc, 0..1: quick at first, there well before the slash has faded. */
-    private static double head(float t) {
+    static double head(float t) {
         double k = Math.min(1.0, t * 1.7);
         return 1 - (1 - k) * (1 - k);
     }
 
     private static double tail(float t) { return Math.max(0.0, t * 1.5 - 0.5); }
 
-    private void paintSlash(Canvas on, double aim, float t, boolean flip, boolean heavy, float reach, Color edge, Color inside, Color fade) {
+    /** An empty picture to paint into. */
+    private static Pixmap cleared(Canvas on) {
         if (on.sprite == null) {
-            on.pixels = new Pixmap(SLASH_SIZE, SLASH_SIZE, Pixmap.Format.RGBA8888);
+            on.pixels = new Pixmap(on.size, on.size, Pixmap.Format.RGBA8888);
             on.pixels.setBlending(Pixmap.Blending.None);
             on.texture = new Texture(on.pixels);
             on.sprite = new Sprite(on.texture);
         }
-        Pixmap slashPixels = on.pixels;
-        slashPixels.setColor(0f, 0f, 0f, 0f);
-        slashPixels.fill();
-        double half = heavy ? HALF_ARC_HEAVY : HALF_ARC, outer = Math.min(SLASH_SIZE / 2 - 1, (heavy ? 46 : 41) * reach);
+        on.pixels.setColor(0f, 0f, 0f, 0f);
+        on.pixels.fill();
+        return on.pixels;
+    }
+
+    /** @param reach in art pixels; @param around a whole turn instead of an arc */
+    private void paintSlash(Canvas on, double aim, float t, boolean flip, boolean heavy, double reach, boolean around, Color edge, Color inside, Color fade) {
+        Pixmap slashPixels = cleared(on);
+        double half = around ? Math.PI : heavy ? HALF_ARC_HEAVY : HALF_ARC, outer = Math.min(SLASH_SIZE / 2 - 1, reach);
         double to = -half + 2 * half * head(t), from = -half + 2 * half * tail(t);
         if (to - from < 0.02) to = from + 0.02;
         int rim = rgba(edge), middle = rgba(inside), dark = rgba(fade);
@@ -231,7 +320,7 @@ final class CombatFx {
                 if (flip) a = -a;
                 if (a < from || a > to) continue;
                 double along = (a - from) / (to - from);                    // 0 where it fades, 1 at the blade
-                double round = Math.pow(Math.max(0, Math.sin((a + half) / (2 * half) * Math.PI)), 0.6); // thin ends
+                double round = around ? 1 : Math.pow(Math.max(0, Math.sin((a + half) / (2 * half) * Math.PI)), 0.6); // thin ends
                 double width = (heavy ? 17 : 12) * Math.pow(along, 0.7) * (0.35 + 0.65 * round);
                 double in = outer - r - (1 - round) * 3;
                 if (in < 0 || in > width) continue;
@@ -331,11 +420,15 @@ final class CombatFx {
     }
 
     /** The blade shines while the next swing is a strong one, and blinks when that is nearly over. */
-    private void flashSword(GdxRenderer g2, int handX, int handY, double angle, int use) {
-        int left = player.focus(), i = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * DIRECTIONS), DIRECTIONS);
-        if (left < 40 && left / 4 % 2 == 0) return;
+    private float focusShine() {
+        int left = player.focus();
+        return left <= 0 || left < 40 && left / 4 % 2 == 0 ? 0f : left / 6 % 2 == 0 ? 0.75f : 0.45f;
+    }
+
+    private void flashSword(GdxRenderer g2, int handX, int handY, double angle, int use, float shine) {
+        int i = Math.floorMod((int) Math.round(angle / (2 * Math.PI) * DIRECTIONS), DIRECTIONS);
         int size = SWORD_SIZE * pixel();
-        g2.drawImageFlash(swords[use][i], handX - size / 2, handY - size / 2, size, size, left / 6 % 2 == 0 ? 0.75f : 0.45f);
+        g2.drawImageFlash(swords[use][i], handX - size / 2, handY - size / 2, size, size, shine);
     }
 
     /** The item picture turned and made smaller: each new pixel takes the colour found most under it. */

@@ -145,6 +145,7 @@ public class GamePanel {
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
     public environment.AmbientParticles ambientParticles = new environment.AmbientParticles(this);
     public environment.LightBeams lightBeams = new environment.LightBeams(this);
+    public final environment.Weather weather = new environment.Weather(this);
     public environment.TensionBeats tensionBeats = new environment.TensionBeats(this);
     public MapShaderManager mapShader;
     public environment.TileParticleEmitter tileParticleEmitter;
@@ -677,6 +678,7 @@ public class GamePanel {
 
     public void update() {
         tickCounter++;
+        if (!Headless.isEnabled()) weather.updateSound();
 
         // TITLE MUSIC: start Main_Theme on entering the title screen, stop it on leaving
         // one place instead of every titleState entry/exit site (new game, continue, quit to
@@ -782,6 +784,7 @@ public class GamePanel {
                 dustFogLayer.update();
                 ambientParticles.update();
                 lightBeams.update();
+                weather.update();
                 return;
             }
 
@@ -1513,6 +1516,7 @@ public class GamePanel {
     public void playSE(int i) {
         audio.playSE(i);
     }
+    public void playSE(int i, float gain, float pitch) { audio.playSE(i, gain, pitch); }
     public void startDialogueTyping() {
         audio.startDialogueTyping();
     }

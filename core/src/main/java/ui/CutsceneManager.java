@@ -38,13 +38,6 @@ public class CutsceneManager {
     int y;
     String endCredit;
 
-    // Ending scene rain effect (screen-space particles)
-    private static final int RAIN_COUNT = 120;
-    private final float[] rX     = new float[RAIN_COUNT];
-    private final float[] rY     = new float[RAIN_COUNT];
-    private final float[] rSpeed = new float[RAIN_COUNT];
-    private final float[] rLen   = new float[RAIN_COUNT];
-    private boolean rainInitialized = false;
     private final java.util.Random rng = new java.util.Random();
 
     // Section header names for gold-coloured credit titles
@@ -411,7 +404,7 @@ public class CutsceneManager {
                 alpha = 1f;
             }
             drawBlackBackground(alpha);
-            if (alpha > 0.2f) updateAndDrawRain(alpha);
+            if (alpha > 0.2f) gp.weather.drawCurtain(g2, alpha);
 
             if ( alpha == 1f ) {
                 alpha = 0;
@@ -421,7 +414,7 @@ public class CutsceneManager {
         if ( scenePhase == 5 ) {
 
             drawBlackBackground(1f);
-            updateAndDrawRain(1f);
+            gp.weather.drawCurtain(g2, 1f);
 
             alpha += 0.005f;
             if ( alpha > 1f ) {
@@ -439,7 +432,7 @@ public class CutsceneManager {
         if ( scenePhase == 6 ) {
 
             drawBlackBackground(1f);
-            updateAndDrawRain(1f);
+            gp.weather.drawCurtain(g2, 1f);
 
             drawString(1f, 120f, gp.screenHeight / 2, "Echoes of the Heir", 40);
         
@@ -451,7 +444,7 @@ public class CutsceneManager {
         if ( scenePhase == 7 ) {
 
             drawBlackBackground(1f);
-            updateAndDrawRain(1f);
+            gp.weather.drawCurtain(g2, 1f);
 
             y = gp.screenHeight / 2;
             drawString(1f, 38f, y, endCredit, 40);
@@ -464,7 +457,7 @@ public class CutsceneManager {
         if ( scenePhase == 8 ) {
 
             drawBlackBackground(1f);
-            updateAndDrawRain(1f);
+            gp.weather.drawCurtain(g2, 1f);
 
             y--;    
             drawString(1f, 38f, y, endCredit, 40);
@@ -476,7 +469,7 @@ public class CutsceneManager {
         if ( scenePhase == 9 ) {
 
             drawBlackBackground(1f);
-            updateAndDrawRain(1f);
+            gp.weather.drawCurtain(g2, 1f);
 
             drawString(1f, 120f, gp.screenHeight / 2, "Echoes of the Heir", 40);
 
@@ -493,34 +486,6 @@ public class CutsceneManager {
         }
 
     }
-    private void initRain() {
-        for (int i = 0; i < RAIN_COUNT; i++) resetDrop(i, true);
-        rainInitialized = true;
-    }
-
-    private void resetDrop(int i, boolean randomY) {
-        rX[i]     = rng.nextFloat() * gp.screenWidth;
-        rY[i]     = randomY ? rng.nextFloat() * gp.screenHeight : -(rng.nextFloat() * 40 + 10);
-        rSpeed[i] = 8 + rng.nextFloat() * 7;
-        rLen[i]   = 6 + rng.nextFloat() * 8;
-    }
-
-    private void updateAndDrawRain(float overallAlpha) {
-        if (!rainInitialized) initRain();
-        g2.setAlpha(0.45f * overallAlpha);
-        g2.setColor(new Color(180, 210, 255));
-        g2.setStroke(new Stroke(1f));
-        for (int i = 0; i < RAIN_COUNT; i++) {
-            rY[i] += rSpeed[i];
-            rX[i] -= 1.2f;
-            if (rY[i] > gp.screenHeight + 20 || rX[i] < -20) resetDrop(i, false);
-            g2.drawLine((int) rX[i], (int) rY[i],
-                        (int)(rX[i] + 2), (int)(rY[i] + rLen[i]));
-        }
-        g2.setAlpha(1f);
-        g2.setStroke(new Stroke(1f));
-    }
-
     private boolean isSectionHeader(String line) {
         return CREDIT_HEADERS.contains(line.trim());
     }

@@ -42,8 +42,8 @@ public class Sound {
         return pitch;
     }
 
-    private final String[] soundPath = new String[30];
-    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[30];
+    private final String[] soundPath = new String[40];
+    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[40];
 
     private Music currentMusic;     // active streamed track (if the current slot is a music slot)
     private int   currentSfxSlot = -1; // active SFX slot (for play())
@@ -70,6 +70,25 @@ public class Sound {
         soundPath[14] = "res/sound/Arrow.wav";
         soundPath[15] = "res/sound/piano_soundtrack/Music Box 1.wav";
         soundPath[16] = "res/sound/Dialogue.mp3";
+        soundPath[17] = "res/sound/combat/hit_light.wav";
+        soundPath[18] = "res/sound/combat/hit_heavy.wav";
+        soundPath[19] = "res/sound/combat/kill.wav";
+        soundPath[20] = "res/sound/combat/splat.wav";
+        soundPath[21] = "res/sound/combat/metal.wav";
+        soundPath[22] = "res/sound/combat/wood.wav";
+        soundPath[23] = "res/sound/combat/ice.wav";
+        soundPath[24] = "res/sound/combat/ghost.wav";
+        soundPath[25] = "res/sound/combat/swing_heavy.wav";
+        soundPath[26] = "res/sound/combat/dash.wav";
+        soundPath[27] = "res/sound/combat/spin.wav";
+        soundPath[28] = "res/sound/combat/cut.wav";
+        soundPath[29] = "res/sound/combat/charged.wav";
+        soundPath[30] = "res/sound/combat/dodge.wav";
+        soundPath[31] = "res/sound/combat/warn.wav";
+        soundPath[32] = "res/sound/weather/rain.wav";
+        soundPath[33] = "res/sound/weather/rain_inside.wav";
+        soundPath[34] = "res/sound/weather/thunder.wav";
+        soundPath[35] = "res/sound/weather/wind.wav";
         checkVolume();
     }
 
@@ -133,6 +152,63 @@ public class Sound {
             if (pitch != 1f) sfxCache[currentSfxSlot].setPitch(id, pitch);
         }
     }
+
+    /** Several blows at the same moment are one sound, not one many times as loud. */
+    private static final long SAME_MOMENT = 40_000_000L;
+    private final long[] lastStart = new long[soundPath.length];
+    private boolean combatLoaded = false;
+
+    /** Play a short sound at its own volume and pitch (1 = as it is), each time a tiny bit different. */
+    public void playEffect(int slot, float gain, float pitch) {
+        if (Gdx.audio == null || slot < 0 || slot >= soundPath.length) return;
+        if (!combatLoaded) {                                    // all at once, so that the first hit is not late
+            combatLoaded = true;
+            for (int i = SFX.HIT_LIGHT; i <= SFX.WARN; i++) effect(i);
+        }
+        long now = System.nanoTime();
+        if (lastStart[slot] != 0 && now - lastStart[slot] < SAME_MOMENT) return;
+        com.badlogic.gdx.audio.Sound sound = effect(slot);
+        float loud = Math.min(1f, linearVolume() * gain);
+        if (sound == null || loud <= 0f) return;
+        lastStart[slot] = now;
+        sound.play(loud, Math.max(0.5f, Math.min(2f, pitch * (0.95f + (float) Math.random() * 0.1f))), 0f);
+    }
+
+    private final long[] ambience = new long[soundPath.length]; // what is going round, 0 = nothing
+    private final float[] ambienceGain = new float[soundPath.length], ambiencePitch = new float[soundPath.length];
+
+    /** Call often: keep a sound going round at this volume and pitch, and stop it at 0. */
+    public void ambience(int slot, float gain, float pitch) {
+        if (Gdx.audio == null) return;
+        float loud = Math.min(1f, linearVolume() * gain);
+        boolean on = loud > 0.004f;
+        if (!on && ambience[slot] == 0) return;
+        com.badlogic.gdx.audio.Sound sound = effect(slot);
+        if (sound == null) return;
+        if (!on) {
+            sound.stop();
+            ambience[slot] = 0;
+        } else if (ambience[slot] == 0) {
+            long id = sound.loop(loud);
+            ambience[slot] = id == -1 ? 0 : id; // -1: no room right now, try again
+            ambienceGain[slot] = loud;
+            ambiencePitch[slot] = 1f;
+        } else {
+            if (Math.abs(ambienceGain[slot] - loud) > 0.002f) sound.setVolume(ambience[slot], ambienceGain[slot] = loud);
+            if (Math.abs(ambiencePitch[slot] - pitch) > 0.004f) sound.setPitch(ambience[slot], ambiencePitch[slot] = pitch);
+        }
+    }
+
+    private com.badlogic.gdx.audio.Sound effect(int slot) {
+        if (sfxCache[slot] == null && !missing[slot]) {
+            FileHandle fh = handle(slot);
+            try { if (fh != null) sfxCache[slot] = Gdx.audio.newSound(fh); }
+            catch (RuntimeException e) { System.out.println("Sound: failed to load " + soundPath[slot] + ": " + e.getMessage()); }
+            missing[slot] = sfxCache[slot] == null;
+        }
+        return sfxCache[slot];
+    }
+    private final boolean[] missing = new boolean[soundPath.length];
 
     public void loop() {
         loopCurrent = true;

@@ -5,6 +5,7 @@ import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -294,6 +295,7 @@ public class NPCFactory {
         String portrait = def.props.get("portrait");
         if (portrait != null && !portrait.isBlank()) npc.portraitPath = portrait;
         if (!def.greetings.isEmpty()) npc.greetings = def.greetings.toArray(new String[0]);
+        npc.reactions = def.reactions;
 
         // lightRadius / lightColor: make this NPC emit light so it beckons the player in dark areas.
         // Mirrors MapObjectLoader's Tiled "lightRadius"/"lightColor" NPC properties, but data-driven from npcs.json.
@@ -433,6 +435,7 @@ public class NPCFactory {
         LinkedHashMap<String, ArrayList<String>> dialogues = new LinkedHashMap<>();
         ArrayList<StateDef> states = new ArrayList<>();
         ArrayList<String> greetings = new ArrayList<>();
+        Map<String, String[]> reactions = new HashMap<>();
         ShopDef shop = null;
     }
 
@@ -571,12 +574,26 @@ public class NPCFactory {
         json = extractIntArrayProp(json, "walkFramesPerRow", def.props);
         json = extractIntArrayProp(json, "idleFramesPerRow", def.props);
 
+        // "reactions": { "night": [ "...", "..." ], "hurt": [ ... ] }, what is said in passing at such times
+        int reIdx = json.indexOf("\"reactions\""), reStart = reIdx < 0 ? -1 : json.indexOf('{', reIdx);
+        int reEnd = reStart < 0 ? -1 : findMatchingBrace(json, reStart);
+        if (reEnd > 0) {
+            String all = json.substring(reStart + 1, reEnd);
+            for (int at = all.indexOf('['); at >= 0; ) {
+                int end = findMatchingBracket(all, at), from = all.lastIndexOf(']', at) + 1;
+                if (end < 0) break;
+                List<String> when = strings(all.substring(from, at)), lines = strings(all.substring(at, end));
+                if (!when.isEmpty() && !lines.isEmpty()) def.reactions.put(when.get(0), lines.toArray(new String[0]));
+                at = all.indexOf('[', end);
+            }
+            json = json.substring(0, reIdx) + json.substring(reEnd + 1);
+        }
+
         // "greetings": [ "...", "..." ], things said in passing
         int grIdx = json.indexOf("\"greetings\""), grStart = grIdx < 0 ? -1 : json.indexOf('[', grIdx);
         int grEnd = grStart < 0 ? -1 : findMatchingBracket(json, grStart);
         if (grEnd > 0) {
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json.substring(grStart, grEnd));
-            while (m.find()) def.greetings.add(m.group(1).replace("\\\"", "\"").replace("\\n", "\n"));
+            def.greetings.addAll(strings(json.substring(grStart, grEnd)));
             json = json.substring(0, grIdx) + json.substring(grEnd + 1);
         }
 
@@ -874,6 +891,13 @@ public class NPCFactory {
             else if (c == ']') { depth--; if (depth == 0) return i; }
         }
         return -1;
+    }
+
+    private static List<String> strings(String json) {
+        List<String> found = new ArrayList<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(json);
+        while (m.find()) found.add(m.group(1).replace("\\\"", "\"").replace("\\n", "\n"));
+        return found;
     }
 
     /** Find the closing quote, handling escaped quotes with backslash. */

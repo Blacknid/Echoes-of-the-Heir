@@ -6,7 +6,7 @@
   { "id": "SOUL_REAPER",    "name": "Soul Reaper",      "description": "Killing enemies restores 1 HP",  "cost": 2, "col": 4, "row": 0, "requires": "VOID_SNARE" },
   { "id": "BERSERKER_FURY", "name": "Berserker Fury",   "description": "Below 30% HP: +50% melee damage","cost": 3, "col": 5, "row": 0, "requires": "SOUL_REAPER" },
 
-  { "id": "WINDSTEP",       "name": "Windstep",         "description": "Unlock Dodge Roll",              "cost": 1, "col": 0, "row": 1, "requires": null },
+  { "id": "WINDSTEP",       "name": "Windstep",         "description": "Unlock Dodge Roll, Dash Attack", "cost": 1, "col": 0, "row": 1, "requires": null },
   { "id": "PHASE_TUNING",   "name": "Phase Tuning",     "description": "Blink cooldown reduced",         "cost": 1, "col": 1, "row": 1, "requires": "WINDSTEP" },
   { "id": "OVERDRIVE",      "name": "Overdrive",        "description": "Buff: speed and melee damage",   "cost": 2, "col": 2, "row": 1, "requires": "PHASE_TUNING" },
   { "id": "QUICK_RECOVERY", "name": "Quick Recovery",   "description": "Halve dodge cooldown, +1 speed", "cost": 2, "col": 3, "row": 1, "requires": "OVERDRIVE" },

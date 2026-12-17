@@ -34,6 +34,12 @@ public class AudioManager {
         se.play();
     }
 
+    /** A short sound with its own volume (1 = full) and pitch (1 = as it is). */
+    public void playSE(int index, float gain, float pitch) { se.playEffect(index, gain, pitch); }
+
+    /** Call often: keep a sound going round at this volume (1 = full) and pitch, and stop it at 0. */
+    public void ambience(int index, float gain, float pitch) { se.ambience(index, gain, pitch); }
+
     /** Start looping the dialogue typing sound. No-op if it's already playing. */
     public void startDialogueTyping() {
         if (dialogueTypingActive) return;

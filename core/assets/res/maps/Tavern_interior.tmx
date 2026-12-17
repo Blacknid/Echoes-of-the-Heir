@@ -3,7 +3,7 @@
  <properties>
   <property name="ambientLight" type="float" value="0"/>
   <property name="particles" value="dust"/>
-  <property name="weather" value="CLEAR"/>
+  <property name="weather" value="INDOORS"/>
   <property name="weatherCycle" type="bool" value="false"/>
  </properties>
  <tileset firstgid="1" name="Walls_interior" tilewidth="32" tileheight="32" tilecount="180" columns="10">

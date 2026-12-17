@@ -591,6 +591,14 @@ public class GdxRenderer {
         batch.disableBlending();
     }
 
+    /** The same, but emptied first, and what is drawn lies over what is there already. */
+    public void beginOffscreenEmpty(com.badlogic.gdx.graphics.glutils.FrameBuffer target) {
+        beginOffscreen(target);
+        batch.enableBlending();
+        Gdx.gl.glClearColor(0f, 0f, 0f, 0f);
+        Gdx.gl.glClear(com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT);
+    }
+
     public void endOffscreen(com.badlogic.gdx.graphics.glutils.FrameBuffer target) {
         flush();
         batch.enableBlending();

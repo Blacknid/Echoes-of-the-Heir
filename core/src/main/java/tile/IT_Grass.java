@@ -60,8 +60,9 @@ public class IT_Grass extends interactiveTile {
         // Idle wind sway
         phase1 += speed1;
         phase2 += speed2;
-        angle1 = (float) Math.sin(phase1) * MAX_SWAY;
-        angle2 = (float) Math.sin(phase2) * MAX_SWAY;
+        float lean = gp.weather.lean(worldX, worldY) * 0.7f; // in the rain the wind bends it
+        angle1 = (float) Math.sin(phase1) * MAX_SWAY + lean;
+        angle2 = (float) Math.sin(phase2) * MAX_SWAY + lean * 0.8f;
 
         // Detect player hitbox overlap with this tile's area
         Rect p = gp.player.solidArea;

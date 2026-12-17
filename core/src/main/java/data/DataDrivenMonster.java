@@ -71,6 +71,7 @@ public class DataDrivenMonster extends Entity {
         this.rootOnContactDuration = template.rootOnContactDuration;
         this.phasing = template.phasing;
         this.lightSource = template.lightSource;
+        this.hitSound = template.hitSound;
         this.lightRadius = template.lightRadius;
         this.lightColor = template.lightColor;
         this.phasingCycleDuration = template.phasingCycleDuration;

@@ -29,6 +29,10 @@ final class NpcHints {
     /** Seconds: how long a greeting stays, and how long somebody is quiet after one. */
     private static final double SAYS_FOR = 3.2, QUIET_FOR = 45, LETTERS = 32;
 
+    /** The words of "reactions" in npcs.json. */
+    private static final String SWING = "swing", HURT = "hurt", NIGHT = "night", RAIN = "rain", TREE = "withered_tree", PHANTOM = "phantom";
+    private static final double SWING_QUIET = 10, NEWS_QUIET = 7;
+
     private final GamePanel gp;
     private final PixelUi px = new PixelUi(T);
 
@@ -36,6 +40,9 @@ final class NpcHints {
     private String words = "";
     private double said;
     private final Map<Entity, Double> quietUntil = new WeakHashMap<>();
+    private final Map<Entity, String> lastSaid = new WeakHashMap<>();  // about what
+    private final java.util.Set<String> toldNews = new java.util.HashSet<>(); // "who:what", each once a game
+    private double swingQuietUntil;
     private final Map<Entity, QuestManager.Mark> marks = new WeakHashMap<>();
     private double marksFrom = -1;
 
@@ -128,17 +135,60 @@ final class NpcHints {
     // ── A word in passing ────────────────────────────────────────────────────
 
     private void listen(double now, Entity target) {
+        if (gp.player.attacking && now > swingQuietUntil && startle(now)) return;
         if (speaker != null && (now - said > SAYS_FOR || !near(speaker, 5) || !stillThere(speaker))) speaker = null;
         if (speaker != null) return;
         for (Entity n : gp.npc) {
             if (!(n instanceof NPC_Generic g) || g.greetings == null || g.greetings.length == 0 || n == target || !near(n, 3)) continue;
-            if (quietUntil.getOrDefault(n, 0.0) > now) continue;
-            quietUntil.put(n, now + QUIET_FOR);
-            speaker = n;
-            words = g.greetings[(int) (Math.random() * g.greetings.length)];
-            said = now;
+            String about = subject(g);
+            // Something new may be said soon after a greeting, the same things only now and then.
+            double quiet = quietUntil.getOrDefault(n, 0.0);
+            if (isNews(about) && !about.equals(lastSaid.get(n))) quiet -= QUIET_FOR - NEWS_QUIET;
+            if (quiet > now) continue;
+            if (about.equals(TREE) || about.equals(PHANTOM)) toldNews.add(g.name + ":" + about);
+            say(g, about, about.isEmpty() ? g.greetings : g.reactions.get(about), now);
             return;
         }
+    }
+
+    private void say(NPC_Generic g, String about, String[] lines, double now) {
+        quietUntil.put(g, now + QUIET_FOR);
+        lastSaid.put(g, about);
+        speaker = g;
+        words = lines[(int) (Math.random() * lines.length)];
+        said = now;
+    }
+
+    private static boolean isNews(String about) { return about.equals(HURT) || about.equals(TREE) || about.equals(PHANTOM); }
+
+    /** What somebody has on their mind: your wounds, then what you did, then the night and the rain. Empty for a plain greeting. */
+    private String subject(NPC_Generic g) {
+        if (!gp.boss1Defeated && !gp.boss2Defeated) toldNews.clear(); // another game
+        if (g.reactions.isEmpty()) return "";
+        if (gp.player.life * 5 <= gp.player.maxLife * 2 && g.reactions.containsKey(HURT)) return HURT;
+        if (gp.boss2Defeated && isNewsTo(g, PHANTOM)) return PHANTOM;
+        if (gp.boss1Defeated && isNewsTo(g, TREE)) return TREE;
+        boolean greets = Math.random() < 0.3;       // not the weather every single time
+        if (!greets && gp.eManager.isNight() && g.reactions.containsKey(NIGHT)) return NIGHT;
+        if (!greets && gp.eManager.isRainy() && g.reactions.containsKey(RAIN)) return RAIN;
+        return "";
+    }
+
+    private boolean isNewsTo(NPC_Generic g, String what) { return g.reactions.containsKey(what) && !toldNews.contains(g.name + ":" + what); }
+
+    /** Swinging a sword next to people who have nothing to do with it. */
+    private boolean startle(double now) {
+        for (Entity m : gp.monster) if (m != null && m.alive && !m.dying && near(m, 8)) return false;
+        for (Entity n : gp.npc) {
+            if (!(n instanceof NPC_Generic g) || !g.reactions.containsKey(SWING) || !near(n, 2)) continue;
+            swingQuietUntil = now + SWING_QUIET;
+            g.hop();
+            double quiet = quietUntil.getOrDefault(n, 0.0);
+            say(g, SWING, g.reactions.get(SWING), now);
+            quietUntil.put(n, quiet);                // a fright is no greeting
+            return true;
+        }
+        return false;
     }
 
     private boolean near(Entity n, int tiles) {

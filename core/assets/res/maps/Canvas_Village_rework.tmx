@@ -9,7 +9,7 @@
   <property name="nightColor" value="#16235a"/>
   <property name="nightDarkness" type="float" value="0.72"/>
   <property name="particles" value="pollen, petals"/>
-  <property name="weather" value="CLEAR"/>
+  <property name="weather" value="SHOWERS"/>
   <property name="weatherCycle" type="bool" value="true"/>
  </properties>
  <tileset firstgid="1" name="fence" tilewidth="32" tileheight="32" tilecount="64" columns="8">

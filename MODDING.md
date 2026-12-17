@@ -71,18 +71,25 @@ and it can be dodged. Monsters with `aiBehavior` `melee_chase` or `pack_hunter` 
 | `hurtSheet` + `hurtFrames`, `deathSheet` + `deathFrames` | pictures for being hit and dying |
 | `poseRows` | order of the rows in those sheets, e.g. `"down,up,left,right"` |
 
+Any monster can have a `hitSound`, what a blow on it sounds like: `splat`, `metal`, `wood`, `ice` or `ghost`. The sounds
+are the files in `res/sound/combat`, replace them with your own `.wav` under the same name.
+
 #### Weapon traits
 
 For items of type `sword`, all optional: `swingSpeed`, `swingReach` and `swingWalk` (walking speed while
 swinging) in percent; `piercing` (heavy hits ignore armour), `staggers` (every hit stops an attack),
-`burning` (sets monsters on fire) and `shadowStrike` (a shadow repeats the third hit and dash strikes),
+`burning` (sets monsters on fire) and `shadowStrike` (a shadow repeats the third hit, the dash attack and the spin),
 each `true` or left out. The weapon's picture is 32x32 and points to the upper right.
 
 #### People
 
-Optional fields of an NPC: `greetings` (a list of short lines, said when the player walks past), `lightRadius`
+Optional fields of an NPC: `greetings` (a list of short lines, said when the player walks past), `reactions`, `lightRadius`
 in tiles (2 if left out, 0 for no light) and `lightColor` such as `"#FFC878"`. Without a `portrait` the
 dialogue shows the NPC's own picture. The marks over their heads follow from the quests.
+
+`reactions` are lines for special moments, for example `"reactions": { "night": ["Good night!"], "hurt": ["You need rest."] }`:
+`hurt` (the player has 40% life or less), `withered_tree` and `phantom` (that boss is beaten, said once), `night` and
+`rain` (outdoors), and `swing` (the player swings a weapon next to them and there is no monster around).
 
 #### Bosses
 
@@ -198,3 +205,18 @@ other content type and hook extends the same three seams:
 **Never** add an alias in `mod.JavaBridge` or a registry hook for a sealed subsystem, and when adding
 a new gameplay field that must not be reachable, add it to `SEALED_FIELDS` in `mod.SecurityGate`.
 `SecurityGate` is the single source of truth for the seal — all four enforcement points live there.
+
+## Weather
+
+The map property `weather` in Tiled says what falls on a map:
+
+| Value | Meaning |
+|---|---|
+| `CLEAR` | always dry (also without the property) |
+| `SHOWERS` | dry for 4 to 7 minutes, then 1.5 to 2.5 minutes of rain or sometimes a storm |
+| `INDOORS` | dry, but you hear those showers dully from outside |
+| `RAIN`, `STORM`, `SNOW` | always that |
+
+Puddles appear by themselves on tile layers whose name starts with `Ground` or `Mud` or contains `Dirt`,
+and drops make rings on layers whose name starts with `Water`. The sounds are in `core/assets/res/sound/weather`;
+the two rain sounds go round and round, so their end must fit their beginning.

@@ -9,7 +9,7 @@ package entity;
  * @param piercing a heavy hit ignores armour ("piercing")
  * @param heavy    every hit throws a monster out of its attack, even a steady one ("staggers")
  * @param burning  hits set monsters on fire ("burning")
- * @param shadow   the third hit and a strike out of a dash are repeated by a shadow ("shadowStrike")
+ * @param shadow   the third hit, the cut out of a dash and the spin are repeated by a shadow ("shadowStrike")
  */
 public record WeaponTraits(int speed, int reach, int walk, boolean piercing, boolean heavy, boolean burning, boolean shadow) {
 

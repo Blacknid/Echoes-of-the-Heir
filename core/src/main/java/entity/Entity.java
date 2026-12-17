@@ -48,6 +48,8 @@ public class Entity {
     public boolean alive = true;
     public boolean dying = false;
     boolean hpBarOn = false;
+    /** What a blow on it sounds like, see {@link audio.SFX#material}. */
+    public int hitSound = -1;
 
     // ── Remote-driven movement (multiplayer mob puppets) ──────────────────────────────────────
     /**
@@ -903,6 +905,11 @@ public class Entity {
                 int col = getCenterX() / gp.tileSize;
                 int row = (worldY + gp.tileSize - 1) / gp.tileSize; // feet row
                 int tileType = gp.tileM.getTileType(col, row);
+                int feetX = getCenterX(), feetY = worldY + gp.tileSize - 6;
+                if (gp.weather.inPuddle(feetX, feetY)) {
+                    tileType = environment.TileParticleEmitter.TILE_WATER;
+                    gp.weather.step(feetX, feetY);
+                }
                 gp.tileParticleEmitter.emit(worldX, worldY, tileType, direction);
             }
         } else {
@@ -1115,6 +1122,7 @@ public class Entity {
             // Safe guard against null images
             if (currentSprite != null) {
                 g2.drawImage(currentSprite, drawX, drawY, drawW, drawH);
+                remember(currentSprite, drawX, drawY, drawW, drawH);
             }
 
             // ATTACK TELEGRAPH: tint sprite red when about to attack.
@@ -1135,6 +1143,18 @@ public class Entity {
 
             g2.setAlpha(1F);
         }
+    }
+
+    /** What was drawn last and where in the world (game pixels), for the mirror of a puddle. */
+    public Sprite shown;
+    public int shownX, shownY, shownW, shownH;
+
+    protected void remember(Sprite s, int screenX, int screenY, int w, int h) {
+        shown = s;
+        shownX = screenX + gp.getCamWorldX() - gp.player.screenX;
+        shownY = screenY + gp.getCamWorldY() - gp.player.screenY;
+        shownW = w;
+        shownH = h;
     }
 
     private float hpShown = -1f; // runs after the real value, so that you see what a hit took

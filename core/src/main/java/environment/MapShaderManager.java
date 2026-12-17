@@ -10,7 +10,7 @@ import main.GamePanel;
 
 /**
  * Provides shader-like visual effects for the map using Java2D.
- * Effects: water shimmer/waves, ambient floating particles, vignette, color grading.
+ * Effects: water shimmer/waves, vignette, color grading. Rain and snow are in {@link Weather}.
  */
 public class MapShaderManager {
 
@@ -64,31 +64,6 @@ public class MapShaderManager {
     private float windX = 0.3f;
     private float windY = -0.1f;
 
-    private float windStrength = -2.0f;
-    private float windGustTarget = -2.0f;
-    private int   windGustTimer  = 0;
-
-    private static final int MAX_RAIN = 220;
-    private float[] rainX, rainY, rainSpeed, rainAlpha, rainLength;
-
-    private static final int MAX_SPLASHES = 80;
-    private float[] splashX, splashY, splashRadius, splashAlpha;
-    private boolean[] splashAlive;
-
-    private static final int MAX_SNOW = 120;
-    private float[] snowX, snowY, snowSpeed, snowSize, snowDrift, snowAlpha;
-
-    private int stormFlashTimer = 0;
-    private int nextFlashIn = 0;
-
-    private static final Color RAIN_TINT  = new Color(40, 80, 160, 12);
-    private static final Color STORM_TINT = new Color(30, 60, 140, 18);
-    private static final Color SNOW_TINT  = new Color(180, 210, 240, 8);
-    private static final Color RAIN_DROP_COLOR      = new Color(200, 225, 255);
-    private static final Color RAIN_DROP_TAIL_COLOR = new Color(150, 190, 240);
-    private static final Color RAIN_SPLASH_COLOR    = new Color(180, 215, 255);
-    private static final Color SNOW_FLAKE_COLOR = new Color(240, 245, 255);
-
     public MapShaderManager(GamePanel gp) {
         this.gp = gp;
     }
@@ -97,7 +72,6 @@ public class MapShaderManager {
         initWaterShimmer();
         createVignette();
         initParticles();
-        initWeather();
         warmOverlay = new Color(255, 220, 160, 7);
     }
 
@@ -270,233 +244,6 @@ public class MapShaderManager {
         tick++;
         // NOTE: updateParticles() removed, drawAmbientParticles() is disabled,
         // so particle computation was wasted CPU every frame.
-        updateWeather();
-    }
-
-    private void initWeather() {
-        rainX = new float[MAX_RAIN];
-        rainY = new float[MAX_RAIN];
-        rainSpeed = new float[MAX_RAIN];
-        rainAlpha = new float[MAX_RAIN];
-        rainLength = new float[MAX_RAIN];
-        for (int i = 0; i < MAX_RAIN; i++) resetRaindrop(i, true);
-
-        splashX      = new float[MAX_SPLASHES];
-        splashY      = new float[MAX_SPLASHES];
-        splashRadius = new float[MAX_SPLASHES];
-        splashAlpha  = new float[MAX_SPLASHES];
-        splashAlive  = new boolean[MAX_SPLASHES];
-
-        snowX = new float[MAX_SNOW];
-        snowY = new float[MAX_SNOW];
-        snowSpeed = new float[MAX_SNOW];
-        snowSize = new float[MAX_SNOW];
-        snowDrift = new float[MAX_SNOW];
-        snowAlpha = new float[MAX_SNOW];
-        for (int i = 0; i < MAX_SNOW; i++) resetSnowflake(i, true);
-
-        nextFlashIn = 300 + random.nextInt(300);
-    }
-
-    private void resetRaindrop(int i, boolean randomY) {
-        // World-space spawn: positions relative to current camera view
-        float camWX = (gp.player != null) ? gp.getCamWorldX() - gp.player.getCamScreenX() : 0f;
-        float camWY = (gp.player != null) ? gp.getCamWorldY() - gp.player.getCamScreenY() : 0f;
-        rainX[i] = camWX + random.nextFloat() * (gp.screenWidth + 120) - 60;
-        rainY[i] = randomY ? camWY + random.nextFloat() * gp.screenHeight
-                           : camWY - random.nextFloat() * 40;
-        rainSpeed[i]  = 16 + random.nextFloat() * 6;
-        rainAlpha[i]  = 0.30f + random.nextFloat() * 0.40f;
-        rainLength[i] = 14 + random.nextFloat() * 8;
-    }
-
-    private void resetSnowflake(int i, boolean randomY) {
-        // World-space spawn: positions relative to current camera view
-        float camWX = (gp.player != null) ? gp.getCamWorldX() - gp.player.getCamScreenX() : 0f;
-        float camWY = (gp.player != null) ? gp.getCamWorldY() - gp.player.getCamScreenY() : 0f;
-        snowX[i] = camWX + random.nextFloat() * (gp.screenWidth + 80) - 40;
-        snowY[i] = randomY ? camWY + random.nextFloat() * gp.screenHeight
-                           : camWY - random.nextFloat() * 30;
-        snowSpeed[i] = 1 + random.nextFloat() * 2;
-        snowSize[i] = 2 + random.nextFloat() * 3;
-        snowDrift[i] = random.nextFloat() * 6.28f; // random phase
-        snowAlpha[i] = 0.3f + random.nextFloat() * 0.5f;
-    }
-
-    private void updateWeather() {
-        if (gp.eManager == null) return;
-        int ws = gp.eManager.weatherState;
-        float intensity = gp.eManager.weatherIntensity;
-        if (intensity <= 0.001f) return;
-
-        // Camera top-left in world space, used for screen-space bounds check only
-        float camWX = (gp.player != null) ? gp.getCamWorldX() - gp.player.getCamScreenX() : 0f;
-        float camWY = (gp.player != null) ? gp.getCamWorldY() - gp.player.getCamScreenY() : 0f;
-
-        if (ws == EnvironmentManager.WEATHER_RAIN || ws == EnvironmentManager.WEATHER_STORM) {
-            int active = (int)(MAX_RAIN * intensity);
-            // 3-tier LOD: full / half / quarter based on FPS
-            if (gp.currentFPS > 0 && gp.currentFPS < 30) active = active / 4;
-            else if (gp.currentFPS > 0 && gp.currentFPS < 45) active = active / 2;
-
-            // Wind gust: smoothly shift rain angle every 3-7 seconds
-            if (--windGustTimer <= 0) {
-                windGustTarget = -(1.5f + random.nextFloat() * 2.0f); // -1.5 to -3.5 px/frame
-                if (random.nextFloat() < 0.15f) windGustTarget *= -0.4f; // rare rightward gust
-                windGustTimer = 180 + random.nextInt(240);
-            }
-            windStrength += (windGustTarget - windStrength) * 0.025f;
-            // Single batch sway offset computed once per tick (replaces per-drop fastSin)
-            float batchSway = fastSin(tick * 0.04) * 0.3f;
-
-            for (int i = 0; i < active; i++) {
-                // Physics entirely in world space
-                rainY[i] += rainSpeed[i];
-                rainX[i] += windStrength + batchSway;
-                // Bounds check using derived screen position
-                float sx = rainX[i] - camWX;
-                float sy = rainY[i] - camWY;
-                if (sy > gp.screenHeight + 20 || sx < -80 || sx > gp.screenWidth + 80) {
-                    if (sy > gp.screenHeight - 30 && sx >= 0 && sx <= gp.screenWidth) {
-                        spawnSplash(rainX[i], rainY[i]);
-                    }
-                    resetRaindrop(i, false);
-                }
-            }
-            // Storm: lightning flash timer
-            if (ws == EnvironmentManager.WEATHER_STORM) {
-                if (stormFlashTimer > 0) stormFlashTimer--;
-                nextFlashIn--;
-                if (nextFlashIn <= 0) {
-                    stormFlashTimer = 4;
-                    nextFlashIn = 300 + random.nextInt(300);
-                }
-            }
-        }
-
-        if (ws == EnvironmentManager.WEATHER_SNOW) {
-            int active = (int)(MAX_SNOW * intensity);
-            if (gp.currentFPS > 0 && gp.currentFPS < 30) active = active / 4;
-            else if (gp.currentFPS > 0 && gp.currentFPS < 45) active = active / 2;
-            for (int i = 0; i < active; i++) {
-                // Physics entirely in world space
-                snowY[i] += snowSpeed[i];
-                snowX[i] += fastSin(tick * 0.03 + snowDrift[i]) * 0.8f;
-                // Bounds check using derived screen position
-                float sx = snowX[i] - camWX;
-                float sy = snowY[i] - camWY;
-                if (sy > gp.screenHeight + 10 || sx < -40 || sx > gp.screenWidth + 40) {
-                    resetSnowflake(i, false);
-                }
-            }
-        }
-
-        // Update splashes
-        for (int i = 0; i < MAX_SPLASHES; i++) {
-            if (!splashAlive[i]) continue;
-            splashRadius[i] += 0.9f;
-            splashAlpha[i]  *= 0.87f;
-            if (splashAlpha[i] < 0.02f) splashAlive[i] = false;
-        }
-    }
-
-    private void spawnSplash(float wx, float wy) {
-        for (int i = 0; i < MAX_SPLASHES; i++) {
-            if (!splashAlive[i]) {
-                splashX[i]      = wx;
-                splashY[i]      = wy;
-                splashRadius[i] = 1f;
-                splashAlpha[i]  = 0.55f + random.nextFloat() * 0.25f;
-                splashAlive[i]  = true;
-                return;
-            }
-        }
-    }
-
-    public void drawWeather(GdxRenderer g2) {
-        if (gp.eManager == null) return;
-        int ws = gp.eManager.weatherState;
-        float intensity = gp.eManager.weatherIntensity;
-        if (intensity <= 0.001f && stormFlashTimer <= 0) return;
-
-        // Storm lightning flash (bright white overlay)
-        if (ws == EnvironmentManager.WEATHER_STORM && stormFlashTimer > 0) {
-            float flashA = Math.min(1f, stormFlashTimer / 4f * 0.15f * intensity);
-            g2.setAlpha(clampAlpha(flashA));
-            g2.setColor(Color.WHITE);
-            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-        }
-
-        if (ws == EnvironmentManager.WEATHER_RAIN || ws == EnvironmentManager.WEATHER_STORM) {
-            // Rain drops as diagonal lines
-            int active = (int)(MAX_RAIN * intensity);
-            if (gp.currentFPS > 0 && gp.currentFPS < 30) active = active / 4;
-            else if (gp.currentFPS > 0 && gp.currentFPS < 45) active = active / 2;
-            float camWX = (gp.player != null) ? gp.getCamWorldX() - gp.player.getCamScreenX() : 0f;
-            float camWY = (gp.player != null) ? gp.getCamWorldY() - gp.player.getCamScreenY() : 0f;
-
-            // Draw tails (dimmer, slightly transparent)
-            g2.setAlpha(clampAlpha(Math.min(1f, 0.28f * intensity)));
-            g2.setColor(RAIN_DROP_TAIL_COLOR);
-            for (int i = 0; i < active; i++) {
-                int hx = (int)(rainX[i] - camWX);
-                int hy = (int)(rainY[i] - camWY);
-                float windAngle = (float) Math.atan2(windStrength, rainSpeed[i]);
-                int tx = hx - (int)(Math.sin(windAngle) * rainLength[i]);
-                int ty = hy - (int)(Math.cos(windAngle) * rainLength[i]);
-                g2.drawLine(hx, hy, tx, ty);
-            }
-
-            // Draw bright heads (small oval at leading tip)
-            g2.setAlpha(clampAlpha(Math.min(1f, 0.55f * intensity)));
-            g2.setColor(RAIN_DROP_COLOR);
-            for (int i = 0; i < active; i++) {
-                int hx = (int)(rainX[i] - camWX);
-                int hy = (int)(rainY[i] - camWY);
-                g2.fillOval(hx - 1, hy - 1, 2, 2);
-            }
-
-            // Draw splashes
-            g2.setColor(RAIN_SPLASH_COLOR);
-            for (int i = 0; i < MAX_SPLASHES; i++) {
-                if (!splashAlive[i]) continue;
-                int sx = (int)(splashX[i] - camWX);
-                int sy = (int)(splashY[i] - camWY);
-                int r  = (int) splashRadius[i];
-                if (r < 1) continue;
-                g2.setAlpha(clampAlpha(Math.min(1f, splashAlpha[i] * intensity)));
-                g2.drawOval(sx - r, sy - r / 3, r * 2, Math.max(1, r * 2 / 3));
-            }
-
-            // Overlay tint
-            Color tint = (ws == EnvironmentManager.WEATHER_STORM) ? STORM_TINT : RAIN_TINT;
-            g2.setAlpha(clampAlpha(Math.min(1f, intensity)));
-            g2.setColor(tint);
-            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-        }
-
-        if (ws == EnvironmentManager.WEATHER_SNOW) {
-            int active = (int)(MAX_SNOW * intensity);
-            if (gp.currentFPS > 0 && gp.currentFPS < 30) active = active / 4;
-            else if (gp.currentFPS > 0 && gp.currentFPS < 45) active = active / 2;
-            // Set composite + color ONCE before the loop, was 120 setComposite calls, now 1
-            float snowA = Math.min(1f, 0.5f * intensity);
-            g2.setAlpha(clampAlpha(snowA));
-            g2.setColor(SNOW_FLAKE_COLOR);
-            // Convert world coords to screen coords for drawing
-            float camWXs = (gp.player != null) ? gp.getCamWorldX() - gp.player.getCamScreenX() : 0f;
-            float camWYs = (gp.player != null) ? gp.getCamWorldY() - gp.player.getCamScreenY() : 0f;
-            for (int i = 0; i < active; i++) {
-                int sz = (int) snowSize[i];
-                g2.fillOval((int)(snowX[i] - camWXs), (int)(snowY[i] - camWYs), sz, sz);
-            }
-
-            // Overlay tint
-            g2.setAlpha(clampAlpha(Math.min(1f, intensity)));
-            g2.setColor(SNOW_TINT);
-            g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-        }
-
-        g2.setAlpha(1f);
+        gp.weather.update();
     }
 }

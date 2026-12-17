@@ -279,7 +279,7 @@ public class BOSS_WitheredTree extends Entity {
         // Dramatic screen shake
         gp.screenShake.shakeHeavy();
         gp.triggerHitstop(8);
-        gp.playSE(SFX.MONSTER_HIT);
+        gp.playSE(SFX.HIT_HEAVY, 1.5f, 0.65f);
 
         // Burst of particles in expanding ring
         int particleCount = (newPhase == 2) ? 32 : 24;
@@ -414,7 +414,7 @@ public class BOSS_WitheredTree extends Entity {
             hpBarOn = true;
             phaseNameTimer = 80;
             gp.screenShake.shakeLight();
-            gp.playSE(SFX.MONSTER_HIT);
+            gp.playSE(SFX.HIT_HEAVY, 1.2f, 0.75f);
             // Leaf burst to announce presence
             for (int i = 0; i < 12; i++) {
                 Particle p = gp.particlePool.get();
@@ -544,7 +544,7 @@ public class BOSS_WitheredTree extends Entity {
             defaultSpeed = speed;
             invincibleDuration = 8;
             gp.screenShake.shakeHeavy();
-            gp.playSE(SFX.MONSTER_HIT);
+            gp.playSE(SFX.HIT_HEAVY, 1.5f, 0.6f);
             for (int i = 0; i < 30; i++) {
                 Particle ep = gp.particlePool.get();
                 float angle = (float)(i * Math.PI * 2 / 30);
@@ -777,7 +777,7 @@ public class BOSS_WitheredTree extends Entity {
         if (stompTimer == 1) {
             gp.screenShake.shakeHeavy();
             gp.triggerHitstop(5);
-            gp.playSE(SFX.MONSTER_HIT);
+            gp.playSE(SFX.HIT_HEAVY, 1.6f, 0.6f);
             attackFrameIndex = ATTACK_HIT_FRAME;
             spawnSwingParticle();
 

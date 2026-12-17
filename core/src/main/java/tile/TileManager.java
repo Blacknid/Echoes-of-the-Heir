@@ -342,6 +342,11 @@ public class TileManager {
         System.out.println("Reflective tile cache: " + count + " tiles flagged");
     }
 
+    /** True if a collision shape touches this tile. */
+    public boolean isTileSolid(int col, int row) {
+        return tileSolid != null && col >= 0 && row >= 0 && col < tileSolid.length && row < tileSolid[0].length && tileSolid[col][row];
+    }
+
     public boolean isTileLit(int col, int row) {
         if (tileIsLit == null || col < 0 || col >= tileIsLit.length) return false;
         if (row < 0 || row >= tileIsLit[col].length) return false;

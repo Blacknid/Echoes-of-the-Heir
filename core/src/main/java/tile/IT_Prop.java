@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import entity.Entity;
+import gfx.Color;
 import gfx.GdxRenderer;
 import gfx.Sprite;
 import main.GamePanel;
@@ -99,11 +100,31 @@ public class IT_Prop extends interactiveTile {
     /** One sprite of a prop and the world position of its corner. */
     public interface Piece { void at(Sprite s, float worldX, float worldY); }
 
+    /** The colour of the leaves the wind takes from it, or null if it has none. */
+    public Color leafColor() {
+        return switch (variantId) {
+            case "Statue" -> null;
+            case "Yellow" -> YELLOW_LEAF;
+            case "Pin" -> PINE_LEAF;
+            case "Glow", "Glow2" -> GLOW_LEAF;
+            default -> GREEN_LEAF;
+        };
+    }
+
+    private static final Color GREEN_LEAF = new Color(104, 152, 66), YELLOW_LEAF = new Color(226, 178, 70),
+            PINE_LEAF = new Color(62, 108, 74), GLOW_LEAF = new Color(120, 190, 190);
+
     /** Everything this prop is made of, standing still, from back to front. */
     public void eachPiece(Piece out) {
         int size = gp.tileSize * variant.sizeInTiles();
+        if (assets.shadow != null) out.at(assets.shadow, anchorX(size), anchorY(size));
+        eachStandingPiece(out);
+    }
+
+    /** The same without the shadow on the ground. */
+    public void eachStandingPiece(Piece out) {
+        int size = gp.tileSize * variant.sizeInTiles();
         int x = anchorX(size), y = anchorY(size);
-        if (assets.shadow != null) out.at(assets.shadow, x, y);
         if (assets.trunk != null) out.at(assets.trunk, x, y);
         for (Sprite layer : assets.canopyLayers) if (layer != null) out.at(layer, x, y);
         if (assets.canopyBands == null) return;
@@ -344,7 +365,7 @@ public class IT_Prop extends interactiveTile {
         float layerPhase = drawPhase() + layerIndex * 1.7f;
         float speedMul = 1f + (layerIndex % 3) * 0.15f; // 1.0, 1.15, 1.3, 1.0, ...
         float swayDir = ((layerIndex % 2 == 0) ? 1f : -1f) * swayParityFlip;
-        return ease(layerPhase * speedMul) * swayPixels * swayDir;
+        return ease(layerPhase * speedMul) * swayPixels * swayDir + windPush(0.4f + layerIndex % 2 * 0.3f);
     }
 
     @Override
@@ -411,9 +432,15 @@ public class IT_Prop extends interactiveTile {
         }
     }
 
+    /** The wind of a rain shower pushes the canopy, the higher the further (0 = top, 1 = bottom). */
+    private float windPush(float down) {
+        if (leafColor() == null) return 0f;
+        return gp.weather.lean(worldX, worldY - gp.tileSize * 2) * (3.2f - 2.2f * down) * (float) gp.scale;
+    }
+
     private float bandSwayOffset(int b) {
         float swayDir = ((b % 2 == 0) ? 1f : -1f) * swayParityFlip;
-        return ease(drawPhase()) * swayPixels * swayDir;
+        return ease(drawPhase()) * swayPixels * swayDir + windPush(b / 2f);
     }
 
     // Sub-pixel offsets (smooth slide). Bands are cut at exact scaled boundaries on the art grid, so

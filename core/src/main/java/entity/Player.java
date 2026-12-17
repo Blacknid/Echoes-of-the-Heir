@@ -59,6 +59,13 @@ public class Player extends Entity {
     // Smooth camera: camScreenX/Y lerp toward the clamped target screenX/Y each tick
     private float camScreenX;
     private float camScreenY;
+    private float camRestX, camRestY;                            // the same without the lean below
+
+    // In a fight the camera leans a little towards the monsters and where the mouse aims.
+    private static final float LEAN_X = 58f, LEAN_Y = 40f, LEAN_PACE = 0.075f;
+    private static final int LEAN_TILES = 8;
+    private float leanGoalX, leanGoalY, leanX, leanY;
+    private boolean aimsByMouse;
 
     public float spawnFadeAlpha = 1.0f; // fades 0→1 on each map entrance
     private static final float CAM_LERP = 0.15f;
@@ -88,10 +95,28 @@ public class Player extends Entity {
     private static final int[] SWING_HIT = {3, 3, 7}, SWING_ACTIVE = {5, 5, 6}, SWING_CHAIN = {13, 13, 21},
                                SWING_FREE = {11, 11, 18}, SWING_END = {18, 18, 26};
     private static final float[] SWING_LUNGE = {12f, 12f, 26f};  // px forward
-    private static final int DASH_STRIKE_TICKS = 4;              // an attack may replace the end of a dash
+
+    private enum Move { SWING, CUT, SPIN }
+    private Move move = Move.SWING;
+
+    // The cut: attacking out of a dash carries the player on, through everything that is no wall.
+    private static final int CUT_AFTER = 3, CUT_LATE = 8;        // ticks into a dash from which, and after it until which, an attack is a cut
+    private static final int CUT_TICKS = 8, CUT_CHAIN = 14, CUT_FREE = 13, CUT_END = 21;
+    private static final float CUT_LENGTH = 2.4f, CUT_FURTHER = 1.6f; // tiles; the second to come out behind a monster
+    private static final float CUT_DAMAGE = 1.6f;
+    private int cutFromX, cutFromY, cutPx;                       // where it began (worldX/worldY) and how far it goes
+    private int sinceDash = 1000;
+
+    // The spin: hold the attack, let go when the circle is full.
+    private static final int CHARGE_TICKS = 34, CHARGE_SHOWS = 7;
+    private static final int SPIN_HIT = 3, SPIN_ACTIVE = 12, SPIN_CHAIN = 21, SPIN_FREE = 19, SPIN_END = 27;
+    private static final float SPIN_DAMAGE = 2.5f, SPIN_REACH = 1.25f;
+    private Attack holding = Attack.NONE;                        // the attack whose button has been down since it was made
+    private int charge = 0;
+    private long chargeSeen;                                     // when that was last looked at: not across menus
+
     private enum Attack { NONE, KEY, MOUSE }
     private Attack nextAttack = Attack.NONE;                     // pressed early, done as soon as it can
-    private boolean dashStrike = false;
     private WeaponTraits swing = WeaponTraits.PLAIN;             // of the weapon this swing began with; stretches the times above
 
     // A dash away from a blow that was about to land: the world slows down and the next swing hits twice as hard.
@@ -368,6 +393,9 @@ public class Player extends Entity {
             else                                          camScreenY = defaultScreenY;
         }
 
+        camRestX = camScreenX;
+        camRestY = camScreenY;
+        leanGoalX = leanGoalY = leanX = leanY = 0f;
         screenX = Math.round(camScreenX);
         screenY = Math.round(camScreenY);
     }
@@ -489,6 +517,7 @@ public class Player extends Entity {
         if (tickKnockback()) return;          // knockback burst consumes the frame, smooth decay
         tickEnvironmentRecoil();
         updateDashAndEvade();
+        updateCharge();
         tickCooldownsAndTimers();
         handleAbilityInputs();
         tickComboWindow();
@@ -580,7 +609,7 @@ public class Player extends Entity {
             keyH.dashPressed = false;
             if (isCloseCall()) perfectDodge();
             if (isSwimming) spawnSplashBurst(); else spawnBobBurst();
-            gp.playSE(SFX.WEAPON_SWING); // quick whoosh
+            gp.playSE(SFX.DASH, 1f, isSwimming ? 0.75f : 1f);
             currentSpeed = defaultSpeed; // start dash from full speed, bypassing ramp-up
             inertiaVelX = 0f;
             inertiaVelY = 0f;
@@ -597,7 +626,8 @@ public class Player extends Entity {
                 nextAttack = Attack.KEY;
                 keyH.enterPressed = false;
             }
-            boolean strike = dashCounter <= DASH_STRIKE_TICKS && currentWeapon != null && (nextAttack != Attack.NONE || gp.mouseH.leftClicked);
+            sinceDash = 0;
+            boolean strike = dashDuration - dashCounter >= CUT_AFTER && currentWeapon != null && (nextAttack != Attack.NONE || gp.mouseH.leftClicked);
             if (dashCounter <= 0 || strike) {
                 dashing = false;
                 speed = Math.max(1, defaultSpeed - 1); // brief heavy landing
@@ -607,11 +637,12 @@ public class Player extends Entity {
                 if (strike) {
                     Attack by = nextAttack != Attack.NONE ? nextAttack : Attack.MOUSE;
                     gp.mouseH.leftClicked = false;
-                    startSwing(by);
-                    dashStrike = true;
+                    startSwing(by);              // becomes a cut
                 }
                 nextAttack = Attack.NONE;
             }
+        } else if (sinceDash < 1000) {
+            sinceDash++;
         }
         if (evadeRecovery > 0) {
             evadeRecovery--;
@@ -637,11 +668,15 @@ public class Player extends Entity {
         dashCooldown = Math.min(dashCooldown, 20);
         if (sessionPlayerId() < 0) gp.slowWorld(SLOW_WORLD_TICKS); // not while others play along
         combatFx.ring(getCenterX(), getCenterY());
-        gp.playSE(SFX.EQUIP);
+        gp.playSE(SFX.DODGE, 1.2f, 1f);
     }
 
     /** A monster is about to strike: show it. */
-    public void warnOf(Entity monster) { combatFx.warn(monster); }
+    public void warnOf(Entity monster) {
+        combatFx.warn(monster);
+        double far = Math.hypot(monster.getCenterX() - getCenterX(), monster.getCenterY() - getCenterY()) / gp.tileSize;
+        if (far < 7) gp.playSE(SFX.WARN, 1f - (float) far / 9f, 1f);
+    }
 
     /** On dash end (if unlocked), strike any monsters within 2 tiles of the player. */
     private void applyShadowStepStrike() {
@@ -759,6 +794,7 @@ public class Player extends Entity {
             // Accelerate currentSpeed toward target speed
             float targetSpeed = speed;
             if (slowed && !dashing) targetSpeed *= 0.5f;
+            if (isCharging() && !dashing) targetSpeed *= 0.65f;
             if (!dashing && isSwimming) {
                 targetSpeed *= 0.6f;
             }
@@ -1033,28 +1069,64 @@ public class Player extends Entity {
         }
 
         final float CAM_DEADZONE = 24f;
-        float dxCam = targetScreenX - camScreenX;
-        float dyCam = targetScreenY - camScreenY;
+        float dxCam = targetScreenX - camRestX;
+        float dyCam = targetScreenY - camRestY;
         if (Math.abs(dxCam) > CAM_DEADZONE) {
-            camScreenX += (dxCam - Math.signum(dxCam) * CAM_DEADZONE) * CAM_LERP;
+            camRestX += (dxCam - Math.signum(dxCam) * CAM_DEADZONE) * CAM_LERP;
         }
         if (Math.abs(dyCam) > CAM_DEADZONE) {
-            camScreenY += (dyCam - Math.signum(dyCam) * CAM_DEADZONE) * CAM_LERP;
+            camRestY += (dyCam - Math.signum(dyCam) * CAM_DEADZONE) * CAM_LERP;
         }
 
+        updateLean();
         if (mapPixelW >= gp.screenWidth) {
             float minCamX = worldX - (mapPixelW - gp.screenWidth);
             float maxCamX = worldX;
-            camScreenX = Math.max(minCamX, Math.min(maxCamX, camScreenX));
+            camRestX = Math.max(minCamX, Math.min(maxCamX, camRestX));
+            camScreenX = Math.max(minCamX, Math.min(maxCamX, camRestX - Math.round(leanX)));
+        } else {
+            camScreenX = camRestX;
         }
         if (mapPixelH >= gp.screenHeight) {
             float minCamY = worldY - (mapPixelH - gp.screenHeight);
             float maxCamY = worldY;
-            camScreenY = Math.max(minCamY, Math.min(maxCamY, camScreenY));
+            camRestY = Math.max(minCamY, Math.min(maxCamY, camRestY));
+            camScreenY = Math.max(minCamY, Math.min(maxCamY, camRestY - Math.round(leanY)));
+        } else {
+            camScreenY = camRestY;
         }
 
         screenX = Math.round(camScreenX);
         screenY = Math.round(camScreenY);
+    }
+
+    /** Eased twice, so that it neither starts nor stops with a jerk. */
+    private void updateLean() {
+        double x = 0, y = 0, weight = 0;
+        for (Entity m : gp.monster) {
+            if (m == null || !m.alive || m.dying) continue;
+            double dx = m.getCenterX() - getCenterX(), dy = m.getCenterY() - getCenterY(), far = Math.hypot(dx, dy) / gp.tileSize;
+            if (far >= LEAN_TILES) continue;
+            double w = 1 - far / LEAN_TILES;                    // fades in and out with the distance
+            x += dx * w;
+            y += dy * w;
+            weight += w;
+        }
+        if (weight > 0) {
+            double fight = Math.min(1, weight * 2);
+            x = x / Math.max(1, weight) * 0.3;
+            y = y / Math.max(1, weight) * 0.3;
+            if (aimsByMouse) {
+                // Measured from the middle of the screen, not from the player: the lean must not feed itself.
+                x += fight * 0.09 * (gp.mouseH.gameX - gp.screenWidth / 2.0);
+                y += fight * 0.09 * (gp.mouseH.gameY - gp.screenHeight / 2.0);
+            }
+        }
+        float goalX = (float) Math.max(-LEAN_X, Math.min(LEAN_X, x)), goalY = (float) Math.max(-LEAN_Y, Math.min(LEAN_Y, y));
+        leanGoalX += (goalX - leanGoalX) * LEAN_PACE;
+        leanGoalY += (goalY - leanGoalY) * LEAN_PACE;
+        leanX += (leanGoalX - leanX) * LEAN_PACE;
+        leanY += (leanGoalY - leanY) * LEAN_PACE;
     }
 
     private void moveAxis(int axisDir, int dx, int dy) {
@@ -1124,7 +1196,9 @@ public class Player extends Entity {
     }
 
     /** Begin the next swing of the combo, towards the mouse or the way the keys point. */
-    private void startSwing(Attack by) {
+    private void startSwing(Attack by) { startSwing(by, false); }
+
+    private void startSwing(Attack by, boolean spins) {
         if (by == Attack.MOUSE) {
             attackAngle = gp.mouseH.getAttackAngleFromMouse();
         } else {
@@ -1137,21 +1211,164 @@ public class Player extends Entity {
         direction = angleToCardinal(attackAngle); // the body has four sides only
         // 0 -> 1 -> 2 -> 0 while chained fast enough, or it starts again at 0.
         comboStep = attacking || comboWindow > 0 ? (comboStep + 1) % 3 : 0;
+        boolean cuts = sinceDash <= CUT_LATE && !isSwimming;
+        sinceDash = 1000;
         endSwing();
         attacking = true;
+        holding = by;
+        charge = 0;
+        if (cuts) beginCut();
         swing = currentWeapon == null ? WeaponTraits.PLAIN : currentWeapon.traits;
         swingStop = 0;
         focusedSwing = focus > 0;
         focus = 0;
         swingFlip = !swingFlip;
-        gp.playSE(SFX.WEAPON_SWING);
+        aimsByMouse = by == Attack.MOUSE;
+        // Slow weapons sound deeper, fast ones higher.
+        float tone = (float) Math.sqrt(swing.speed() / 100f);
+        if (cuts) gp.playSE(SFX.CUT, 1f, tone);
+        else if (!spins) gp.playSE(comboStep == 2 ? SFX.SWING_HEAVY : SFX.WEAPON_SWING, comboStep == 2 ? 1f : 0.75f, tone * (comboStep == 1 ? 1.1f : 1f));
     }
+
+    // ── The cut ──────────────────────────────────────────────────────────────
+
+    private void beginCut() {
+        move = Move.CUT;
+        // A dash only goes four ways, so the aim is a little off after it: help it onto somebody close to the line.
+        attackAngle = towardsNearestMonster(attackAngle, CUT_LENGTH + 1, 28);
+        direction = angleToCardinal(attackAngle);
+        comboStep = 2;                            // looks and weighs like the third swing, the next one is the first again
+        evadeRecovery = 0;
+        speed = defaultSpeed;
+        cutFromX = worldX;
+        cutFromY = worldY;
+        // Look for the place to end up first: never inside somebody.
+        int wanted = (int) (CUT_LENGTH * gp.tileSize), most = wanted + (int) (CUT_FURTHER * gp.tileSize), free = 0;
+        for (int d = 2; d <= most; d += 2) {
+            int x = cutX(d), y = cutY(d);
+            gp.cChecker.checkTileNext(this, x, y);
+            if (collisionOn || gp.cChecker.isSolidAt(this, x, y, false)) break;
+            if (!isInsideMonster(x, y)) free = d;
+            if (d >= wanted && free == d) break;
+        }
+        collisionOn = false;
+        cutPx = free;
+    }
+
+    private int cutX(double px) { return cutFromX + (int) Math.round(Math.cos(attackAngle) * px); }
+    private int cutY(double px) { return cutFromY + (int) Math.round(Math.sin(attackAngle) * px); }
+
+    private boolean isInsideMonster(int x, int y) {
+        int room = 6;
+        for (Entity m : gp.monster) {
+            if (m == null || !m.alive || m.dying || !m.collision) continue;
+            gfx.geom.Rect b = m.hurtPolygon != null ? m.hurtPolygon.getBounds() : m.solidArea;
+            int left = m.worldX + b.x - room, top = m.worldY + b.y - room;
+            if (x + solidArea.x < left + b.width + 2 * room && x + solidArea.x + solidArea.width > left
+                    && y + solidArea.y < top + b.height + 2 * room && y + solidArea.y + solidArea.height > top) return true;
+        }
+        return false;
+    }
+
+    private void cutting() {
+        int t = ++spriteCounter;
+        spriteNum = t <= CUT_TICKS ? 3 : Math.min(5, 4 + (t - CUT_TICKS) / 4);
+        if (t <= CUT_TICKS) {
+            double k = 1 - t / (double) CUT_TICKS, gone = cutPx * (1 - k * k);
+            worldX = cutX(gone);
+            worldY = cutY(gone);
+            invincible = true;
+            invincibleCounter = t < CUT_TICKS ? 0 : 48;
+            performAttackHitbox(false);
+            if (t == CUT_TICKS && swing.shadow()) castShadow();
+        }
+        if (nextAttack != Attack.NONE && t >= CUT_CHAIN && currentWeapon != null) startSwing(nextAttack);
+        else if (t >= CUT_END || t >= CUT_FREE && wantsToWalk() && nextAttack == Attack.NONE) endSwing();
+    }
+
+    // ── The spin ─────────────────────────────────────────────────────────────
+
+    private boolean isCharging() { return charge > CHARGE_SHOWS && !attacking; }
+
+    /** Keep the attack button down and the next one gathers; let go of it full and it is a spin. A blow taken starts it over. */
+    private void updateCharge() {
+        if (holding == Attack.NONE) return;
+        long now = System.nanoTime();
+        boolean interrupted = now - chargeSeen > 250_000_000L && charge > 0;
+        chargeSeen = now;
+        if (interrupted || currentWeapon == null || isSwimming || gp.inputLocked) {
+            dropCharge();
+            return;
+        }
+        boolean held = holding == Attack.MOUSE ? gp.mouseH.leftPressed : gp.actions.isDown(main.input.InputBindings.ATTACK);
+        if (attacking || dashing) {
+            if (!held && charge < chargeTicks()) dropCharge();   // a full one may wait for the end of a dash
+            return;
+        }
+        if (held) {
+            if (charge < chargeTicks() && ++charge == chargeTicks()) {
+                combatFx.charged();
+                gp.playSE(SFX.CHARGED, 1f, 1f);
+            }
+            return;
+        }
+        boolean full = charge >= chargeTicks();
+        Attack by = holding;
+        dropCharge();
+        if (full) startSpin(by);
+    }
+
+    private int chargeTicks() { return currentWeapon == null ? CHARGE_TICKS : currentWeapon.traits.ticks(CHARGE_TICKS); }
+
+    private void dropCharge() {
+        holding = Attack.NONE;
+        charge = 0;
+    }
+
+    private void startSpin(Attack by) {
+        startSwing(by, true);
+        dropCharge();
+        move = Move.SPIN;
+        comboStep = 2;
+    }
+
+    private void spinning() {
+        int t = ++spriteCounter, hit = swing.ticks(SPIN_HIT);
+        spriteNum = t < hit ? 1 : 3;
+        // The body has four sides: show the one the blade is at.
+        direction = angleToCardinal(attackAngle + (swingFlip ? -1 : 1) * (Math.PI + 2 * Math.PI * CombatFx.head(Math.max(0f, swingPosition()))));
+        if (t == hit) {
+            gp.playSE(SFX.SPIN, 1f, (float) Math.sqrt(swing.speed() / 100f));
+            if (swing.shadow()) castShadow();
+        }
+        if (t >= hit && t < hit + swing.ticks(SPIN_ACTIVE)) {
+            performAttackHitbox(false);
+            swatProjectiles();
+        }
+        if (nextAttack != Attack.NONE && t >= swing.ticks(SPIN_CHAIN) && currentWeapon != null) startSwing(nextAttack);
+        else if (t >= swing.ticks(SPIN_END) || t >= swing.ticks(SPIN_FREE) && wantsToWalk() && nextAttack == Attack.NONE) endSwing();
+    }
+
+    private double spinRadius() { return gp.tileSize * Math.min(1.72, ATTACK_CONE_RADIUS_SCALE * SPIN_REACH * swing.reach() / 100); }
+
+    /** Arrows and the like do not get through a spin. */
+    private void swatProjectiles() {
+        for (Entity p : gp.projectilesList) {
+            if (!(p instanceof Projectile shot) || !shot.alive || shot.isPlayers()) continue;
+            if (Math.hypot(shot.getCenterX() - getCenterX(), shot.getCenterY() - getCenterY()) > spinRadius() + gp.tileSize / 4.0) continue;
+            shot.alive = false;
+            combatFx.spark(shot.getCenterX(), shot.getCenterY(), false);
+        }
+    }
+
+    private boolean wantsToWalk() { return !rooted && (keyH.upPressed || keyH.downPressed || keyH.leftPressed || keyH.rightPressed); }
 
     /** Stop swinging, whether it was finished or broken off. */
     private void endSwing() {
         if (attacking) comboWindow = comboStep == 2 ? 10 : COMBO_WINDOW_MAX;
         attacking = false;
-        dashStrike = false;
+        if (move == Move.SPIN) direction = angleToCardinal(attackAngle);
+        move = Move.SWING;
         nextAttack = Attack.NONE;
         swingHits.clear();
         spriteCounter = 0;
@@ -1162,13 +1379,15 @@ public class Player extends Entity {
     }
 
     /** Keys only know four directions: turn to a monster that stands about there. */
-    private double towardsNearestMonster(double angle) {
-        double best = gp.tileSize * 2.2, result = angle;
+    private double towardsNearestMonster(double angle) { return towardsNearestMonster(angle, 2.2, 60); }
+
+    private double towardsNearestMonster(double angle, double tiles, double degrees) {
+        double best = gp.tileSize * tiles, result = angle;
         for (Entity m : gp.monster) {
             if (m == null || !m.alive || m.dying) continue;
             double dx = m.getCenterX() - getCenterX(), dy = m.getCenterY() - getCenterY(), d = Math.hypot(dx, dy);
             double a = Math.atan2(dy, dx);
-            if (d >= best || Math.abs(Math.IEEEremainder(a - angle, Math.PI * 2)) > Math.toRadians(60)) continue;
+            if (d >= best || Math.abs(Math.IEEEremainder(a - angle, Math.PI * 2)) > Math.toRadians(degrees)) continue;
             best = d;
             result = a;
         }
@@ -1177,6 +1396,8 @@ public class Player extends Entity {
 
     /** One tick of the swing. */
     private void attacking() {
+        if (move == Move.CUT) { cutting(); return; }
+        if (move == Move.SPIN) { spinning(); return; }
         int step = comboStep, hit = swing.ticks(SWING_HIT[step]), t = ++spriteCounter;
         spriteNum = t < hit ? 1 : Math.min(5, 2 + (t - hit) / 2);
 
@@ -1187,18 +1408,18 @@ public class Player extends Entity {
 
         // The lunge goes off with the blade and slows down into its end.
         float lunge = Math.max(0f, Math.min(1f, (t - hit + 2) / 8f));
-        applyAttackKick(SWING_LUNGE[step] * (dashStrike ? 2.2f : 1f) * (1f - (1f - lunge) * (1f - lunge)));
+        applyAttackKick(SWING_LUNGE[step] * (1f - (1f - lunge) * (1f - lunge)));
 
-        if (t == hit && swing.shadow() && (step == 2 || dashStrike)) castShadow();
+        if (t == hit && swing.shadow() && step == 2) castShadow();
         if (t >= hit && t < hit + swing.ticks(SWING_ACTIVE[step])) performAttackHitbox(t == hit);
 
-        boolean walks = !rooted && (keyH.upPressed || keyH.downPressed || keyH.leftPressed || keyH.rightPressed);
+        boolean walks = wantsToWalk();
         if (nextAttack != Attack.NONE && t >= swing.ticks(SWING_CHAIN[step]) && currentWeapon != null) startSwing(nextAttack);
         else if (t >= swing.ticks(SWING_END[step]) || walks && nextAttack == Attack.NONE && t >= swing.ticks(SWING_FREE[step])) endSwing();
     }
 
     private void walkWhileSwinging() {
-        if (!attacking || rooted || gp.inputLocked) return;
+        if (!attacking || rooted || gp.inputLocked || move == Move.CUT) return;
         int mx = (keyH.rightPressed ? 1 : 0) - (keyH.leftPressed ? 1 : 0), my = (keyH.downPressed ? 1 : 0) - (keyH.upPressed ? 1 : 0);
         float v = speed * swing.walk() / 100f * (mx != 0 && my != 0 ? 0.7071f : 1f) * (slowed ? 0.5f : 1f) * (isSwimming ? 0.6f : 1f);
         swingWalkX = mx == 0 ? 0f : swingWalkX + mx * v;
@@ -1213,6 +1434,8 @@ public class Player extends Entity {
     // What CombatFx needs to draw the swing.
     /** Below 0 while the sword is pulled back, 0..1 while it sweeps, 1 until the swing is over. */
     float swingPosition() {
+        if (move == Move.CUT) return Math.min(1f, spriteCounter / 18f);
+        if (move == Move.SPIN) return spriteCounter < swing.ticks(SPIN_HIT) ? -1f : Math.min(1f, (spriteCounter - swing.ticks(SPIN_HIT) + 1) / (float) swing.ticks(17));
         int since = spriteCounter - swing.ticks(SWING_HIT[comboStep]) + 1;
         return since < 0 ? -1f : Math.min(1f, since / (float) swing.ticks(comboStep == 2 ? 11 : 9));
     }
@@ -1221,6 +1444,14 @@ public class Player extends Entity {
     /** Whether a hit of this swing also stops the attack of a steady monster. */
     public boolean swingStaggers() { return attacking && (swing.heavy() || swingIsHeavy()); }
     int swingReach()         { return swing.reach(); }
+    boolean isSpinning()     { return attacking && move == Move.SPIN; }
+    /** What the blade reaches while spinning, in art pixels. */
+    double spinReach()       { return spinRadius() / gp.scale; }
+    boolean isCutting()      { return attacking && move == Move.CUT; }
+    int cutFromX()           { return cutFromX; }
+    int cutFromY()           { return cutFromY; }
+    /** 0..1 while an attack is held, 0 for a short press. */
+    float chargePosition()   { return isCharging() && !dashing ? Math.min(1f, (charge - CHARGE_SHOWS) / (float) Math.max(1, chargeTicks() - CHARGE_SHOWS)) : 0f; }
     boolean swingIsFocused() { return focusedSwing; }
     int focus()              { return focus; }
     boolean swingIsFlipped() { return swingFlip; }
@@ -1239,8 +1470,14 @@ public class Player extends Entity {
             if (m == null || m.burnTicks <= 0 || !m.alive || m.dying) continue;
             lightning.addLight(m.getCenterX(), m.getCenterY(), gp.tileSize * 3 / 2, FIRE_LIGHT, 0.65f + (m.burnTicks / 5 % 2) * 0.1f);
         }
+        float ready = chargePosition();
+        if (ready > 0f) lightning.addLight(getCenterX(), getCenterY(), gp.tileSize * 2, COLOR_COMBO_PALE, ready >= 1f ? 0.5f : 0.3f * ready);
         float t = attacking ? swingPosition() : 1f;
         if (t < 0f || t >= 1f) return;
+        if (move == Move.SPIN) {
+            lightning.addLight(getCenterX(), getCenterY(), gp.tileSize * 3, COLOR_COMBO_PALE, 0.65f * (1f - t));
+            return;
+        }
         lightning.addLight(getCenterX() + (int) (Math.cos(attackAngle) * gp.tileSize), getCenterY() + (int) (Math.sin(attackAngle) * gp.tileSize),
                 gp.tileSize * 2, COLOR_COMBO_PALE, 0.55f * (1f - t));
     }
@@ -1291,7 +1528,10 @@ public class Player extends Entity {
 
     private void performAttackHitbox(boolean first) {
         double radius = gp.tileSize * ATTACK_CONE_RADIUS_SCALE * swing.reach() / 100;
-        attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, ATTACK_CONE_HALF_ANGLE);
+        boolean around = move == Move.SPIN;
+        if (around) radius = spinRadius();
+        if (move == Move.CUT) radius *= 0.72;     // one after the other, as it gets to them
+        attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, around ? Math.PI : ATTACK_CONE_HALF_ANGLE);
 
         // Everything in the arc, each thing once per swing.
         for (int idx : gp.cChecker.checkEntityConeAll(attackCone, gp.iTile)) {
@@ -1319,7 +1559,9 @@ public class Player extends Entity {
         if (gp.cChecker.checkAttackEnvironmentHit(environmentHitCone, contact)) {
             spawnStrikeImpact(contact.x, contact.y);
             startEnvironmentRecoil();
-            gp.screenShake.shake(3f, 8);
+            gp.screenShake.kick(attackAngle + Math.PI, 6f);
+            gp.playSE(SFX.METAL, 0.7f, 0.7f);
+            gp.playSE(SFX.WOOD, 0.8f, 0.8f);
             gp.triggerHitstop(2);
         }
     }
@@ -1418,9 +1660,8 @@ public class Player extends Entity {
     public void damageMonster(int i, int attack) {        if (i != 999) {
             if (gp.monster[i].tryDodgeIncomingHit()) return;
             if (!gp.monster[i].isInvincibleTo(sessionPlayerId())) {
-                gp.playSE(SFX.MONSTER_HIT);
                 boolean isHeavy = swingIsHeavy();
-                float comboMultiplier = switch (comboStep) {
+                float comboMultiplier = move == Move.CUT ? CUT_DAMAGE : move == Move.SPIN ? SPIN_DAMAGE : switch (comboStep) {
                     case 1  -> 1.15f;
                     case 2  -> 1.6f;
                     default -> 1.0f;
@@ -1432,10 +1673,12 @@ public class Player extends Entity {
                 kb = Math.min(kb, MAX_KNOCKBACK_POWER);
                 knockBack(gp.monster[i], kb, worldX, worldY);
                 // the way the sword points, not just one of the four sides
-                gp.monster[i].knockBackVectorX = (int) Math.round(Math.cos(attackAngle) * kb);
-                gp.monster[i].knockBackVectorY = (int) Math.round(Math.sin(attackAngle) * kb);
+                double blow = blowAngle(gp.monster[i]);
+                gp.monster[i].knockBackVectorX = (int) Math.round(Math.cos(blow) * kb);
+                gp.monster[i].knockBackVectorY = (int) Math.round(Math.sin(blow) * kb);
                 boolean pierces = isHeavy && swing.piercing();
                 int damage = Math.max(1, effectiveAttack - (pierces ? 0 : gp.monster[i].defense));
+                boolean blocked = false;
                 if (gp.monster[i].frontalArmor && !pierces) {
                     int md = gp.monster[i].direction;
                     boolean isFrontalHit =
@@ -1443,7 +1686,10 @@ public class Player extends Entity {
                         (md == DIR_UP    && direction == DIR_DOWN)  ||
                         (md == DIR_LEFT  && direction == DIR_RIGHT) ||
                         (md == DIR_RIGHT && direction == DIR_LEFT);
-                    if (isFrontalHit) damage = Math.max(1, damage / 2);
+                    if (isFrontalHit) {
+                        damage = Math.max(1, damage / 2);
+                        blocked = true;
+                    }
                 }
                 gp.monster[i].life -= damage;
                 generateParticle(this, gp.monster[i]);
@@ -1457,13 +1703,13 @@ public class Player extends Entity {
                 spawnDamageNumber(gp.monster[i], damage, isHeavy);
                 gp.monster[i].hitFlashCounter = isHeavy ? 10 : 7;
                 boolean kills = gp.monster[i].life <= 0;
+                soundOfHit(gp.monster[i], isHeavy, kills, blocked);
                 combatFx.spark(gp.monster[i].getCenterX(), gp.monster[i].getCenterY(), isHeavy || kills);
 
-                switch (comboStep) {
-                    case 0 -> gp.screenShake.shakeLight();
-                    case 1 -> gp.screenShake.shakeMedium();
-                    case 2 -> gp.screenShake.shakeHeavy();
-                }
+                // A push with the blow; only what comes from all sides at once still shakes.
+                if (move == Move.SPIN) gp.screenShake.shake(6f, 11);
+                else gp.screenShake.kick(attackAngle, (move == Move.CUT ? 14f : comboStep == 2 ? 15f : comboStep == 1 ? 11f : 9f) + (kills ? 4f : 0f));
+                if (kills || focusedSwing) gp.screenShake.shake(3f, 8);
 
                 // The world holds its breath once per swing, or a crowd would feel like glue.
                 int stop = kills || focusedSwing ? 6 : comboStep == 0 ? 2 : comboStep == 1 ? 3 : 5;
@@ -1486,10 +1732,29 @@ public class Player extends Entity {
                 }
                 if (gp.monster[i].life <= 0) {
                     killMonster(gp.monster[i]);
+                    if (move == Move.CUT) dashCooldown = 0;      // one down: straight on to the next
                 }
                 tellOthersOfDamage(i, damage);
             }
         }
+    }
+
+    /** The blow, and what it lands on. Each further one hit by the same swing sounds a little higher. */
+    private void soundOfHit(Entity m, boolean heavy, boolean kills, boolean blocked) {
+        float rise = 1f + 0.06f * Math.min(6, Math.max(0, swingHits.size() - 1)) + (move == Move.SWING && comboStep == 1 ? 0.08f : 0f);
+        gp.playSE(heavy || kills ? SFX.HIT_HEAVY : SFX.HIT_LIGHT, blocked ? 0.6f : 1f, rise);
+        if (kills) gp.playSE(SFX.KILL, 0.9f, rise);
+        if (blocked) gp.playSE(SFX.METAL, 1.4f, 0.8f);
+        else if (m.hitSound >= 0) gp.playSE(m.hitSound, kills ? 0.6f : 0.9f, rise * (heavy ? 0.88f : 1f));
+    }
+
+    /** Which way a hit throws: with the swing, outwards from a spin, aside from a cut. */
+    private double blowAngle(Entity m) {
+        if (move == Move.SWING) return attackAngle;
+        double dx = m.getCenterX() - getCenterX(), dy = m.getCenterY() - getCenterY();
+        if (move == Move.SPIN) return Math.atan2(dy, dx);
+        double side = Math.cos(attackAngle) * dy - Math.sin(attackAngle) * dx;
+        return attackAngle + (side < 0 ? -1 : 1) * Math.PI / 2;
     }
 
     /** Sync mob damage to other players in multiplayer. */
@@ -1544,7 +1809,7 @@ public class Player extends Entity {
     private int shadowAge = -1;
     private int shadowX, shadowY, shadowSide;                    // worldX/worldY and direction of the player then
     private double shadowAngle;
-    private boolean shadowFlip;
+    private boolean shadowFlip, shadowSpin;
     private float shadowReach = 1f;
     private final java.util.Set<Entity> shadowHits = new java.util.HashSet<>();
 
@@ -1554,6 +1819,11 @@ public class Player extends Entity {
         shadowY = worldY;
         shadowSide = direction;
         shadowAngle = attackAngle;
+        shadowSpin = move == Move.SPIN;
+        if (move == Move.CUT) {                                  // it comes back the way the cut went
+            shadowAngle = Math.IEEEremainder(attackAngle + Math.PI, 2 * Math.PI);
+            shadowSide = angleToCardinal(shadowAngle);
+        }
         shadowFlip = !swingFlip;                                 // it cuts back the other way
         shadowReach = swing.reach() / 100f;
         shadowHits.clear();
@@ -1565,14 +1835,14 @@ public class Player extends Entity {
             shadowAge = -1;
             return;
         }
-        if (shadowAge == SHADOW_WAITS) gp.playSE(SFX.WEAPON_SWING);
+        if (shadowAge == SHADOW_WAITS) gp.playSE(SFX.SWING_HEAVY, 0.6f, 0.75f);
         if (shadowAge < SHADOW_WAITS || shadowAge >= SHADOW_WAITS + SHADOW_STRIKES) return;
         gfx.geom.Cone cone = new gfx.geom.Cone(shadowX() + solidArea.x + solidArea.width / 2, shadowY() + solidArea.y + solidArea.height / 2,
-                gp.tileSize * ATTACK_CONE_RADIUS_SCALE * shadowReach, shadowAngle, ATTACK_CONE_HALF_ANGLE);
+                gp.tileSize * ATTACK_CONE_RADIUS_SCALE * shadowReach * (shadowSpin ? 1.3 : 1), shadowAngle, shadowSpin ? Math.PI : ATTACK_CONE_HALF_ANGLE);
         for (int i : gp.cChecker.checkEntityConeAll(cone, gp.monster)) {
             Entity m = gp.monster[i];
             if (!m.alive || m.dying || m.isInvincibleTo(sessionPlayerId()) || !shadowHits.add(m) || m.tryDodgeIncomingHit()) continue;
-            gp.playSE(SFX.MONSTER_HIT);
+            gp.playSE(SFX.HIT_LIGHT, 0.8f, 0.7f);
             combatFx.shadowSpark(m);
             m.knockBackVectorX = (int) Math.round(Math.cos(shadowAngle) * 2);
             m.knockBackVectorY = (int) Math.round(Math.sin(shadowAngle) * 2);
@@ -1592,11 +1862,13 @@ public class Player extends Entity {
     int shadowY()            { return shadowY + (int) Math.round(Math.sin(shadowAngle) * shadowStep()) * (int) Math.round(gp.scale); }
     /** It waits a step behind and leaps in with its blow, as what it hits has been pushed back. In art pixels. */
     private double shadowStep() {
+        if (shadowSpin) return 0;
         double t = Math.max(0, Math.min(1, (shadowAge - SHADOW_WAITS + 3) / 6.0));
         return -13 + 47 * (1 - (1 - t) * (1 - t));
     }
     double shadowAngle()     { return shadowAngle; }
     boolean shadowFlip()     { return shadowFlip; }
+    boolean shadowSpins()    { return shadowSpin; }
     Sprite shadowPicture()   {
         Sprite[][] frames = attackFrames3 != null ? attackFrames3 : attackFrames;
         if (frames == null || frames[shadowSide] == null || frames[shadowSide].length == 0) return null;
@@ -1915,11 +2187,13 @@ public class Player extends Entity {
         life -= damage;
         invincible = true;
 
+        charge = 0;
         hitFlashCounter = 6;
         hitAnimCounter = HIT_TOTAL_FRAMES * hitTicksPerFrame(); // start hit sprite animation
         hitAnimFrame = 0;
         hitAnimDirection = direction; // lock current facing for hit animation
-        gp.screenShake.shakeMedium();
+        gp.screenShake.kick(Math.atan2(worldY - sourceWorldY, worldX - sourceWorldX), 15f);
+        gp.screenShake.shake(4f, 10);
         gp.triggerHitstop(3);
 
         // Knockback always pushes straight away from the source point, independent of facing.
@@ -2211,9 +2485,6 @@ public class Player extends Entity {
                     attackCanceled = true;
                     lookAt(n);
                     n.speak();
-                } else if (!attackCanceled && currentWeapon != null) {
-                    gp.playSE(SFX.WEAPON_SWING);
-                    attacking = true;
                 }
             }
         }
@@ -2482,11 +2753,12 @@ public class Player extends Entity {
         }
 
         float drawAlpha = spawnFadeAlpha;
-        if (invincible && !dashing) drawAlpha *= (invincibleCounter % 4 < 2) ? 0.5f : 0.85f;
+        if (invincible && !dashing && move != Move.CUT) drawAlpha *= (invincibleCounter % 4 < 2) ? 0.5f : 0.85f;
         if (drawAlpha < 1.0f) g2.setAlpha(Math.max(0f, drawAlpha));
         boolean armed = !isSwimming;
         if (armed) combatFx.drawCarried(g2, drawX, drawY, true);
         g2.drawImage(image, drawX, drawY, drawW, drawH);
+        remember(isSwimming ? null : image, drawX, drawY, drawW, drawH);
         if (armed) combatFx.drawCarried(g2, drawX, drawY, false);
         g2.setAlpha(1f);
     }

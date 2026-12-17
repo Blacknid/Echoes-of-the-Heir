@@ -116,6 +116,7 @@ public class RenderPipeline {
 
         gp.tileM.prepareVisibleTiles();
         gp.tileM.drawBackground(g2);
+        gp.weather.drawGround(g2);
         drawGroundShadows(g2);
 
         collectRenderableEntities();
@@ -193,6 +194,7 @@ public class RenderPipeline {
         }
 
         gp.tileM.drawForeground(g2);
+        gp.weather.drawFalling(g2);
 
         clearRenderableEntities();
 
@@ -233,7 +235,7 @@ public class RenderPipeline {
 
             if (gp.mapShader != null) {
                 gp.mapShader.drawAmbientParticles(g2);
-                gp.mapShader.drawWeather(g2);
+                gp.weather.drawSky(g2);
                 gp.mapShader.drawColorGrading(g2);
                 gp.mapShader.drawVignette(g2);
             }

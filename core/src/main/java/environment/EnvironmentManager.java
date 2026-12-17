@@ -45,18 +45,23 @@ public class EnvironmentManager {
 
     public boolean weatherCycleEnabled = true;
 
-    // Ciclu meteo automat
-    private int weatherTimer = 0;
-    private static final int WEATHER_CYCLE_MIN = 3600;  // 1 minu
-    private static final int WEATHER_CYCLE_MAX = 7200;  // 2 minute
-    private int nextWeatherChange;
+    /**
+     * The sky over the land: dry for a few minutes, then a shower, now and then a storm. It goes on
+     * wherever the Heir is; maps with {@code weather = SHOWERS} show it, INDOORS ones only hear it.
+     */
+    private static final int DRY_MIN = 4 * 3600, DRY_MAX = 7 * 3600, WET_MIN = 5400, WET_MAX = 9000;
+    private static final double STORM_CHANCE = 0.25;
+    private int sky = WEATHER_CLEAR, skyTimer;
+    private boolean underSky = false, indoors = false;
 
     private int envDebugCounter = 0;
 
     public EnvironmentManager(GamePanel gp) {
         this.gp = gp;
-        nextWeatherChange = WEATHER_CYCLE_MIN + (int)(Math.random() * (WEATHER_CYCLE_MAX - WEATHER_CYCLE_MIN));
+        skyTimer = between(DRY_MIN, DRY_MAX);
     }
+
+    private static int between(int from, int to) { return from + (int) (Math.random() * (to - from)); }
 
     public void setup() {
         lightning = new Lightning(gp);
@@ -107,6 +112,13 @@ public class EnvironmentManager {
             filterAlpha = nightLevel * nightDarkness;
         }
 
+        if (--skyTimer <= 0) {
+            boolean wet = sky != WEATHER_CLEAR;
+            sky = wet ? WEATHER_CLEAR : Math.random() < STORM_CHANCE ? WEATHER_STORM : WEATHER_RAIN;
+            skyTimer = wet ? between(DRY_MIN, DRY_MAX) : between(WET_MIN, WET_MAX);
+        }
+        if (underSky) setWeather(sky);
+
         if (weatherTarget != WEATHER_CLEAR) {
             weatherState = weatherTarget;
             if (weatherIntensity < 1f) {
@@ -120,22 +132,6 @@ public class EnvironmentManager {
                 }
             }
         }
-
-        if (pinnedWeather < 0 && weatherCycleEnabled) {
-            weatherTimer++;
-            if (weatherTimer >= nextWeatherChange) {
-                weatherTimer = 0;
-                nextWeatherChange = WEATHER_CYCLE_MIN + (int)(Math.random() * (WEATHER_CYCLE_MAX - WEATHER_CYCLE_MIN));
-                if (weatherTarget == WEATHER_CLEAR) {
-                    double roll = Math.random();
-                    if (roll < 0.45) setWeather(WEATHER_RAIN);
-                    else if (roll < 0.65) setWeather(WEATHER_STORM);
-                    else if (roll < 0.85) setWeather(WEATHER_SNOW);
-                } else {
-                    setWeather(WEATHER_CLEAR);
-                }
-            }
-        }
     }
 
     public void setWeather(int type) {
@@ -146,14 +142,30 @@ public class EnvironmentManager {
         }
     }
 
+    /** RAIN, STORM, SNOW, CLEAR, SHOWERS (dry with a shower every few minutes) or INDOORS (hears those showers). */
     public void setWeatherByName(String name) {
+        underSky = indoors = false;
         switch (name.trim().toUpperCase()) {
             case "RAIN"  -> { pinnedWeather = WEATHER_RAIN;  setWeather(WEATHER_RAIN); }
             case "STORM" -> { pinnedWeather = WEATHER_STORM; setWeather(WEATHER_STORM); }
             case "SNOW"  -> { pinnedWeather = WEATHER_SNOW;  setWeather(WEATHER_SNOW); }
+            case "SHOWERS" -> { pinnedWeather = -1; underSky = true; setWeather(sky); }
+            case "INDOORS" -> { pinnedWeather = WEATHER_CLEAR; indoors = true; setWeather(WEATHER_CLEAR); }
             default      -> { pinnedWeather = WEATHER_CLEAR; setWeather(WEATHER_CLEAR); }
         }
     }
+
+    /** Have the weather asked for at once instead of fading to it: for a map just entered. */
+    public void settleWeather() {
+        weatherState = weatherTarget;
+        weatherIntensity = weatherTarget == WEATHER_CLEAR ? 0f : 1f;
+    }
+
+    /** The sky over the land from now on, for so many ticks. */
+    public void setSky(int type, int ticks) { sky = type; skyTimer = Math.max(1, ticks); }
+
+    /** True in a house while it rains outside. */
+    public boolean hearsRainOutside() { return indoors && sky != WEATHER_CLEAR; }
 
     public void setTimeOfDay(int state) {
         dayState = Math.max(day, Math.min(dawn, state));
@@ -170,6 +182,12 @@ public class EnvironmentManager {
     /** True where day and night follow each other. */
     public boolean hasDayAndNight() { return pinnedFilterAlpha < 0f && weatherCycleEnabled; }
 
+    /** True while it is dark outside, on a map with day and night. */
+    public boolean isNight() { return hasDayAndNight() && nightLevel > 0.6f; }
+
+    /** True while it rains or storms enough to notice, on a map with changing weather. */
+    public boolean isRainy() { return hasDayAndNight() && weatherIntensity > 0.4f && (weatherState == WEATHER_RAIN || weatherState == WEATHER_STORM); }
+
     /** Show the time of day at once, unless this map has its own fixed light. */
     public void useCycleLight() { filterAlpha = pinnedFilterAlpha >= 0f ? pinnedFilterAlpha : nightLevel * nightDarkness; }
 
@@ -184,7 +202,9 @@ public class EnvironmentManager {
         weatherState     = WEATHER_CLEAR;
         weatherIntensity = 0f;
         pinnedWeather    = -1;
-        weatherTimer     = 0;
+        underSky = indoors = false;
+        sky              = WEATHER_CLEAR;
+        skyTimer         = between(DRY_MIN, DRY_MAX);
         weatherCycleEnabled = true;
         dayState         = day;
         filterAlpha      = nightLevel = 0f;
@@ -201,7 +221,8 @@ public class EnvironmentManager {
         } else if (weatherState == WEATHER_STORM) {
             weatherDarkness = 0.50f * weatherIntensity;
         }
-        float effectiveAlpha = Math.min(0.95f, filterAlpha + weatherDarkness);
+        // Clouds take away part of the light there is: a rainy night is not pitch black.
+        float effectiveAlpha = Math.min(0.95f, filterAlpha + weatherDarkness * (1f - filterAlpha));
         lastDarkness = effectiveAlpha;
 
         if (Lightning.DEBUG_LIGHT_PATH && (envDebugCounter++ % 60) == 0) {

@@ -2930,12 +2930,12 @@ public class UI {
         // Key bindings table
         g2.setFont(cachedFont(Font.PLAIN, 19F));
         String[] actions = {
-            "Move", "Attack / Confirm", "Shoot", "Dodge Roll", "Blink",
+            "Move", "Attack / Confirm", "Spin Attack", "Dash Attack", "Shoot", "Dodge Roll", "Blink",
             "Shockwave", "Void Snare", "Frost Nova", "Overdrive",
             "Inventory", "Skill Tree", "Quest Log", "Pause", "Options", "Debug Tools"
         };
         String[] keys = {
-            "W A S D", "ENTER", "F", "SHIFT + Move", "SPACE",
+            "W A S D", "ENTER / Click", "Hold Attack", "Attack in a Roll", "F", "SHIFT + Move", "SPACE",
             "Z", "X", "C", "V", "E", "K", "Q", "P", "ESC", "Ctrl+D / F9"
         };
 

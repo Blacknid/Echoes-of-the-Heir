@@ -2,6 +2,12 @@
   "alucard": {
     "name": "Alucard",
     "greetings": ["The castle remembers you, spirit.", "Still searching?"],
+    "reactions": {
+      "hurt": ["You bleed, spirit. Rest."],
+      "swing": ["Steel does not frighten me."],
+      "withered_tree": ["The tree has fallen. The castle felt it."],
+      "phantom": ["The Echo is silent. At last."]
+    },
     "sprite": "/res/npc/Alucard_walking-sheet",
     "speed": 1,
     "walkFrameCount": 6,
@@ -56,6 +62,13 @@
   "cobold": {
     "name": "Cobold",
     "greetings": ["Grr! Look at my shark!", "Strongest cobold around, that's me!"],
+    "reactions": {
+      "hurt": ["Ha! Even the shark looks better than you!"],
+      "swing": ["Hey! Mind the shark!"],
+      "rain": ["Rain? Good. The shark likes rain."],
+      "night": ["I'm not scared of the dark. You are!"],
+      "withered_tree": ["You beat the big one?! ...I loosened it for you."]
+    },
     "lightColor": "#8FD8FF",
     "idleSprite": "/res/NPC/Cobold_on_shark",
     "staticNPC": true,
@@ -102,6 +115,12 @@
   "blacksmith": {
     "name": "Blacksmith",
     "greetings": ["Mind the sparks.", "Good steel takes its time.", "Hot iron, coming through!"],
+    "reactions": {
+      "hurt": ["You're hurt. Sit down before you fall."],
+      "swing": ["Easy! That edge is sharp. I should know.", "Test it outside, will you?"],
+      "withered_tree": ["The tree is down? What blade did that?"],
+      "phantom": ["They say you silenced the Echo. Fine work."]
+    },
     "lightColor": "#FF9A4D",
     "staticNPC": true,
     "interactRange": 96,
@@ -190,6 +209,11 @@
   "sword_giver_npc": {
     "name": "Soldier",
     "greetings": ["...Over here.", "Watch the road..."],
+    "reactions": {
+      "hurt": ["You look worse than me..."],
+      "swing": ["Good form. Keep your wrist firm."],
+      "withered_tree": ["You felled that tree with my sword? Ha."]
+    },
     "sprite": "/res/NPC/Tutorial_idle",
     "idleSprite": "/res/NPC/Tutorial_idle",
     "walkFramesPerRow": [12, 12, 12, 12],
@@ -235,6 +259,14 @@
   "fruit_trader": {
     "name": "Fruit Trader",
     "greetings": ["Fresh fruit! Best in the castle!", "Apples, oranges, bananas!", "Careful, the peaches bruise!"],
+    "reactions": {
+      "hurt": ["Oh dear, you're bleeding! Eat something!"],
+      "swing": ["Not near the melons!", "Eek! Put that away!"],
+      "night": ["Last apples of the day!", "Closing soon, dear."],
+      "rain": ["Free washing for the fruit!"],
+      "withered_tree": ["The fruit tastes sweeter since that tree fell!"],
+      "phantom": ["No more wailing at night. Thank you, dear!"]
+    },
     "idleSprite": "/res/NPC/Fruit_Trader",
     "idleFramesPerRow": [9],
     "staticNPC": true,
@@ -291,6 +323,13 @@
   "drink_trader": {
     "name": "Drink Trader",
     "greetings": ["Thirsty, traveler?", "Cold drinks, warm company!"],
+    "reactions": {
+      "hurt": ["You need a strong drink. And a bandage."],
+      "swing": ["Careful! Those are full bottles!"],
+      "night": ["One for the road? It's a dark one."],
+      "rain": ["Plenty of water today. Try something better."],
+      "withered_tree": ["A round for the one who felled the tree!"]
+    },
     "idleSprite": "/res/NPC/Drinks_Trader",
     "idleFramesPerRow": [12],
     "staticNPC": true,
@@ -353,6 +392,13 @@
   "archer": {
     "name": "Archer",
     "greetings": ["Breathe in. Aim. Let go.", "Mind the targets!"],
+    "reactions": {
+      "hurt": ["Keep your distance next time. Like me."],
+      "swing": ["The range is for bows!"],
+      "night": ["Hard to see the targets now..."],
+      "rain": ["Wet strings. No good."],
+      "withered_tree": ["You went up close to that tree? Madness."]
+    },
     "idleSprite": "/res/NPC/Archer_idle",
     "idleFramesPerRow": [6],
     "staticNPC": true,
@@ -392,6 +438,14 @@
   "weapon_trader": {
     "name": "Weapon Trader",
     "greetings": ["Sharp blades, fair prices!", "That sword has seen better days."],
+    "reactions": {
+      "hurt": ["You should have bought the shield."],
+      "swing": ["Nice swing! Want a better blade?"],
+      "night": ["Never walk unarmed at night."],
+      "rain": ["Dry your blade, or it rusts."],
+      "withered_tree": ["The tree slayer! Name your price. I mean, mine."],
+      "phantom": ["Who sold you the blade that cut an Echo?"]
+    },
     "idleSprite": "/res/NPC/Weapon_Trader_idle",
     "idleFramesPerRow": [8],
     "staticNPC": true,
@@ -445,6 +499,11 @@
   "explorer": {
     "name": "Explorer",
     "greetings": ["These walls have stories.", "So much left to map..."],
+    "reactions": {
+      "hurt": ["Rest first. The ruins can wait."],
+      "swing": ["Careful, these walls are old!"],
+      "phantom": ["The Echo is gone... I can finish my map."]
+    },
     "idleSprite": "/res/NPC/Explorer",
     "idleFramesPerRow": [12, 12, 12, 6],
     "staticNPC": true,
@@ -474,6 +533,13 @@
   "fighter": {
     "name": "Fighter",
     "greetings": ["Ninety-eight... ninety-nine...", "Don't stand in my swing."],
+    "reactions": {
+      "hurt": ["Took a beating? Good. Learn from it."],
+      "swing": ["Sloppy. Again.", "Hold it back, then spin. That is how."],
+      "night": ["I train at night too."],
+      "rain": ["Rain is no excuse."],
+      "withered_tree": ["The tree? Alone? ...Respect."]
+    },
     "sprite": "/res/NPC/Fighter_Training",
     "idleSprite": "/res/NPC/Fighter_Training",
     "walkFramesPerRow": [6, 6, 6, 6],
@@ -513,6 +579,13 @@
   "bread_trader": {
     "name": "Bread Trader",
     "greetings": ["Warm bread, just out of the oven!", "Smell that? Fresh loaves!"],
+    "reactions": {
+      "hurt": ["You poor thing! Sit, have some bread!"],
+      "swing": ["Waah! Not the bread!"],
+      "night": ["Yawn... I get up at four, you know."],
+      "rain": ["The oven is warm, come closer!"],
+      "withered_tree": ["You beat that awful tree? My hero!"]
+    },
     "idleSprite": "/res/NPC/Bread_Trader_idle",
     "staticNPC": true,
     "idleFramesPerRow": [12],
@@ -567,6 +640,12 @@
   "fisher_trader": {
     "name": "Fisher Trader",
     "greetings": ["They're biting today.", "Fresh fish! Still a bit wet!"],
+    "reactions": {
+      "hurt": ["The lake bites back, hm?"],
+      "swing": ["You'll scare the fish!"],
+      "rain": ["Rain! Best time to fish."],
+      "withered_tree": ["The lake is calm again. Was that you?"]
+    },
     "lightColor": "#A8D8FF",
     "idleSprite": "/res/NPC/Fisher_Trader",
     "idleFramesPerRow": [12],
@@ -658,6 +737,11 @@
   "drunk": {
     "name": "Drunk",
     "greetings": ["*hic*", "Who moved the floor?"],
+    "reactions": {
+      "hurt": ["You look how I feel."],
+      "swing": ["Whoa! Both of you, stop that!"],
+      "withered_tree": ["To the tree! *hic* To no more tree!"]
+    },
     "idleSprite": "/res/NPC/drunk",
     "idleFramesPerRow": [4],
     "interactRange": 96,
@@ -690,6 +774,13 @@
   "musician": {
     "name": "Musician",
     "greetings": ["La, la... no, that's not it.", "How did that part go..."],
+    "reactions": {
+      "hurt": ["You look like my last song. Sad."],
+      "swing": ["Mind the strings, please!"],
+      "night": ["The night needs a slow song."],
+      "rain": ["Rain keeps better time than I do."],
+      "withered_tree": ["I'm writing a song about you and the tree."]
+    },
     "idleSprite": "/res/NPC/Main/Musician",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -765,6 +856,13 @@
   "flutist": {
     "name": "Flutist",
     "greetings": ["~ ~ ~", "Sit, if you like. Listen."],
+    "reactions": {
+      "hurt": ["Breathe slowly. In... and out."],
+      "swing": ["...You were out of rhythm."],
+      "night": ["~ a quiet one, for the stars ~"],
+      "rain": ["Listen. The rain plays along."],
+      "phantom": ["The sad voice has stopped. I almost miss it."]
+    },
     "idleSprite": "/res/NPC/Main/Flutist",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -809,6 +907,12 @@
   "eater": {
     "name": "Eater",
     "greetings": ["Mmph. So good.", "Are you going to eat that?"],
+    "reactions": {
+      "hurt": ["You need food. Not mine, though."],
+      "swing": ["Hey! I'm eating here!"],
+      "night": ["Is it time for supper number two?"],
+      "withered_tree": ["Was it a fruit tree, at least?"]
+    },
     "idleSprite": "/res/NPC/Eater",
     "idleFramesPerRow": [10],
     "interactRange": 96,
@@ -838,6 +942,11 @@
   "dancer": {
     "name": "Dancer",
     "greetings": ["Yohuuu! Watch this!", "Dance with me, little one!"],
+    "reactions": {
+      "hurt": ["Ouch, little one! Dance it off!"],
+      "swing": ["Ooh, a sword dance! Again!"],
+      "withered_tree": ["You beat the big tree? We dance tonight!"]
+    },
     "idleSprite": "/res/NPC/Dancer_Tavern",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -891,6 +1000,12 @@
   "host": {
     "name": "Host",
     "greetings": ["Welcome, welcome!", "Off the tables, please!"],
+    "reactions": {
+      "hurt": ["You look terrible. Take a bed upstairs."],
+      "swing": ["No swords in my tavern!", "You break it, you pay it!"],
+      "withered_tree": ["The tree slayer drinks here! Best table!"],
+      "phantom": ["Guests sleep well again, thanks to you."]
+    },
     "idleSprite": "/res/NPC/Host_Tavern",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -949,6 +1064,13 @@
   "magic_trader": {
     "name": "Magic Trader",
     "greetings": ["Don't touch the green one.", "Something is bubbling..."],
+    "reactions": {
+      "hurt": ["I have a potion for that. Probably."],
+      "swing": ["Watch the bottles! That one explodes!"],
+      "night": ["The moon is good for brewing."],
+      "rain": ["Fresh rainwater. Useful."],
+      "phantom": ["You broke an Echo? What did it feel like?"]
+    },
     "lightColor": "#C08CFF",
     "idleSprite": "/res/NPC/Magic_Trader",
     "idleFramesPerRow": [8],
@@ -1002,6 +1124,14 @@
   "knight": {
     "name": "Knight",
     "greetings": ["Stay safe, traveler.", "I keep my watch."],
+    "reactions": {
+      "hurt": ["You are wounded. I can stand guard while you rest."],
+      "swing": ["Sheathe your sword. You are among friends."],
+      "night": ["Stay near the lights, traveler."],
+      "rain": ["A little rain never stopped a watch."],
+      "withered_tree": ["You defeated the tree? The realm owes you."],
+      "phantom": ["The Echo is no more. I salute you."]
+    },
     "idleSprite": "/res/NPC/Knight",
     "idleFramesPerRow": [10],
     "interactRange": 96,
@@ -1073,6 +1203,14 @@
   "village_elder": {
     "name": "Village Elder",
     "greetings": ["Ah... there you are.", "I almost remember..."],
+    "reactions": {
+      "hurt": ["You are hurt, child. Rest a while."],
+      "swing": ["Your strength is not needed here."],
+      "night": ["The nights are longer than they were..."],
+      "rain": ["It rained like this, once before..."],
+      "withered_tree": ["The tree is gone. I remember a little more."],
+      "phantom": ["That Echo... I think I knew its voice."]
+    },
     "lightColor": "#FFE2A8",
     "idleSprite": "/res/NPC/Main/Elder",
     "idleFramesPerRow": [7],

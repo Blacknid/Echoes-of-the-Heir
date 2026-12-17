@@ -317,7 +317,9 @@ public class CollisionChecker {
      * only checked static tile collision (checkTileNext) and could push the player straight through a
      * solid interactive tile/object (a chest, a pot, an unbroken destructible) it was attacking.
      */
-    public boolean isSolidAt(Entity entity, int nextX, int nextY) {
+    public boolean isSolidAt(Entity entity, int nextX, int nextY) { return isSolidAt(entity, nextX, nextY, true); }
+
+    public boolean isSolidAt(Entity entity, int nextX, int nextY, boolean monstersToo) {
         int entityX = nextX + entity.solidArea.x;
         int entityY = nextY + entity.solidArea.y;
         int entityR = entityX + entity.solidArea.width;
@@ -325,7 +327,7 @@ public class CollisionChecker {
         if (overlapsSolid(entity, gp.obj, entityX, entityY, entityR, entityB)) return true;
         if (overlapsSolid(entity, gp.iTile, entityX, entityY, entityR, entityB)) return true;
         if (overlapsSolid(entity, gp.npc, entityX, entityY, entityR, entityB)) return true;
-        if (overlapsSolid(entity, gp.monster, entityX, entityY, entityR, entityB)) return true;
+        if (monstersToo && overlapsSolid(entity, gp.monster, entityX, entityY, entityR, entityB)) return true;
         return false;
     }
 

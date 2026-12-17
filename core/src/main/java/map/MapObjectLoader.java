@@ -45,7 +45,8 @@ import util.ResourceCache;
  * MAP-LEVEL PROPERTIES (set in Tiled: Map - Properties):
  *   mapName       (String)  display name shown in UI
  *   music         (String)  "theme" | integer SFX index
- *   weather       (String)  CLEAR | RAIN | STORM | SNOW
+ *   weather       (String)  CLEAR (default) | RAIN | STORM | SNOW | SHOWERS (dry, with rain
+ *                           every few minutes) | INDOORS (hears those showers from inside)
  *   weatherCycle  (bool)    true (default) enables day/night + auto weather;
  *                           false disables both cycles for this map
  *   ambientLight  (float)   0.0 (bright) to 0.95 (very dark)
@@ -534,11 +535,12 @@ public class MapObjectLoader {
             gp.eManager.setWeatherByName(weather.trim());
             System.out.println("MapObjectLoader: weather=" + weather.trim().toUpperCase());
         } else {
-            // No weather property, release the pin so auto-cycle works on this map
-            gp.eManager.pinnedWeather = -1;
+            gp.eManager.setWeatherByName("CLEAR");
         }
+        gp.eManager.settleWeather();
+        gp.weather.mapLoaded();
 
-        // weatherCycle: when false, disables both day/night and auto-weather cycling
+        // weatherCycle: when false, there is no day and night
         if (!getBoolProperty(mapEl, "weatherCycle", true)) {
             gp.eManager.weatherCycleEnabled = false;
             System.out.println("MapObjectLoader: weatherCycle=false (cycling disabled)");

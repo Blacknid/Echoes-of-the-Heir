@@ -1,6 +1,7 @@
 [
   {
     "id": "painted_crab",
+    "hitSound": "metal",
     "attackStyle": "lunge",
     "attackWindup": 34,
     "name": "Painted Crab",
@@ -24,6 +25,7 @@
   },
   {
     "id": "drowned_sketch",
+    "hitSound": "splat",
     "name": "Drowned Sketch",
     "maxLife": 7,
     "attack": 2,
@@ -98,6 +100,7 @@
   },
   {
     "id": "hollow_stump",
+    "hitSound": "wood",
     "name": "Hollow Stump",
     "maxLife": 10,
     "attack": 4,
@@ -119,6 +122,7 @@
   },
   {
     "id": "painted_guard",
+    "hitSound": "metal",
     "attackStyle": "lunge",
     "attackWindup": 36,
     "attackSteady": true,
@@ -143,6 +147,7 @@
   },
   {
     "id": "portrait_ghost",
+    "hitSound": "ghost",
     "name": "Portrait Ghost",
     "maxLife": 9,
     "attack": 3,
@@ -169,6 +174,7 @@
   },
   {
     "id": "ink_knight",
+    "hitSound": "metal",
     "attackStyle": "lunge",
     "attackWindup": 32,
     "attackSpeed": 9,
@@ -193,6 +199,7 @@
   },
   {
     "id": "inkblot",
+    "hitSound": "splat",
     "attackStyle": "burst",
     "attackSheet": "/res/monster/Inkblot/Inkblot_attacking",
     "attackFrames": 9,
@@ -222,6 +229,7 @@
   },
   {
     "id": "iceblot",
+    "hitSound": "ice",
     "attackStyle": "breath",
     "attackSheet": "/res/monster/Iceblot/Iceblot_attack",
     "attackFrames": 10,
@@ -279,6 +287,7 @@
   },
   {
     "id": "withered_tree",
+    "hitSound": "wood",
     "name": "The Withered Tree",
     "maxLife": 180,
     "attack": 3,
@@ -300,6 +309,7 @@
   },
   {
     "id": "phantom",
+    "hitSound": "ghost",
     "name": "Phantom",
     "maxLife": 120,
     "attack": 1,

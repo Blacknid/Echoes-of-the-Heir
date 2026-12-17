@@ -115,8 +115,9 @@ public class MonsterFactory {
 
     private static final gfx.Color DEFAULT_LIGHT = new gfx.Color(205, 185, 235);
 
-    /** Every monster glows a little, so you see it coming in the dark. monsters.json: lightRadius (0 = none), lightColor. */
-    private static void applyLight(Entity m, Map<String, String> def, int defaultRadius) {
+    /** What it sounds like when hit (monsters.json: hitSound), and its light: every monster glows a little, so you see it coming in the dark (lightRadius, 0 = none; lightColor). */
+    private static void applySoundAndLight(Entity m, Map<String, String> def, int defaultRadius) {
+        m.hitSound = audio.SFX.material(def.get("hitSound"));
         m.lightRadius = intVal(def, "lightRadius", defaultRadius);
         m.lightSource = m.lightRadius > 0;
         m.lightColor = DEFAULT_LIGHT;
@@ -139,7 +140,7 @@ public class MonsterFactory {
             BOSS_WitheredTree boss = new BOSS_WitheredTree(gp);
             boss.worldX = col * gp.tileSize;
             boss.worldY = row * gp.tileSize;
-            applyLight(boss, def, 4);
+            applySoundAndLight(boss, def, 4);
             boss.setBaseAttack(intVal(def, "attack", boss.attack));
             readBoss(boss, def);
             return boss;
@@ -148,7 +149,7 @@ public class MonsterFactory {
             BOSS_Phantom boss = new BOSS_Phantom(gp);
             boss.worldX = col * gp.tileSize;
             boss.worldY = row * gp.tileSize;
-            applyLight(boss, def, 3);
+            applySoundAndLight(boss, def, 3);
             boss.attack = intVal(def, "attack", boss.attack);
             readBoss(boss, def);
             return boss;
@@ -208,7 +209,7 @@ public class MonsterFactory {
             m.projectile = new object.OBJ_Arrow(gp);
         }
 
-        applyLight(m, def, 2);
+        applySoundAndLight(m, def, 2);
 
         // New combat properties
         m.frontalArmor = boolVal(def, "frontalArmor", false);

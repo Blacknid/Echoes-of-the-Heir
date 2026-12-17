@@ -414,6 +414,94 @@ final class ShaderSources {
         "    gl_FragColor = beam >= shade ? vec4(u_color, beam) : vec4(0.05, 0.10, 0.22, shade);\n" +
         "}\n";
 
+    /** Position on the screen and in the picture, for puddles. */
+    static final String PUDDLE_VERT =
+        "attribute vec4 a_position;\n" +
+        "attribute vec4 a_color;\n" +
+        "attribute vec2 a_texCoord0;\n" +
+        "uniform mat4 u_projTrans;\n" +
+        "varying vec2 v_screen;\n" +
+        "varying vec2 v_uv;\n" +
+        "void main() {\n" +
+        "    v_screen = a_position.xy;\n" +
+        "    v_uv = a_texCoord0;\n" +
+        "    gl_Position = u_projTrans * a_position;\n" +
+        "}\n";
+
+    /** Puddles; see res/shaders/puddle.frag, which explains each step. */
+    static final String PUDDLE_FRAG =
+        PRECISION +
+        "varying vec2 v_screen;\n" +
+        "varying vec2 v_uv;\n" +
+        "uniform sampler2D u_texture;\n" +
+        "uniform sampler2D u_mirror;\n" +
+        "uniform vec2  u_mirrorSize;\n" +
+        "uniform vec2  u_texel;\n" +
+        "uniform vec2  u_view;\n" +
+        "uniform float u_px;\n" +
+        "uniform float u_wet;\n" +
+        "uniform float u_rain;\n" +
+        "uniform float u_time;\n" +
+        "uniform vec2  u_clouds;\n" +
+        "uniform float u_flash;\n" +
+        "float hash(vec2 p) {\n" +
+        "    p = mod(p, 251.0);\n" +
+        "    vec3 q = fract(vec3(p.xyx) * 0.1031);\n" +
+        "    q += dot(q, q.yzx + 33.33);\n" +
+        "    return fract((q.x + q.y) * q.z);\n" +
+        "}\n" +
+        "float noise(vec2 p) {\n" +
+        "    vec2 i = floor(p), f = fract(p);\n" +
+        "    f = f * f * (3.0 - 2.0 * f);\n" +
+        "    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),\n" +
+        "               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);\n" +
+        "}\n" +
+        "float depth(vec2 off) {\n" +
+        "    vec4 t = texture2D(u_texture, v_uv + off * u_texel);\n" +
+        "    return t.a < 0.5 ? -1.0 : u_wet - t.r;\n" +
+        "}\n" +
+        "void main() {\n" +
+        "    vec2 p = floor((v_screen + u_view) / u_px);\n" +
+        "    vec2 view = p - floor(u_view / u_px);\n" +
+        "    float checker = mod(p.x + p.y, 2.0);\n" +
+        "    float d = depth(vec2(0.0));\n" +
+        "    if (d <= 0.0) {\n" +
+        "        float near = d + 0.13 * u_wet;\n" +
+        "        if (near <= 0.0 || (near < 0.05 && checker > 0.5)) discard;\n" +
+        "        gl_FragColor = vec4(0.07, 0.06, 0.09, 0.30);\n" +
+        "        return;\n" +
+        "    }\n" +
+        "    bool bank = depth(vec2(0.0, -1.0)) <= 0.0;\n" +
+        "    if (bank) { gl_FragColor = vec4(0.07, 0.08, 0.12, 0.72); return; }\n" +
+        "    bool underBank = depth(vec2(0.0, -2.0)) <= 0.0;\n" +
+        "    bool front = depth(vec2(0.0, 1.0)) <= 0.0;\n" +
+        "    vec2 c = (p + u_clouds) / vec2(22.0, 8.0);\n" +
+        "    float cloud = noise(c) * 0.65 + noise(c * 2.3 + 17.0) * 0.35 + (checker - 0.5) * 0.05;\n" +
+        "    vec3 low = mix(vec3(0.24, 0.42, 0.60), vec3(0.25, 0.34, 0.43), u_rain);\n" +
+        "    vec3 mid = mix(vec3(0.38, 0.58, 0.74), vec3(0.36, 0.47, 0.56), u_rain);\n" +
+        "    vec3 top = mix(vec3(0.74, 0.86, 0.93), vec3(0.54, 0.66, 0.73), u_rain);\n" +
+        "    vec3 color = cloud > 0.62 ? top : cloud > 0.45 ? mid : low;\n" +
+        "    if (underBank) color *= 0.72;\n" +
+        "    float alpha = d < 0.08 ? 0.62 : 0.82;\n" +
+        "    vec2 cell = floor(p / vec2(17.0, 11.0));\n" +
+        "    float beat = u_time * (0.8 + 0.5 * hash(cell + 5.0)) + hash(cell) * 9.0;\n" +
+        "    float n = floor(beat), age = fract(beat);\n" +
+        "    vec2 middle = vec2(5.0 + floor(hash(cell + n) * 7.0), 4.0 + floor(hash(cell + n + 40.0) * 3.0));\n" +
+        "    vec2 from = p - cell * vec2(17.0, 11.0) - middle;\n" +
+        "    float radius = floor(age * 9.0);\n" +
+        "    bool falls = hash(cell + n + 80.0) < u_rain && radius < 6.0;\n" +
+        "    float ring = abs(length(from * vec2(1.0, 1.9)) - radius);\n" +
+        "    bool onRing = falls && ring < 0.65;\n" +
+        "    float shake = floor(sin(p.y * 1.3 + floor(u_time * 8.0) * 0.9) * (0.4 + 0.8 * u_rain) + 0.5);\n" +
+        "    if (falls && ring < 1.6) shake += 1.0;\n" +
+        "    vec4 seen = texture2D(u_mirror, vec2((view.x + shake + 0.5) / u_mirrorSize.x, 1.0 - (view.y + 0.5) / u_mirrorSize.y));\n" +
+        "    if (seen.a > 0.5) { color = mix(color * 0.55, seen.rgb * vec3(0.62, 0.72, 0.84), 0.72); alpha = 0.88; }\n" +
+        "    if (front && hash(p + 3.0) > 0.25) { color = mix(color, vec3(0.78, 0.89, 0.95), 0.55); alpha = 0.7; }\n" +
+        "    if (onRing) color = mix(color, vec3(0.86, 0.95, 1.0), 0.75 * (1.0 - age));\n" +
+        "    if (hash(vec2(floor(p.x / 3.0), p.y) + floor(u_time * 2.5) * 7.0) > 0.988) color = mix(color, vec3(0.95, 0.99, 1.0), 0.7);\n" +
+        "    gl_FragColor = vec4(min(color + u_flash * 0.5, 1.0), alpha);\n" +
+        "}\n";
+
     /** Additively combine the blurred bloom over the scene already on screen (drawn with additive blend). */
     static final String BLOOM_COMBINE_FRAG =
         "#ifdef GL_ES\n" +
