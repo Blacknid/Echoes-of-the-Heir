@@ -88,11 +88,7 @@ public class Projectile extends Entity implements Poolable {
         if(user != gp.player){
             boolean contactPlayer = gp.cChecker.checkPlayer(this);
             if(contactPlayer && !gp.player.invincible){
-                int damage = this.attack - gp.player.defense;
-                damage = (int)(damage * gp.player.damageTakenMultiplier);
-                if (damage < 1) {
-                    damage = 1;
-                }
+                int damage = gp.player.soften(this.attack);
                 int knockbackPower = Math.max(1, (this.attack + 1) / 2);
                 gp.player.onHitByEnemy(damage, worldX, worldY, knockbackPower);
                 if (user.projectile != null) {

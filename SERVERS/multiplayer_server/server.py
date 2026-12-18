@@ -343,15 +343,17 @@ class IpRateLimiter:
 
 
 # Default starting stats — must match Player.java setDefaultValues()
+# Life is counted in smaller steps since 2; records from before that are converted when loaded.
+BALANCE = 2
 DEFAULT_LEVEL       = 1
-DEFAULT_MAX_LIFE    = 4
+DEFAULT_MAX_LIFE    = 10
 DEFAULT_STRENGTH    = 2
 DEFAULT_DEXTERITY   = 1
 DEFAULT_MAX_MANA    = 3
 DEFAULT_EXP         = 0
 DEFAULT_NEXT_LVL    = 5
 DEFAULT_COIN        = 0
-DEFAULT_SKILL_PTS   = 100
+DEFAULT_SKILL_PTS   = 5    # as in Player.setDefaultValues
 
 
 @dataclass
@@ -430,6 +432,7 @@ class PlayerState:
 
     def stats_to_dict(self) -> dict:
         return {
+            "balance":      BALANCE,
             "level":        self.level,
             "life":         self.life,
             "maxLife":      self.max_life,
@@ -457,6 +460,11 @@ class PlayerState:
         self.level         = clamp_int(d.get("level"),         1,    9999, DEFAULT_LEVEL)
         self.max_life      = clamp_int(d.get("maxLife"),       1,    9999, DEFAULT_MAX_LIFE)
         self.life          = clamp_int(d.get("life"),          0,    self.max_life, self.max_life)
+        if "maxLife" in d and clamp_int(d.get("balance"), 0, 99, 1) < BALANCE:
+            # 4 to start with, +1 for a level: that is 10 and +2 now (SaveLoad.convertLife)
+            full = self.life / self.max_life
+            self.max_life = self.max_life * 2 + 2
+            self.life = round(full * self.max_life)
         self.strength      = clamp_int(d.get("strength"),      1,    9999, DEFAULT_STRENGTH)
         self.dexterity     = clamp_int(d.get("dexterity"),     1,    9999, DEFAULT_DEXTERITY)
         self.max_mana      = clamp_int(d.get("maxMana"),       1,    9999, DEFAULT_MAX_MANA)
@@ -490,7 +498,7 @@ class PlayerState:
             self.level += 1
             self.next_level_exp = 4 + self.level * 3   # matches Player.java: 7, 10, 13, ...
             self.skill_points += 1
-            self.life = min(self.life + 2, self.max_life)
+            self.life = min(self.life + 4, self.max_life)
             self.pending_level_choices += 1
             leveled = True
         if leveled:
@@ -504,7 +512,7 @@ class PlayerState:
         if self.pending_level_choices <= 0:
             return False
         if stat == "maxLife":
-            self.max_life += 1
+            self.max_life += 2
             self.life = self.max_life
         elif stat == "strength":     # client key is "strenght"; normalised by the handler
             self.strength += 1

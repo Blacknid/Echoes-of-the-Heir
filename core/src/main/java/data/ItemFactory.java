@@ -58,6 +58,7 @@ public class ItemFactory {
     /** Create an item entity by its JSON id. Returns null if id not found. */
     public static Entity create(GamePanel gp, String id) {
         if (!loaded) loadDefinitions();
+        if ("potion".equals(id) || "potion_of_healing".equals(id)) return new object.OBJ_Potion(gp);
 
         for (Map<String, String> def : itemDefs) {
             if (id.equals(def.get("id"))) {

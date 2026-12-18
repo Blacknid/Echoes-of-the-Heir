@@ -93,7 +93,12 @@ dialogue shows the NPC's own picture. The marks over their heads follow from the
 
 #### Bosses
 
-In `monsters.json`, `withered_tree` and `phantom` read `maxLife`, `attack`, `exp`, `lightRadius` and `lightColor`.
+In `monsters.json`, `withered_tree` and `phantom` read `maxLife`, `attack`, `defense`, `exp`, `lightRadius` and `lightColor`.
+
+**Balance.** A hit of the player is `strength + attackValue` of the sword (a new game has strength 2), times 1 / 1.15 / 1.6 for
+the three swings, minus the monster's `defense`. A hit of a monster is `attack * 12 / (12 + armour)`, where armour is the shield's
+`defenseValue` plus dexterity - 1; so armour 6 takes a third off and 12 half, but never all. The player starts with 10 life.
+Use these as a guide: small monsters live for 2-3 hits, strong ones for 6-8, and 4-6 hits should kill a player with the gear of that stage.
 `attack` is the damage in the first phase; the tree gains 1 with every phase.
 
 ### `import("ModStorage")` — local-only saves

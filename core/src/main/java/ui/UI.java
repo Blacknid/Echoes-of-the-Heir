@@ -290,9 +290,9 @@ public class UI {
         if (classMenu == null) {
             classMenu = Menu.of("Choose Your Class", THEME_DEFAULT)
                 .onNavigate(() -> gp.playSE(audio.SFX.MENU_SELECT))
-                .button("Fighter",  () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(4, 2, 1, 4, 3); })
-                .button("Ronin",    () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(2, 3, 3, 5, 2); })
-                .button("Magician", () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(3, 1, 2, 5, 5); })
+                .button("Fighter",  () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(10, 2, 1, 4, 3); })
+                .button("Ronin",    () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(6, 3, 3, 5, 2); })
+                .button("Magician", () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(8, 1, 2, 5, 5); })
                 .item(MenuItem.button("Back", () -> { titleScreenState = 0; commandNum = 0; gp.playSE(audio.SFX.MENU_SELECT); }).separator().centered());
         }
         return classMenu;

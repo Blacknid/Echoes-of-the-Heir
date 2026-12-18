@@ -13,6 +13,8 @@ public class GameState implements Serializable {
     public int direction;
     public String mapID;
 
+    /** Which rules the numbers below belong to, see SaveLoad.BALANCE; 0 in older saves. */
+    public int balance;
     public int level;
     public int maxHealth;
     public int health;

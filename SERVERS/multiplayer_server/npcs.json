@@ -381,10 +381,12 @@
       "sellMultiplier": 0.5,
       "items": [
         { "id": "wooden_sword", "price": 20, "stock": 1 },
-        { "id": "iron_sword", "price": 60, "stock": 1 },
-        { "id": "knight_blade", "price": 140, "stock": 1 },
-        { "id": "wooden_shield", "price": 15, "stock": 1 },
-        { "id": "iron_shield", "price": 50, "stock": 1 },
+        { "id": "iron_sword", "price": 90, "stock": 1 },
+        { "id": "knight_blade", "price": 320, "stock": 1 },
+        { "id": "wooden_shield", "price": 25, "stock": 1 },
+        { "id": "iron_shield", "price": 110, "stock": 1 },
+        { "id": "knight_shield", "price": 280, "stock": 1 },
+        { "id": "potion", "price": 20, "stock": 10 },
         { "id": "bandage", "price": 8, "stock": 10 }
       ]
     },

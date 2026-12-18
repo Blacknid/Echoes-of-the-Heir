@@ -630,7 +630,7 @@ public class EventHandler {
 
     void damageTrap(DamageTrapData trap) {
         if (gp.player.invincible) return;
-        int dmg = Math.max(1, trap.damage - gp.player.defense);
+        int dmg = gp.player.soften(trap.damage);
         gp.player.onHitByEnemy(dmg, gp.player.worldX, gp.player.worldY, 0);
         if (!trap.repeatable) trap.triggered = true;
         touchConsumed();

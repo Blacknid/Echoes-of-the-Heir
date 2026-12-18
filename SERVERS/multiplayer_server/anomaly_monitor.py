@@ -27,7 +27,7 @@ DEFAULT_MAX_STAT_MULTIPLIER = 5.0
 
 # Same progression the client seeds new characters with (see server.py DEFAULT_* /
 # Player.java setDefaultValues); used only as a rough sanity ceiling, not authoritative data.
-_EXPECTED_MAX_LIFE_AT_LVL1 = 4
+_EXPECTED_MAX_LIFE_AT_LVL1 = 10
 _EXPECTED_MAX_MANA_AT_LVL1 = 3
 _EXPECTED_COIN_PER_LEVEL = 50
 

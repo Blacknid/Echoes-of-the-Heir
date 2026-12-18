@@ -117,12 +117,11 @@ public class BOSS_WitheredTree extends Entity {
     private static final int BOSS_SCALE = 6;
 
     private static final int[]   ATTACK_COOLDOWNS = {90, 60, 28};
-    private int baseAttack = 3;                  // one more in each later phase; monsters.json: attack
+    private int baseAttack = 4, baseDefense = 1; // one more in each later phase; monsters.json: attack, defense
     private static final int[]   SWING_FRAME_TICKS = {9, 8, 7}; // the branch lands on the fourth picture
     private static final int     WARNING = 11;   // a red glint this long before something lands
     private static final int     ROOT_REACH = 40;
     private static final int[]   PHASE_SPEED      = {1, 2, 3};
-    private static final int[]   PHASE_DEFENSE    = {2, 3, 4};
     private static final int     ATTACK_RANGE     = 96;
     private static final int     STOMP_RANGE      = 180; // the ring reaches a little further
     private static final double  WHIRLWIND_REACH  = ATTACK_RANGE * 1.3;
@@ -235,10 +234,12 @@ public class BOSS_WitheredTree extends Entity {
         return matrix;
     }
 
-    /** From monsters.json: how hard it hits in its first phase. */
-    public void setBaseAttack(int attack) {
+    /** From monsters.json: how hard it hits and how tough it is in its first phase. */
+    public void setBase(int attack, int defense) {
         baseAttack = attack;
+        baseDefense = defense;
         this.attack = attack + currentPhase;
+        this.defense = defense + currentPhase;
     }
 
     private int walkSpeed() { return PHASE_SPEED[currentPhase] + (enraged ? 1 : 0); }
@@ -250,7 +251,7 @@ public class BOSS_WitheredTree extends Entity {
         attackFrames = phaseAttackFrames[phase];
         speed        = walkSpeed();
         defaultSpeed = speed;
-        defense      = PHASE_DEFENSE[phase];
+        defense      = baseDefense + phase;
         attack       = baseAttack + phase;
     }
 

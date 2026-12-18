@@ -32,7 +32,7 @@ public class IT_Spike extends interactiveTile {
     private static final int HOLD_TICKS = 45;             // pause fully extended before retracting
     private static final int RETRACT_TICKS_PER_FRAME = 8; // easing back down, same frames in reverse
     private static final int GATE_TICKS_PER_FRAME = 40; // slower breathing loop while locked in a boss arena
-    private static final int DAMAGE = 1;
+    private static final int DAMAGE = 3;
     private static final int RETRIGGER_COOLDOWN = 30; // ticks before the same spike can hit again
     private static final float TRIGGER_RADIUS_FRACTION = 0.55f; // of tileSize; must be near the middle
     private static final int KNOCKBACK_POWER = 4; // clearly pushes the player off the tile

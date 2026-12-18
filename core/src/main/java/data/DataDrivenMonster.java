@@ -279,7 +279,7 @@ public class DataDrivenMonster extends Entity {
             p.name = projectile.name;
             p.speed = projectile.speed;
             p.maxLife = projectile.maxLife;
-            p.attack = projectile.attack;
+            p.attack = attack;
             p.solidArea.x = projectile.solidArea.x;
             p.solidArea.y = projectile.solidArea.y;
             p.solidArea.width = projectile.solidArea.width;

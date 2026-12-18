@@ -141,7 +141,7 @@ public class MonsterFactory {
             boss.worldX = col * gp.tileSize;
             boss.worldY = row * gp.tileSize;
             applySoundAndLight(boss, def, 4);
-            boss.setBaseAttack(intVal(def, "attack", boss.attack));
+            boss.setBase(intVal(def, "attack", boss.attack), intVal(def, "defense", boss.defense));
             readBoss(boss, def);
             return boss;
         }
@@ -151,6 +151,7 @@ public class MonsterFactory {
             boss.worldY = row * gp.tileSize;
             applySoundAndLight(boss, def, 3);
             boss.attack = intVal(def, "attack", boss.attack);
+            boss.defense = intVal(def, "defense", boss.defense);
             readBoss(boss, def);
             return boss;
         }

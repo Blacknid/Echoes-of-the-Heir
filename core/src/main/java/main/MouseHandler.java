@@ -213,9 +213,9 @@ public class MouseHandler implements InputProcessor {
             gp.ui.commandNum = i;
             gp.playSE(audio.SFX.MENU_SELECT);
             switch (i) {
-                case 0 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(4, 2, 1, 4, 3); }
-                case 1 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(2, 3, 3, 5, 2); }
-                case 2 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(3, 1, 2, 5, 5); }
+                case 0 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(10, 2, 1, 4, 3); }
+                case 1 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(6, 3, 3, 5, 2); }
+                case 2 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(8, 1, 2, 5, 5); }
                 case 3 -> { gp.ui.titleScreenState = 0; gp.ui.commandNum = 0; }
             }
             return;

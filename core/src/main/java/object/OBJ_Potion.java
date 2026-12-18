@@ -6,7 +6,7 @@ import main.GamePanel;
 
 public class OBJ_Potion extends Entity {
 
-    int value = 5;
+    int value = 8;
 
     public OBJ_Potion ( GamePanel gp ) {
 
@@ -15,6 +15,7 @@ public class OBJ_Potion extends Entity {
         type = Entity.TYPE_CONSUMABLE;
         stackable = true;
         name = "Potion";
+        itemId = "potion";
         down1 = setup("/res/consumables/Potion", gp.tileSize, gp.tileSize);
         description = "Restores " + value + " HP.";
         

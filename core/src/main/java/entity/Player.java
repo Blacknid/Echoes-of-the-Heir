@@ -104,6 +104,8 @@ public class Player extends Entity {
     private static final int CUT_TICKS = 8, CUT_CHAIN = 14, CUT_FREE = 13, CUT_END = 21;
     private static final float CUT_LENGTH = 2.4f, CUT_FURTHER = 1.6f; // tiles; the second to come out behind a monster
     private static final float CUT_DAMAGE = 1.6f;
+    private static final int CUT_RESTS = 90;                     // ticks before the next one; until then a dash ends in a plain swing
+    private int cutCooldown = 0;
     private int cutFromX, cutFromY, cutPx;                       // where it began (worldX/worldY) and how far it goes
     private int sinceDash = 1000;
 
@@ -183,6 +185,7 @@ public class Player extends Entity {
     public boolean vampiricStrikeUnlocked = false;
     public boolean lastStandUnlocked = false;
     public boolean undyingWillUnlocked = false;
+    public boolean thickSkinUnlocked = false;
     public int undyingWillCooldown = 0;
 
     public int levelUpBannerTimer = 0;
@@ -283,7 +286,7 @@ public class Player extends Entity {
         inertiaVelY = 0f;
         direction = DIR_DOWN;
         level = 1;
-        maxLife = 4;
+        maxLife = 10;
         life = maxLife;
         strenght = 2;
         dexterity = 1;
@@ -294,7 +297,7 @@ public class Player extends Entity {
         mana = maxMana;
         // The whole tree costs 45 points and each level-up grants +1, so the starting budget has
         // to stay well under 45 or every node is unlockable at once and the build choices vanish.
-        skillPoints = 20;
+        skillPoints = 5;
         meleeDamageMultiplier = 1f;
         damageTakenMultiplier = 1f;
         dashUnlocked = false;
@@ -315,6 +318,9 @@ public class Player extends Entity {
         vampiricStrikeUnlocked = false;
         lastStandUnlocked = false;
         undyingWillUnlocked = false;
+        thickSkinUnlocked = false;
+        hurtRest = 0.5f;
+        cutCooldown = 0;
         undyingWillCooldown = 0;
         levelUpBannerTimer = 0;
         levelUpBannerText = "";
@@ -627,7 +633,7 @@ public class Player extends Entity {
                 keyH.enterPressed = false;
             }
             sinceDash = 0;
-            boolean strike = dashDuration - dashCounter >= CUT_AFTER && currentWeapon != null && (nextAttack != Attack.NONE || gp.mouseH.leftClicked);
+            boolean strike = dashDuration - dashCounter >= (cutCooldown == 0 ? CUT_AFTER : dashDuration) && currentWeapon != null && (nextAttack != Attack.NONE || gp.mouseH.leftClicked);
             if (dashCounter <= 0 || strike) {
                 dashing = false;
                 speed = Math.max(1, defaultSpeed - 1); // brief heavy landing
@@ -686,7 +692,7 @@ public class Player extends Entity {
                 int sdx = Math.abs(getCenterX() - m.getCenterX());
                 int sdy = Math.abs(getCenterY() - m.getCenterY());
                 if (sdx < gp.tileSize * 2 && sdy < gp.tileSize * 2) {
-                    int dmg = Math.max(1, (int)(attack * getTotalMeleeMultiplier()) - m.defense);
+                    int dmg = Math.max(1, Math.round(attack * 0.6f * getTotalMeleeMultiplier()) - m.defense);
                     m.life -= dmg;
                     m.invincible = true;
                     m.invincibleOwnerPid = sessionPlayerId();
@@ -710,6 +716,7 @@ public class Player extends Entity {
     /** Decrement all per-frame cooldowns/timers and apply the overdrive aura + speed reset. */
     private void tickCooldownsAndTimers() {
         if (dashCooldown > 0) dashCooldown--;
+        if (cutCooldown > 0) cutCooldown--;
         if (focus > 0) focus--;
         if (spawnFadeAlpha < 1.0f) spawnFadeAlpha = Math.min(1.0f, spawnFadeAlpha + 0.025f);
 
@@ -1014,6 +1021,7 @@ public class Player extends Entity {
                 + " haveResource=" + projectile.haveResource(this));
         }
         if(gp.keyH.shotKeyPressed && !projectile.alive && shotAvailableCounter == 30 && projectile.haveResource(this)) {
+            projectile.attack = 2 + strenght;
             projectile.set(worldX, worldY, direction, true, this);
             projectile.subtractResource(this);
             gp.projectilesList.add(projectile);
@@ -1211,7 +1219,7 @@ public class Player extends Entity {
         direction = angleToCardinal(attackAngle); // the body has four sides only
         // 0 -> 1 -> 2 -> 0 while chained fast enough, or it starts again at 0.
         comboStep = attacking || comboWindow > 0 ? (comboStep + 1) % 3 : 0;
-        boolean cuts = sinceDash <= CUT_LATE && !isSwimming;
+        boolean cuts = sinceDash <= CUT_LATE && !isSwimming && cutCooldown == 0;
         sinceDash = 1000;
         endSwing();
         attacking = true;
@@ -1234,6 +1242,7 @@ public class Player extends Entity {
 
     private void beginCut() {
         move = Move.CUT;
+        cutCooldown = CUT_RESTS;
         // A dash only goes four ways, so the aim is a little off after it: help it onto somebody close to the line.
         attackAngle = towardsNearestMonster(attackAngle, CUT_LENGTH + 1, 28);
         direction = angleToCardinal(attackAngle);
@@ -1666,7 +1675,7 @@ public class Player extends Entity {
                     case 2  -> 1.6f;
                     default -> 1.0f;
                 };
-                int effectiveAttack = Math.max(1, (int)(attack * comboMultiplier * getTotalMeleeMultiplier() * (focusedSwing ? 2f : 1f)));
+                int effectiveAttack = Math.max(1, Math.round(attack * comboMultiplier * getTotalMeleeMultiplier() * (focusedSwing ? 2f : 1f)));
                 int kb = (currentWeapon != null) ? currentWeapon.knockBackPower / 2 : 1;
                 if (kb < 1) kb = 1;
                 if (isHeavy) kb = (int)(kb * 2.0f);
@@ -1722,8 +1731,8 @@ public class Player extends Entity {
                 gp.monster[i].invincibleOwnerPid = sessionPlayerId();
                 gp.monster[i].damageReaction();
                 if (swing.burning()) ignite(gp.monster[i]);
-                // Mana Siphon: restore 1 mana on melee hit
-                if (manaSiphonUnlocked && mana < maxMana) {
+                // Mana Siphon: restore 1 mana on a heavy hit
+                if (manaSiphonUnlocked && isHeavy && mana < maxMana) {
                     mana++;
                 }
                 // Vampiric Strike: 15% chance to heal 1 HP on melee hit
@@ -2133,20 +2142,7 @@ public class Player extends Entity {
 
     /** The same, for one whose attacks are not all equally strong. */
     public void hurtBy(Entity monster, int power) {
-            int damage = power - defense;
-            // Last Stand: +3 defense when below 20% HP
-            if (lastStandUnlocked && life <= maxLife * 0.2f) {
-                damage -= 3;
-            }
-            damage = (int)(damage * damageTakenMultiplier);
-            // Mana Shield: spend 2 mana to block 2 damage
-            if (manaShieldUnlocked && mana >= 2 && damage > 1) {
-                mana -= 2;
-                damage = Math.max(1, damage - 2);
-            }
-            if (damage < 1) {
-                damage = 1;
-            }
+            int damage = soften(power);
 
             // monster hit power is roughly its attack value (smaller)
             int kb = (power + 1) / 2;
@@ -2158,9 +2154,9 @@ public class Player extends Entity {
 
             onHitByEnemy(damage, monster.worldX, monster.worldY, kb);
 
-            // Thorns: reflect 2 damage to attacker
+            // Thorns: reflect 4 damage to attacker
             if (thornsUnlocked) {
-                monster.life -= 2;
+                monster.life -= 4;
                 monster.hitFlashCounter = 4;
                 if (monster.life <= 0) {
                     killMonster(monster);
@@ -2792,7 +2788,7 @@ public class Player extends Entity {
     public int getAttack() {
         if (currentWeapon != null) {
             attackArea = currentWeapon.attackArea;
-            return attack = strenght * currentWeapon.attackValue;
+            return attack = strenght + currentWeapon.attackValue;
         }
         attackArea.width = 20;
         attackArea.height = 20;
@@ -2800,10 +2796,27 @@ public class Player extends Entity {
     }
 
     public int getDefense() {
-        if (currentShield != null) {
-            return defense = dexterity * currentShield.defenseValue;
+        int shield = currentShield == null ? 0 : currentShield.defenseValue;
+        return defense = shield + Math.max(0, dexterity - 1) + (thickSkinUnlocked ? 2 : 0);
+    }
+
+    /** Armour takes away a share of a blow, never all of it: 12 halve it, 6 take a third. */
+    private static final float HALVES = 12f;
+    private float hurtRest = 0.5f;          // what rounding left over goes into the next blow, so every point of armour counts
+
+    /** What is left of a blow after the armour and the skills: the one way to work out what the player loses. */
+    public int soften(int power) {
+        // Last Stand: +6 defense when below 20% HP
+        int armour = defense + (lastStandUnlocked && life <= maxLife * 0.2f ? 6 : 0);
+        float through = power * HALVES / (HALVES + Math.max(0, armour)) * damageTakenMultiplier + hurtRest;
+        int damage = Math.max(1, (int) through);
+        hurtRest = Math.max(0f, through - damage);
+        // Mana Shield: spend 2 mana to block up to 4 damage
+        if (manaShieldUnlocked && mana >= 2 && damage > 1) {
+            mana -= 2;
+            damage = Math.max(1, damage - 4);
         }
-        return defense = 0;
+        return damage;
     }
 
     public void checkLevelUp() {
@@ -2815,7 +2828,7 @@ public class Player extends Entity {
             // +1 skill point per level
             skillPoints++;
             // Heal a bit on level up
-            life = Math.min(life + 2, maxLife);
+            life = Math.min(life + 4, maxLife);
 
             triggerLevelUpEffects();
             generateLevelUpChoices();
@@ -2835,7 +2848,7 @@ public class Player extends Entity {
      */
     private void generateLevelUpChoices(boolean multiplayer) {
         java.util.List<String[]> pool = new java.util.ArrayList<>(java.util.Arrays.asList(
-            new String[]{"maxLife",   "+1 Max HP",    "1"},
+            new String[]{"maxLife",   "+2 Max HP",    "2"},
             new String[]{"strenght",  "+1 Strength",  "1"},
             new String[]{"dexterity", "+1 Dexterity", "1"},
             new String[]{"maxMana",   "+1 Max Mana",  "1"}
@@ -2913,7 +2926,7 @@ public class Player extends Entity {
 
     private int getDashCooldownMax() {
         int cd = dashCooldownMax - dashCooldownBonus;
-        return Math.max(18, cd);
+        return Math.max(24, cd);
     }
 
     public int getTeleportCooldownMax() {
@@ -2975,7 +2988,7 @@ public class Player extends Entity {
     public void applySkillNodeEffect(String nodeId, boolean announce) {
         switch (nodeId) {
             case "VITALITY_CORE" -> {
-                maxLife += 2;
+                maxLife += 4;
                 life = maxLife;
             }
             case "BLADE_MASTERY" -> meleeDamageMultiplier += 0.15f;
@@ -2994,7 +3007,7 @@ public class Player extends Entity {
             case "FROST_NOVA" -> frostNovaUnlocked = true;
             case "OVERDRIVE" -> overdriveUnlocked = true;
             case "QUICK_RECOVERY" -> {
-                dashCooldownBonus += dashCooldownMax / 2;
+                dashCooldownBonus += 16;
                 defaultSpeed += 1;
                 speed = defaultSpeed;
             }
@@ -3008,11 +3021,14 @@ public class Player extends Entity {
             case "MOMENTUM" -> {
                 defaultSpeed += 1;
                 speed = defaultSpeed;
-                dashCooldownBonus += 10;
+                dashCooldownBonus += 6;
             }
             case "MANA_SIPHON" -> manaSiphonUnlocked = true;
             case "MANA_SHIELD" -> manaShieldUnlocked = true;
-            case "THICK_SKIN" -> defense += 1;
+            case "THICK_SKIN" -> {
+                thickSkinUnlocked = true;
+                defense = getDefense();
+            }
             case "THORNS" -> thornsUnlocked = true;
             case "SECOND_WIND" -> {
                 secondWindUnlocked = true;

@@ -31,7 +31,6 @@ final class AuthoritativeMob {
     final String mobType;
     final int maxLife;
     final int expReward;
-    final int defense;
 
     int life;
     boolean alive = true;
@@ -45,14 +44,13 @@ final class AuthoritativeMob {
         // the server has no definition for) fall back to conservative defaults rather than trust
         // the client, so a bogus mob_type can't invent a huge XP pinata.
         this.maxLife = Math.max(1, MonsterFactory.defStat(mobType, "maxLife", 6));
-        this.defense = Math.max(0, MonsterFactory.defStat(mobType, "defense", 0));
         this.expReward = Math.max(0, MonsterFactory.defStat(mobType, "exp", 0));
         this.life = this.maxLife;
     }
 
     /**
      * Apply a claimed hit. The server owns the life pool: it clamps the damage to a sane range,
-     * subtracts the monster's real defense (matching the client formula), and reports whether
+     * takes it off (the client has already subtracted the monster's defense), and reports whether
      * this hit killed the mob. Returns the damage actually applied (0 if the mob was already
      * dead or the claim was rejected).
      */
@@ -61,10 +59,6 @@ final class AuthoritativeMob {
         if (claimedDamage <= 0) return 0;
 
         int dmg = Math.min(claimedDamage, DAMAGE_CAP);
-        // The client's Player subtracts monster defense; do the same so the server and client
-        // agree on how much a hit is worth rather than double-counting or diverging.
-        dmg = Math.max(1, dmg - defense);
-
         int before = life;
         life = Math.max(0, life - dmg);
         lastAttackerPid = attackerPid;

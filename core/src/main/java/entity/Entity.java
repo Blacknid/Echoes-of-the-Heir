@@ -728,7 +728,7 @@ public class Entity {
         boolean contactPlayer = gp.cChecker.checkPlayer(this);
 
         if (type == TYPE_MONSTER && contactPlayer && hurtsByTouch() && !gp.player.invincible) {
-            int damage = Math.max(1, attack - gp.player.defense);
+            int damage = gp.player.soften(attack);
             int knockbackPower = Math.max(1, (attack + 1) / 2);
             gp.player.onHitByEnemy(damage, worldX, worldY, knockbackPower);
 

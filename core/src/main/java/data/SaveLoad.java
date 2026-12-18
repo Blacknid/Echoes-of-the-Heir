@@ -172,9 +172,28 @@ public class SaveLoad {
         uploader.start();
     }
 
+    /** Life is counted in smaller steps since 2. Saves from before that are converted when they are loaded. */
+    private static final int BALANCE = 2;
+
+    /** An older save had 4 life to start with, +1 for a level and +2 for Vitality Core; that is 10, +2 and +4 now. */
+    private void convertLife(int savedBalance) {
+        if (savedBalance >= BALANCE) return;
+        float full = gp.player.life / (float) Math.max(1, gp.player.maxLife);
+        gp.player.maxLife = gp.player.maxLife * 2 + 2;
+        gp.player.life = Math.max(1, Math.min(gp.player.maxLife, Math.round(full * gp.player.maxLife)));
+    }
+
+    /** With nothing equipped the save points at the first thing in the bag: that is no sword and no shield. */
+    private void keepOnlyGear() {
+        Entity w = gp.player.currentWeapon, s = gp.player.currentShield;
+        if (w != null && w.type != Entity.TYPE_SWORD && w.type != Entity.TYPE_BOOK) gp.player.currentWeapon = null;
+        if (s != null && s.type != Entity.TYPE_SHIELD) gp.player.currentShield = null;
+    }
+
     private GameState buildGameState() {
 
         GameState gs = new GameState();
+        gs.balance = BALANCE;
 
         gs.playerX = gp.player.worldX;
         gs.playerY = gp.player.worldY;
@@ -281,6 +300,7 @@ public class SaveLoad {
 
             sb.append("timestamp=").append(System.currentTimeMillis()).append('\n');
             sb.append("player.level=").append(gp.player.level).append('\n');
+            sb.append("player.balance=").append(BALANCE).append('\n');
             sb.append("player.maxLife=").append(gp.player.maxLife).append('\n');
             sb.append("player.life=").append(gp.player.life).append('\n');
             sb.append("player.maxMana=").append(gp.player.maxMana).append('\n');
@@ -551,6 +571,7 @@ public class SaveLoad {
             // Clamp: a hand-edited/corrupt save must not produce dead-on-arrival or negative stats.
             gp.player.maxLife = Math.max(1, gp.player.maxLife);
             gp.player.life    = Math.max(1, Math.min(gp.player.life, gp.player.maxLife));
+            convertLife(parseInt(map, "player.balance", 1));
             gp.player.maxMana = Math.max(0, gp.player.maxMana);
             gp.player.mana    = Math.max(0, Math.min(gp.player.mana, gp.player.maxMana));
 
@@ -589,6 +610,7 @@ public class SaveLoad {
             if (weaponSlot >= 0 && weaponSlot < gp.player.inventory.size()) gp.player.currentWeapon = gp.player.inventory.get(weaponSlot);
             if (shieldSlot >= 0 && shieldSlot < gp.player.inventory.size()) gp.player.currentShield = gp.player.inventory.get(shieldSlot);
 
+            keepOnlyGear();
             gp.player.getAttack();
             gp.player.getDefense();
             gp.player.getPlayerAttackImages();
@@ -724,6 +746,7 @@ public class SaveLoad {
         gp.player.level = Math.max(1, state.level);
         gp.player.maxLife = Math.max(1, state.maxHealth);
         gp.player.life = Math.max(1, Math.min(state.health, gp.player.maxLife));
+        convertLife(state.balance);
         gp.player.maxMana = Math.max(0, state.maxMana);
         gp.player.mana = Math.max(0, Math.min(state.mana, gp.player.maxMana));
         gp.player.strenght = Math.max(1, state.strength);
@@ -783,6 +806,7 @@ public class SaveLoad {
             gp.player.currentShield = gp.player.inventory.get(shieldSlot);
         }
 
+        keepOnlyGear();
         gp.player.getAttack();
         gp.player.getDefense();
         gp.player.getPlayerAttackImages();
@@ -951,6 +975,7 @@ public class SaveLoad {
             gs.mapID = extractJsonString(json, "mapID", null);
 
             // STATS
+            gs.balance = extractJsonInt(json, "balance", 1);
             gs.level = extractJsonInt(json, "level", 1);
             gs.maxHealth = extractJsonInt(json, "maxHealth", 6);
             gs.health = extractJsonInt(json, "health", gs.maxHealth);
