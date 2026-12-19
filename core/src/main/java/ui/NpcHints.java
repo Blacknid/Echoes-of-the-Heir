@@ -70,7 +70,7 @@ final class NpcHints {
 
             int x = n.worldX + gp.tileSize / 2 - gp.getCamWorldX() + gp.player.screenX;
             int y = headTop(n) - gp.getCamWorldY() + gp.player.screenY;
-            px.origin(x, y);
+            px.origin(Math.round(gp.dlgX(x)), Math.round(gp.dlgY(y)));
             int up = -3;
             if (n == target) up = tag(n, up, (int) (now * 2) % 2);
             if (speaks) up = speech(up, now);

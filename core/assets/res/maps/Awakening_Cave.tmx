@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="25" nextobjectid="137">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="25" nextobjectid="213">
  <properties>
+  <property name="ambience" value="cave"/>
   <property name="ambientLight" type="float" value="1"/>
+  <property name="footsteps" value="stone"/>
   <property name="lightBeams" value="cave"/>
+  <property name="mapName" value="Awakening Cave"/>
   <property name="music" type="int" value="1"/>
   <property name="particles" value="spores"/>
   <property name="weather" value="CLEAR"/>
@@ -4620,6 +4623,21 @@
     <property name="itemId" value="mushroom_bundle"/>
    </properties>
   </object>
+  <object id="210" name="Wheat" type="Item" x="1184" y="736" width="32" height="32">
+   <properties>
+    <property name="itemId" value="wheat"/>
+   </properties>
+  </object>
+  <object id="211" name="Wheat" type="Item" x="640" y="672" width="32" height="32">
+   <properties>
+    <property name="itemId" value="wheat"/>
+   </properties>
+  </object>
+  <object id="212" name="Wheat" type="Item" x="224" y="256" width="32" height="32">
+   <properties>
+    <property name="itemId" value="wheat"/>
+   </properties>
+  </object>
  </objectgroup>
  <objectgroup id="17" name="Collision">
   <object id="2" x="766" y="323">
@@ -4719,9 +4737,11 @@
     <property name="activationRange" type="int" value="4"/>
     <property name="confined" type="bool" value="true"/>
     <property name="interval" type="int" value="180"/>
+    <property name="lootFragment" value="frag_two_boys"/>
     <property name="lootItem" value="Key"/>
     <property name="maxAmount" type="int" value="2"/>
     <property name="monster" value="inkblot"/>
+    <property name="raises" value="blots"/>
     <property name="totalLimit" type="int" value="5"/>
    </properties>
    <polygon points="0,0 0,76.8 32,76.8 32,115.2 224,115.2 224,76.8 352,76.8 384,76.8 384,0 352,0 352,-38.4 160,-38.4 160,-76.8 32,-76.8 32,-38.4 0,-38.4"/>
@@ -4819,15 +4839,6 @@ Keep searching.</property>
    </properties>
    <polyline points="-64,0 32,0"/>
   </object>
-  <object id="81" name="Tutorial ( Combat )" type="DialogueTrigger" x="1120" y="512">
-   <properties>
-    <property name="message">You'll start the Combat Tutorial.  
-Press ENTER  to attack!
-Good luck!</property>
-    <property name="oneShot" type="bool" value="true"/>
-   </properties>
-   <polyline points="-64,0 32,0"/>
-  </object>
   <object id="82" type="LevelGate" x="777" y="319.333" width="32" height="128">
    <properties>
     <property name="message" value="You haven't completed the Combat Tutorial yet."/>
@@ -4857,7 +4868,7 @@ Good luck!</property>
   </object>
   <object id="114" type="FragmentTrigger" x="0" y="416" width="96" height="96">
    <properties>
-    <property name="fragmentId" value="frag_cave"/>
+    <property name="fragmentId" value="frag_portrait"/>
     <property name="oneShot" type="bool" value="true"/>
    </properties>
   </object>
@@ -4873,6 +4884,101 @@ Good luck!</property>
     <property name="lightRadius" type="int" value="3"/>
    </properties>
    <point/>
+  </object>
+  <object id="200" name="Hint: move" type="KeyHint" x="1104" y="864">
+   <properties>
+    <property name="action" value="move"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="12"/>
+    <property name="text" value="Walk"/>
+    <property name="until" value="quest:sword_giver_bandage"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="201" name="Hint: attack" type="KeyHint" x="1024" y="384">
+   <properties>
+    <property name="action" value="attack"/>
+    <property name="after" value="fragments:1"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="9"/>
+    <property name="text" value="Hit it"/>
+    <property name="until" value="blots"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="202" name="Hint: dash" type="KeyHint" x="1024" y="384">
+   <properties>
+    <property name="action" value="dash"/>
+    <property name="after" value="hint201"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="9"/>
+    <property name="text" value="Dash through them"/>
+    <property name="until" value="blots"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="203" name="Hint: charge" type="KeyHint" x="1024" y="384">
+   <properties>
+    <property name="action" value="charge"/>
+    <property name="after" value="hint202"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="9"/>
+    <property name="text" value="Hold, then let go"/>
+    <property name="until" value="blots"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="204" name="Hint: cut" type="KeyHint" x="1024" y="384">
+   <properties>
+    <property name="action" value="cut"/>
+    <property name="after" value="hint203"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="9"/>
+    <property name="text" value="Strike out of a dash"/>
+    <property name="until" value="blots"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="205" name="Hint: journal" type="KeyHint" x="576" y="320">
+   <properties>
+    <property name="action" value="journal"/>
+    <property name="after" value="blots"/>
+    <property name="over" type="bool" value="true"/>
+    <property name="range" type="int" value="7"/>
+    <property name="text" value="Look at your memories"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="206" name="Memory: running (and the dash)" type="FragmentTrigger" x="1056" y="448" width="128" height="32">
+   <properties>
+    <property name="fragmentId" value="frag_cave"/>
+    <property name="skill" value="WINDSTEP"/>
+   </properties>
+  </object>
+  <object id="207" name="Thought" type="ThoughtTrigger" x="1024" y="640" width="256" height="48">
+   <properties>
+    <property name="linger" type="int" value="150"/>
+    <property name="mark" value="voice1"/>
+    <property name="message" value="You were not supposed to be here."/>
+    <property name="voice" type="bool" value="true"/>
+   </properties>
+  </object>
+  <object id="208" name="Thought" type="ThoughtTrigger" x="1024" y="576" width="256" height="48">
+   <properties>
+    <property name="after" value="voice1"/>
+    <property name="delay" type="int" value="60"/>
+    <property name="mark" value="who"/>
+    <property name="message" value="Who said that?"/>
+   </properties>
+  </object>
+  <object id="209" name="Thought" type="ThoughtTrigger" x="448" y="96" width="224" height="64">
+   <properties>
+    <property name="after" value="blots"/>
+    <property name="linger" type="int" value="170"/>
+    <property name="mark" value="voice2"/>
+    <property name="message" value="Do not look for me. Please."/>
+    <property name="voice" type="bool" value="true"/>
+   </properties>
   </object>
  </objectgroup>
 </map>

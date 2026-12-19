@@ -62,7 +62,9 @@ public class QuestManager {
         public final String enemy;         // monster id (for defeat / kill), only used to point at it
         public final int    count;         // target count (collect / kill, default 1)
         public final boolean consume;      // consume the delivered item
-        public final String description;   // step description shown in quest log
+        private final String description;  // step description shown in quest log
+        /** Smaller goals on the way, shown one after the other: "map#mark=Text|map#mark=Text", see EventHandler.mark. */
+        private final String[] before;
 
         QuestStep(Map<String, String> m) {
             this.action       = strVal(m, "action", "talk");
@@ -76,6 +78,17 @@ public class QuestManager {
             this.count        = intVal(m, "count", 1);
             this.consume      = "true".equals(m.get("consume"));
             this.description  = m.get("description");
+            String small = strVal(m, "before", "");
+            this.before       = small.isEmpty() ? new String[0] : small.split("\\|");
+        }
+
+        /** What there is to do now. */
+        public String describe(GamePanel gp) {
+            for (String b : before) {
+                int eq = b.indexOf('=');
+                if (eq > 0 && !gp.eHandler.isMarked(b.substring(0, eq).trim())) return b.substring(eq + 1).trim();
+            }
+            return description;
         }
     }
 
@@ -407,7 +420,7 @@ public class QuestManager {
                     // Give item if specified
                     if (step.give != null && !step.give.isBlank()) {
                         entity.Entity item = data.ItemFactory.create(gp, step.give);
-                        if (item != null) gp.player.canObtainItem(item);
+                        if (item != null) gp.player.receive(item);
                     }
                     // Play dialogue
                     if (step.dialogue != null) {
@@ -445,7 +458,7 @@ public class QuestManager {
                     // Give reward item if specified
                     if (step.give != null && !step.give.isBlank()) {
                         entity.Entity item = data.ItemFactory.create(gp, step.give);
-                        if (item != null) gp.player.canObtainItem(item);
+                        if (item != null) gp.player.receive(item);
                     }
                     // Play dialogue
                     if (step.dialogue != null) {
@@ -546,7 +559,7 @@ public class QuestManager {
             detail = active.current + "/" + active.target;
         } else if (active.currentStep < active.steps.length) {
             QuestStep step = active.steps[active.currentStep];
-            detail = step.description;
+            detail = step.describe(gp);
             if (step.count > 1) detail = (detail == null ? "" : detail + " ") + "(" + active.stepProgress + "/" + step.count + ")";
         }
         gp.ui.drawQuestTracker(g2, active.name, detail);
@@ -600,7 +613,7 @@ public class QuestManager {
         int now = 0, goal = 1;
         if (q.steps != null && q.currentStep < q.steps.length) {
             QuestStep step = q.steps[q.currentStep];
-            if (step.description != null && !step.description.isEmpty()) objective = step.description;
+            if (step.description != null && !step.description.isEmpty()) objective = step.describe(gp);
             if (step.count > 1) {
                 now = q.stepProgress;
                 goal = step.count;
@@ -677,7 +690,7 @@ public class QuestManager {
         Quest q = new Quest(id, name, description, Math.max(1, target));
         q.steps = steps;
         q.current = Math.max(0, Math.min(current, q.target));
-        q.currentStep = currentStep;
+        q.currentStep = steps != null ? Math.max(0, currentStep) : currentStep; // a quest that had no steps yet when the game was saved
         q.stepProgress = stepProgress;
         quests.add(q);
         if (announce) gp.ui.addMessage("New quest: " + name, NEW_QUEST);

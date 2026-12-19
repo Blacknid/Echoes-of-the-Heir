@@ -600,6 +600,36 @@ public class TileManager {
         return 0;
     }
 
+    /** What somebody walks on, for the sound of it. */
+    public enum Ground { GRASS, DIRT, STONE, WOOD, WATER }
+
+    private Ground bareGround = Ground.GRASS;
+
+    /** The map property footsteps: what a layer is made of that does not say so in its name. Grass if null. */
+    public void setBareGround(String name) {
+        bareGround = Ground.GRASS;
+        if (name == null || name.isBlank()) return;
+        try { bareGround = Ground.valueOf(name.trim().toUpperCase()); }
+        catch (IllegalArgumentException e) { System.out.println("TileManager: footsteps '" + name + "' is none of " + java.util.Arrays.toString(Ground.values())); }
+    }
+
+    /** The uppermost layer with a tile here that people walk on, going by its name. */
+    public Ground groundAt(int col, int row) {
+        for (int l = mapLayers.size() - 1; l >= 0 && l < layerNames.size(); l--) {
+            int[][] layer = mapLayers.get(l);
+            if (col < 0 || row < 0 || col >= layer.length || row >= layer[col].length || layer[col][row] == 0) continue;
+            String name = layerNames.get(l).toLowerCase();
+            boolean path = name.startsWith("path"), ground = name.startsWith("ground") || name.startsWith("floor");
+            if (name.startsWith("boats") || name.contains("fishing") && ground || name.contains("stairs")) return Ground.WOOD;
+            if (name.contains("dirt") || name.startsWith("mud")) return Ground.DIRT;
+            if (name.contains("square") && ground) return Ground.STONE;
+            if ((path || ground) && name.contains("grass")) return Ground.GRASS;
+            if (name.equals("water")) return Ground.WATER;
+            if (path || ground) return bareGround;
+        }
+        return bareGround;
+    }
+
     public Tile getTileByGID(int gid) {
         if (gid == 0) return null;
         for (int i = tilesets.size() - 1; i >= 0; i--) {
@@ -1618,6 +1648,12 @@ public class TileManager {
 
     public int getDepthTileSortY(int index) {
         return depthVisibleTiles.get(index).sortY;
+    }
+
+    /** The part of the world such a tile covers. */
+    public gfx.geom.Rect getDepthTileBounds(int index) {
+        VisibleTileDraw t = depthVisibleTiles.get(index);
+        return new gfx.geom.Rect(t.worldX, t.screenBaseY, t.image == null ? 0 : t.image.getWidth(), t.image == null ? 0 : t.image.getHeight());
     }
 
     public void drawDepthTile(GdxRenderer g2, int index) {

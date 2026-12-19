@@ -32,6 +32,7 @@ import tile.IT_Coins;
 import tile.IT_Gate;
 import tile.IT_Grass;
 import tile.IT_GrassPatch;
+import tile.IT_InkWall;
 import tile.IT_Lever;
 import tile.IT_Pot;
 import tile.IT_Spike;
@@ -59,6 +60,7 @@ import util.ResourceCache;
  *   fireflies     (bool)    true enables glowing fireflies for this map (default false)
  *   particles     (String)  in the air, separated by commas: pollen petals spores ash mist dust embers
  *   lightBeams    (String)  sun | moon | cave: pixelated beams of light across the map
+ *   drips         (bool)    drops fall from above onto the WaterZones
  *   nightDarkness (float)   how dark nights get where ambientLight is not set (default 0.95)
  *
  * ENTITY PROPERTIES (custom Tiled properties on any object):
@@ -139,6 +141,8 @@ import util.ResourceCache;
  *                   interval (int frames, default 300 = 5 s at 60 fps)
  * Rectangle area, mobs spawn randomly inside it up to maxAmount.
  *
+ *   Mark, GreyZone, KeyHint and the properties after / until / raises: see MODDING.md, "Marks"
+ *
  * MONSTER AREA (Monsters layer, rectangle object):
  *   monster (String)  entity type to spawn (e.g. "MON_monster")
  *   count   (int)     how many to spawn randomly in the area
@@ -175,6 +179,35 @@ public class MapObjectLoader {
         } catch (Exception e) {
             System.out.println("MapObjectLoader: Failed to load map properties: " + tmxPath);
             e.printStackTrace(System.out);
+        }
+    }
+
+    /** The map's property ambience, or null. */
+    public String ambienceOf(String mapId) {
+        try {
+            String path = gp.mapManager.mapRegistry.get(mapId);
+            Document doc = path == null ? null : parseXmlResource(path);
+            return doc == null ? null : getStringProperty(doc.getDocumentElement(), "ambience", null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** What a map calls itself (its property mapName or actTitle), or its id in plain words. */
+    public String mapName(String mapId) {
+        try {
+            String path = gp.mapManager.mapRegistry.get(mapId);
+            Document doc = path == null ? null : parseXmlResource(path);
+            String name = doc == null ? "" : getStringProperty(doc.getDocumentElement(), "mapName", "").trim();
+            if (doc != null && name.isEmpty()) name = getStringProperty(doc.getDocumentElement(), "actTitle", "").trim();
+            if (doc == null || !name.isEmpty()) return name;
+            StringBuilder plain = new StringBuilder();
+            for (String word : mapId.replaceAll("_(rework|interior)$", "").split("_")) {
+                if (!word.isEmpty()) plain.append(plain.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+            }
+            return plain.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 
@@ -443,6 +476,8 @@ public class MapObjectLoader {
                                 npc.worldY = worldY;
                                 applyCommonProperties(npc, obj);
                                 gp.npc[npcIdx++] = npc;
+                                String comes = getStringProperty(obj, "afterQuest", ""), goes = getStringProperty(obj, "untilQuest", "");
+                                if (npc instanceof NPC_Generic who && !(comes.isBlank() && goes.isBlank())) who.visit = new NPC_Generic.Visit(worldX, worldY, comes, goes);
                             }
                         }
                         case "InteractiveTiles" -> {
@@ -513,6 +548,9 @@ public class MapObjectLoader {
         gp.fireflyLayer.spawningEnabled = false;
         gp.ambientParticles.set(getStringProperty(mapEl, "particles", null));
         gp.lightBeams.set(getStringProperty(mapEl, "lightBeams", null));
+        gp.drips.set(getBoolProperty(mapEl, "drips", false));
+        gp.ambience.set(getStringProperty(mapEl, "ambience", null));
+        gp.tileM.setBareGround(getStringProperty(mapEl, "footsteps", null));
         gp.eManager.nightDarkness = getFloatProperty(mapEl, "nightDarkness", environment.EnvironmentManager.DEFAULT_NIGHT_DARKNESS);
         gp.tensionBeats.enabled = false;
         gp.mapManager.defaultSpawnCol = -1;
@@ -1158,7 +1196,9 @@ public class MapObjectLoader {
             case "IT_Prop"  -> { return new IT_Prop(gp, col, row, getStringProperty(obj, "variant", "default")); }
             case "IT_GrassPatch" -> { return new IT_GrassPatch(gp, col, row, getStringProperty(obj, "variant", "default")); }
             case "Breakable" -> {
-                return tile.Breakable.atPixel(gp, worldX, worldY, getStringProperty(obj, "kind", "crate_dark"));
+                tile.Breakable b = tile.Breakable.atPixel(gp, worldX, worldY, getStringProperty(obj, "kind", "crate_dark"));
+                b.hard = "charge".equals(getStringProperty(obj, "needs", ""));
+                return b;
             }
             case "IT_Spike" -> {
                 return new IT_Spike(gp, col, row, getStringProperty(obj, "lockId", ""));
@@ -1173,10 +1213,14 @@ public class MapObjectLoader {
             case "IT_Gate" -> {
                 int gw = areaW > 0 ? areaW : gp.tileSize * 2;
                 int gh = areaH > 0 ? areaH : gp.tileSize * 3;
-                return new IT_Gate(gp, worldX, worldY, gw, gh, getStringProperty(obj, "gateId", ""));
+                IT_Gate gate = new IT_Gate(gp, worldX, worldY, gw, gh, getStringProperty(obj, "gateId", ""));
+                gate.after = getStringProperty(obj, "after", "");
+                return gate;
             }
+            case "IT_InkWall" -> { return new IT_InkWall(gp, col, row, getStringProperty(obj, "after", "")); }
             case "IT_Lever" -> {
-                return new IT_Lever(gp, col, row, getStringProperty(obj, "targetId", ""));
+                return new IT_Lever(gp, col, row, getStringProperty(obj, "targetId", ""),
+                        getStringProperty(obj, "puzzle", ""), getIntProperty(obj, "order", 0));
             }
             case "IT_Coins" -> {
                 IT_Coins ic = new IT_Coins(gp, col, row);
@@ -1239,6 +1283,9 @@ public class MapObjectLoader {
                 int linger    = getIntProperty(obj, "linger", 120);
                 int delay     = getIntProperty(obj, "delay", 0);
                 EventHandler.ThoughtData data = new EventHandler.ThoughtData(msg, one, linger, delay);
+                data.after = getStringProperty(obj, "after", "");
+                data.mark = getStringProperty(obj, "mark", "");
+                data.voice = getBoolProperty(obj, "voice", false);
                 gp.eHandler.registerThoughtTrigger(worldX, worldY, ew, eh, data);
             }
             case "LevelGate" -> {
@@ -1271,7 +1318,7 @@ public class MapObjectLoader {
                 String  fId  = getStringProperty(obj, "fragmentId", "");
                 boolean one  = getBoolProperty(obj, "oneShot", true);
                 if (!fId.isEmpty())
-                    gp.eHandler.registerFragmentTrigger(worldX, worldY, ew, eh, fId, one);
+                    gp.eHandler.registerFragmentTrigger(worldX, worldY, ew, eh, fId, one, getStringProperty(obj, "skill", ""));
             }
             case "BossIntroTrigger" -> {
                 String  bossName = getStringProperty(obj, "bossName", "");
@@ -1359,6 +1406,17 @@ public class MapObjectLoader {
                 gp.eHandler.registerSpawnZone(worldX, worldY, areaW, areaH, spawnPoly,
                                                monType, maxAmt, interval,
                                                confined, actRange, totalLim, lootItm, lootFrag);
+                EventHandler.SpawnZoneData zone = gp.eHandler.spawnZones.get(gp.eHandler.spawnZones.size() - 1);
+                zone.after = getStringProperty(obj, "after", "");
+                zone.raises = getStringProperty(obj, "raises", "");
+                zone.ink = getBoolProperty(obj, "ink", false);
+            }
+            case "Mark" -> gp.eHandler.registerMark(worldX, worldY, ew, eh, getStringProperty(obj, "mark", ""), getBoolProperty(obj, "retry", false));
+            case "GreyZone" -> gp.eHandler.registerGreyZone(worldX, worldY, ew, eh, getStringProperty(obj, "until", ""));
+            case "KeyHint" -> {
+                if (gp.keyHints != null) gp.keyHints.add("hint" + obj.getAttribute("id"), getStringProperty(obj, "action", ""),
+                        getStringProperty(obj, "text", ""), getStringProperty(obj, "after", ""), getStringProperty(obj, "until", ""),
+                        worldX + areaW / 2, worldY, getIntProperty(obj, "range", 4), getBoolProperty(obj, "over", false));
             }
             case "MobSpawnerZone" -> {
                 // Registers a rectangle where the MobSpawner (time-of-day spawning) may place mobs.
@@ -1429,7 +1487,7 @@ public class MapObjectLoader {
                 int    tRow = getIntProperty(obj, "targetRow", 5);
                 String sid  = getStringProperty(obj, "spawnId", "");
                 gp.eHandler.registerMemoryGate(worldX, worldY, ew, eh,
-                    req, msg, tMap, tCol, tRow, sid);
+                    req, msg, tMap, tCol, tRow, sid, getStringProperty(obj, "requiredFragment", ""));
             }
             default -> System.out.println("MapObjectLoader: Unknown event '" + type + "'");
         }
@@ -1531,17 +1589,13 @@ public class MapObjectLoader {
     }
 
     private Entity createLightMarker(Element obj, boolean eventLayer) {
-        Entity light = new Entity(gp);
-        light.name = "Light";
-        light.type = Entity.TYPE_UTILITY;  // never picked up or interacted with
-        light.lightSource = true;
-        light.lightRadius = getIntProperty(obj, "lightRadius", 4);
+        Entity light = new object.LightMarker(gp, getIntProperty(obj, "lightRadius", 4),
+                getStringProperty(obj, "after", ""), getIntProperty(obj, "near", 0));
         String colorHex = getStringProperty(obj, "lightColor", null);
         if (colorHex != null && !colorHex.isBlank()) {
             try { light.lightColor = Color.decode(colorHex.trim()); }
             catch (NumberFormatException ignored) {}
         }
-        light.collision = false;
         light.eventLayerLight = eventLayer;
         return light;
     }

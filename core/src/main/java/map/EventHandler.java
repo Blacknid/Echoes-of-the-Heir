@@ -29,6 +29,13 @@ import main.GamePanel;
  * QuestTrigger, increments quest progress by a set amount
  * CameraShake, triggers screen shake on step
  * BossIntroTrigger, plays a camera-pan-to-boss cutscene (see ui.BossIntroCutscene) on step
+ * Mark, raises a mark when stepped on
+ * KeyHint, a small picture of a key, see ui.KeyHints
+ * GreyZone, a place without colour until its mark is raised
+ *
+ * ---- MARKS -----------------------------------------------------------------
+ * A mark is a word that is true from some moment on, and is saved: "fight", "gallery". Spawn zones, lever
+ * puzzles and Mark events raise them; gates, lights, thoughts, hints and other zones wait for them ("after").
  *
  * ---- NAMED SPAWN POINTS ----------------------------------------------------
  *  SpawnPoint objects in the Events layer register a named {id -> col, row} entry.
@@ -61,6 +68,10 @@ public class EventHandler {
     final List<Shape> waterZones = new ArrayList<>();
 
     final List<SpawnZoneData> spawnZones = new ArrayList<>();
+    final List<PixelEvent<String>> marks = new ArrayList<>(), greyZones = new ArrayList<>();
+    final List<PixelEvent<String>> retries = new ArrayList<>(); // marks that are also where one begins again after dying
+    /** 0..1, how far the colour has gone out of what the Heir sees. */
+    public float grey;
     private final Random spawnRnd = new Random();
 
     public int lastTriggerCol = 0;
@@ -89,6 +100,8 @@ public class EventHandler {
     static class ThoughtData {
         String message; boolean oneShot, triggered;
         int linger, delay;
+        String after = "", mark = ""; // waits for the first, raises the second and is then over for good
+        boolean voice;                // somebody else's words
         ThoughtData(String m, boolean one, int linger, int delay) {
             message=m; oneShot=one; triggered=false; this.linger=linger; this.delay=delay;
         }
@@ -125,8 +138,8 @@ public class EventHandler {
     }
 
     private static class FragmentTriggerData {
-        String fragmentId; boolean oneShot, triggered;
-        FragmentTriggerData(String fid, boolean one) { fragmentId=fid; oneShot=one; triggered=false; }
+        String fragmentId, skill; boolean oneShot, triggered;
+        FragmentTriggerData(String fid, boolean one, String skill) { fragmentId=fid; oneShot=one; triggered=false; this.skill=skill; }
     }
 
     private static class BossIntroData {
@@ -146,6 +159,10 @@ public class EventHandler {
         String lootItem;        // item name to award after the last monster dies (empty = no loot)
         String lootFragment;    // memory fragment ID to collect after last monster dies (empty = none)
         boolean lootGiven;      // true once the loot has been awarded
+        String after = "", raises = ""; // waits for the first mark; raises the second when all are dead, and is then over for good
+        int owed;               // for mistakes in a lever puzzle
+        boolean ink;            // they crawl out of a puddle
+        int puddleX, puddleY, puddle; // where the next one comes out, and the ticks left until then
         /** Indices into gp.monster[] that this zone has spawned and not yet replaced. */
         final List<Integer> trackedSlots = new ArrayList<>();
         SpawnZoneData(int wx, int wy, int aw, int ah, IntPolygon poly,
@@ -167,6 +184,7 @@ public class EventHandler {
         int col, row, requiredFragments;
         String blockedMessage, targetMap, spawnId;
         int targetCol, targetRow;
+        String fragment = ""; // one memory it asks for by name
         MemoryGateData(int c, int r, int req, String msg, String tm, int tc, int tr, String sid) {
             col=c; row=r; requiredFragments=req; blockedMessage=msg;
             targetMap=tm; targetCol=tc; targetRow=tr; spawnId=sid;
@@ -205,11 +223,113 @@ public class EventHandler {
         namedSpawnPoints.clear();
         waterZones.clear();
         spawnZones.clear();
+        marks.clear();
+        retries.clear();
+        sinceLoad = 0;
+        greyZones.clear();
+        grey = 0f;
+        levers.clear();
+        if (gp.keyHints != null) gp.keyHints.clear();
         canTouchEvent = true;
         previousEventX = gp.player.worldX;
         previousEventY = gp.player.worldY;
         // Clear MobSpawner zones, they are re-registered per map from Tiled
         gp.mobSpawner.clearZones();
+    }
+
+    // ---- Marks -----------------------------------------------------------------
+
+    /** Could the Heir stand on this tile? */
+    private boolean fits(int col, int row) {
+        int x = col * gp.tileSize, y = row * gp.tileSize;
+        Rect a = gp.player.solidArea;
+        return !gp.cChecker.rectHitsCollision(new Rect(x + a.x, y + a.y, a.width, a.height)) && !gp.cChecker.isSolidAt(gp.player, x, y, false);
+    }
+
+    private String key(String mark) { return mark.indexOf('#') >= 0 ? mark : gp.mapManager.currentMapId + "#" + mark; }
+
+    /** Is it raised? Yes for an empty one. "map#word" asks about another map, "fragments:3" for that many memories. */
+    public boolean isMarked(String mark) {
+        if (mark == null || mark.isBlank()) return true;
+        if (mark.startsWith("fragments:")) return gp.memoryJournal != null && gp.memoryJournal.getCount() >= Integer.parseInt(mark.substring(10).trim());
+        if (mark.startsWith("quest:")) return gp.questManager != null && gp.questManager.hasQuest(mark.substring(6).trim());
+        return gp.openedGates.contains(key(mark));
+    }
+
+    public void mark(String mark) {
+        if (mark != null && !mark.isBlank()) gp.openedGates.add(key(mark));
+    }
+
+    void registerMark(int wx, int wy, int w, int h, String mark, boolean retry) {
+        marks.add(new PixelEvent<>(wx, wy, w, h, mark));
+        if (retry) retries.add(new PixelEvent<>(wx, wy, w, h, mark));
+    }
+    void registerGreyZone(int wx, int wy, int w, int h, String until) { greyZones.add(new PixelEvent<>(wx, wy, w, h, until)); }
+
+    // ---- Levers in the right order ---------------------------------------------
+
+    private final Map<String, Integer> levers = new HashMap<>(); // puzzle -> how many are right so far
+
+    private static final String WRONG = "_wrong"; // a zone that waits for "gallery_wrong" sends one monster for each mistake
+
+    /** @return true if the lever may stay down */
+    public boolean leverPulled(tile.IT_Lever lever) {
+        int right = levers.getOrDefault(lever.puzzle, 0);
+        if (lever.order != right + 1) {
+            levers.remove(lever.puzzle);
+            for (Entity e : gp.iTile) if (e instanceof tile.IT_Lever other && other.puzzle.equals(lever.puzzle)) other.release();
+            gp.screenShake.shakeMedium();
+            for (SpawnZoneData zone : spawnZones) if (zone.after.equals(lever.puzzle + WRONG)) zone.owed++;
+            return false;
+        }
+        levers.put(lever.puzzle, right + 1);
+        for (Entity e : gp.iTile) if (e instanceof tile.IT_Lever other && other.puzzle.equals(lever.puzzle) && other.order > lever.order) return true;
+        mark(lever.puzzle);
+        gp.playSE(audio.SFX.DOOR);
+        gp.screenShake.shakeLight();
+        return true;
+    }
+
+    // ---- People who come and go with the story ------------------------------------
+
+    private int sinceLoad;
+
+    private void tickVisits() {
+        if (sinceLoad < 30) sinceLoad++;
+        for (Entity e : gp.npc) {
+            if (!(e instanceof entity.NPC_Generic n) || n.visit == null) continue;
+            entity.NPC_Generic.Visit v = n.visit;
+            boolean here = (v.afterQuest().isBlank() || gp.questManager.isComplete(v.afterQuest())) && (v.untilQuest().isBlank() || !gp.questManager.isComplete(v.untilQuest()));
+            boolean away = n.worldX < -9000;
+            boolean seen = sinceLoad >= 30 && Math.abs(v.x() - gp.player.worldX) < gp.screenWidth && Math.abs(v.y() - gp.player.worldY) < gp.screenHeight;
+            if (here != away || seen) continue; // nobody comes or goes before the player's eyes
+            n.worldX = here ? v.x() : -10000;
+            n.worldY = here ? v.y() : -10000;
+        }
+    }
+
+    private final Rect here = new Rect();
+
+    private void tickScenery() {
+        tickVisits();
+        for (Entity e : gp.obj) if (e instanceof object.LightMarker light) light.tick();
+        if (marks.isEmpty() && greyZones.isEmpty() && retries.isEmpty()) return;
+        here.setBounds(gp.player.worldX + gp.player.solidArea.x, gp.player.worldY + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
+        marks.removeIf(m -> {
+            if (!here.intersects(m.hitbox)) return false;
+            mark(m.data);
+            return true;
+        });
+        for (PixelEvent<String> r : retries) {
+            if (!here.intersects(r.hitbox)) continue; // who dies from now on begins here again
+            int col = gp.player.getCenterX() / gp.tileSize, row = gp.player.getCenterY() / gp.tileSize;
+            if (!fits(col, row)) continue; // one step further there will be room
+            gp.mapManager.retrySpawnCol = col;
+            gp.mapManager.retrySpawnRow = row;
+        }
+        boolean inGrey = false;
+        for (PixelEvent<String> zone : greyZones) inGrey |= here.intersects(zone.hitbox) && !isMarked(zone.data);
+        grey += Math.max(-0.012f, Math.min(0.02f, (inGrey ? 1f : 0f) - grey));
     }
 
     public void registerWaterZone(int wx, int wy, int w, int h) {
@@ -291,11 +411,12 @@ public class EventHandler {
 
     public void registerMemoryGate(int wx, int wy, int w, int h, int requiredFragments,
                                    String blockedMessage, String targetMap,
-                                   int targetCol, int targetRow, String spawnId) {
+                                   int targetCol, int targetRow, String spawnId, String fragment) {
         int col = wx / gp.tileSize, row = wy / gp.tileSize;
-        memoryGates.add(new PixelEvent<>(wx, wy, w, h,
-            new MemoryGateData(col, row, requiredFragments, blockedMessage,
-                               targetMap, targetCol, targetRow, spawnId)));
+        MemoryGateData gate = new MemoryGateData(col, row, requiredFragments, blockedMessage,
+                               targetMap, targetCol, targetRow, spawnId);
+        gate.fragment = fragment;
+        memoryGates.add(new PixelEvent<>(wx, wy, w, h, gate));
     }
 
     /** Every event on this map that leads to another one. Doors are objects, not events. */
@@ -324,8 +445,9 @@ public class EventHandler {
         thoughtTriggers.add(new PixelEvent<>(wx, wy, w, h, data));
     }
 
-    public void registerFragmentTrigger(int wx, int wy, int w, int h, String fragmentId, boolean oneShot) {
-        fragmentTriggers.add(new PixelEvent<>(wx, wy, w, h, new FragmentTriggerData(fragmentId, oneShot)));
+    /** @param skill node of the skill tree that comes back with it, or empty */
+    public void registerFragmentTrigger(int wx, int wy, int w, int h, String fragmentId, boolean oneShot, String skill) {
+        fragmentTriggers.add(new PixelEvent<>(wx, wy, w, h, new FragmentTriggerData(fragmentId, oneShot, skill)));
     }
 
     public void registerBossIntroTrigger(int wx, int wy, int w, int h, String bossName, boolean oneShot) {
@@ -360,17 +482,27 @@ public class EventHandler {
 
     /** Called every game frame (play state) to tick spawn zone timers. */
     public void updateSpawnZones() {
+        tickScenery();
         if (spawnZones.isEmpty()) return;
         for (SpawnZoneData zone : spawnZones) {
+            boolean forMistakes = zone.after.endsWith(WRONG);
+            if (!forMistakes && !isMarked(zone.after) || !zone.raises.isBlank() && isMarked(zone.raises)) continue;
+            if (zone.puddle > 0) {
+                if (--zone.puddle == 0) crawlOut(zone);
+                continue;
+            }
             // Purge slots whose monster has died (slot nulled by GamePanel)
             zone.trackedSlots.removeIf(idx ->
                 idx < 0 || idx >= gp.monster.length || gp.monster[idx] == null);
+
+            if (forMistakes && zone.owed <= 0) continue;
 
             // If totalLimit is set, check if all spawned monsters have been killed
             if (zone.totalLimit > 0 && zone.totalSpawned >= zone.totalLimit
                     && zone.trackedSlots.isEmpty() && !zone.lootGiven) {
                 // All monsters from this zone are dead, award loot
                 zone.lootGiven = true;
+                mark(zone.raises);
                 if (!zone.lootItem.isEmpty()) {
                     entity.Entity item = gp.mapObjectLoader.createEntityByName(zone.lootItem);
                     if (item != null && gp.player.canObtainItem(item)) {
@@ -438,7 +570,7 @@ public class EventHandler {
                 // Reject positions too close to the player (within 3 tiles)
                 int pCol = gp.player.worldX / ts;
                 int pRow = gp.player.worldY / ts;
-                if (Math.abs(tc - pCol) < 3 && Math.abs(tr - pRow) < 3) continue;
+                if (Math.abs(tc - pCol) < 3 && Math.abs(tr - pRow) < 3 || !gp.mapManager.isSpawnTileClear(tc, tr)) continue;
                 if (!overlapsAnyMonster(candidate)) {
                     col = tc; row = tr; found = true;
                     break;
@@ -446,19 +578,65 @@ public class EventHandler {
             }
             if (!found) continue; // all tiles occupied, try again next interval
 
-            entity.Entity m = gp.mapObjectLoader.createMonsterByName(zone.monsterType, col, row);
-            if (m != null) {
-                if (zone.confined) {
-                    Rect confRect = (zone.poly != null)
-                        ? zone.poly.getBounds()
-                        : new Rect(zone.worldX, zone.worldY, zone.areaW, zone.areaH);
-                    m.confinementZone = confRect;
-                }
-                gp.monster[slot] = m;
-                zone.trackedSlots.add(slot);
-                zone.totalSpawned++;
+            if (zone.ink) {
+                zone.puddleX = col;
+                zone.puddleY = row;
+                zone.puddle = PUDDLE_TICKS;
+                if (forMistakes) zone.owed--;
+                continue;
             }
+            if (forMistakes) zone.owed--;
+            spawn(zone, slot, col, row);
         }
+    }
+
+    private static final int PUDDLE_TICKS = 50;
+    private static final Color INK = new Color(16, 10, 26), INK_RIM = new Color(74, 40, 110), INK_SHINE = new Color(150, 100, 210);
+
+    private void crawlOut(SpawnZoneData zone) {
+        for (int i = 0; i < gp.monster.length; i++) {
+            if (gp.monster[i] != null) continue;
+            spawn(zone, i, zone.puddleX, zone.puddleY);
+            Entity m = gp.monster[i];
+            if (m != null) m.generateParticle(m, m);
+            gp.playSE(audio.SFX.SPLAT, 0.6f, 0.8f);
+            return;
+        }
+    }
+
+    /** The puddles the next ones crawl out of. Lie on the ground, under everybody. */
+    public void drawPuddles(GdxRenderer g2) {
+        for (SpawnZoneData zone : spawnZones) {
+            if (zone.puddle <= 0) continue;
+            int p = 4, cx = zone.puddleX * gp.tileSize + gp.tileSize / 2 - gp.getCamWorldX() + gp.player.screenX;
+            int cy = zone.puddleY * gp.tileSize + gp.tileSize * 3 / 4 - gp.getCamWorldY() + gp.player.screenY;
+            float grown = Math.min(1f, (PUDDLE_TICKS - zone.puddle) / 30f);
+            int half = Math.round(9 * grown), high = Math.round(4 * grown), beat = zone.puddle / 6 % 2;
+            for (int y = -high; y <= high; y++) {
+                int w = Math.round((half + beat) * (float) Math.sqrt(1 - y * y / (high * high + 1f)));
+                g2.setColor(INK_RIM);
+                g2.fillRect(cx - (w + 1) * p, cy + y * p, (2 * w + 2) * p, p);
+                g2.setColor(INK);
+                g2.fillRect(cx - w * p, cy + y * p, 2 * w * p, p);
+            }
+            g2.setColor(INK_SHINE);
+            g2.fillRect(cx - half * 2, cy - high * 2, p * 2, p);
+            g2.fillRect(cx + p * (beat + 1), cy - high * p - p * (2 + zone.puddle % 12 / 4), p, p); // a bubble
+        }
+    }
+
+    private void spawn(SpawnZoneData zone, int slot, int col, int row) {
+        entity.Entity m = gp.mapObjectLoader.createMonsterByName(zone.monsterType, col, row);
+        if (m == null) return;
+        if (zone.confined) {
+            Rect confRect = (zone.poly != null)
+                ? zone.poly.getBounds()
+                : new Rect(zone.worldX, zone.worldY, zone.areaW, zone.areaH);
+            m.confinementZone = confRect;
+        }
+        gp.monster[slot] = m;
+        zone.trackedSlots.add(slot);
+        zone.totalSpawned++;
     }
 
     /** Returns true if {@code rect} overlaps the solid area of any currently alive monster. */
@@ -524,7 +702,7 @@ public class EventHandler {
 
         for (PixelEvent<ThoughtData> pe : thoughtTriggers) {
             ThoughtData td = pe.data;
-            if ((!td.oneShot || !td.triggered) && playerRect.intersects(pe.hitbox)) {
+            if ((!td.oneShot || !td.triggered) && playerRect.intersects(pe.hitbox) && isMarked(td.after) && (td.mark.isBlank() || !isMarked(td.mark))) {
                 triggerThought(td);
             }
         }
@@ -649,7 +827,8 @@ public class EventHandler {
 
     private void triggerThought(ThoughtData data) {
         if (gp.thoughts == null) return;
-        gp.thoughts.show(data.message, data.linger, data.delay);
+        gp.thoughts.show(data.message, data.linger, data.delay, data.voice);
+        mark(data.mark);
         if (data.oneShot) data.triggered = true;
         // No touchConsumed(), thoughts are non-blocking, player keeps walking
     }
@@ -733,10 +912,19 @@ public class EventHandler {
         }
     }
 
+    /** Who came from there may go back there. */
+    public void arrivedFrom(String map) {
+        for (PixelEvent<MemoryGateData> g : memoryGates) if (map != null && map.equals(g.data.targetMap)) mark("gate" + g.data.col + "_" + g.data.row);
+    }
+
     /** @return true if the player was blocked (consume touch), false if passed silently. */
     private boolean triggerMemoryGate(MemoryGateData mg) {
         int collected = (gp.memoryJournal != null) ? gp.memoryJournal.getCount() : 0;
-        if (collected >= mg.requiredFragments) {
+        String known = "gate" + mg.col + "_" + mg.row; // who has been through it, from either side, may go again
+        boolean enough = collected >= mg.requiredFragments && (mg.fragment.isBlank() || gp.memoryJournal != null && gp.memoryJournal.has(mg.fragment)
+            || gp.travels.visited(mg.targetMap)); // been there when the gate still asked for something else
+        if (enough || isMarked(known)) {
+            mark(known);
             if (mg.targetMap != null && !mg.targetMap.isEmpty()) {
                 // Server-authoritative in multiplayer, see the mapTransitions loop above.
                 if (gp.multiplayerMode) {
@@ -798,6 +986,10 @@ public class EventHandler {
 
     private void triggerFragmentEvent(FragmentTriggerData ft) {
         if (gp.memoryJournal == null) return;
+        if (!ft.skill.isBlank() && !gp.player.skillTree.isUnlocked(ft.skill)) {
+            gp.player.skillTree.markUnlocked(ft.skill);
+            gp.player.applySkillNodeEffect(ft.skill, true);
+        }
         if (gp.memoryJournal.has(ft.fragmentId)) {
             // Already collected, mark triggered and move on silently
             ft.triggered = true;
@@ -813,7 +1005,7 @@ public class EventHandler {
         if (frag != null && gp.memoryFlashback != null) {
             gp.memoryFlashback.trigger(frag);
         }
-        gp.ui.addMessage("Memory fragment found: " + ft.fragmentId,
+        gp.ui.addMessage("A memory returns: " + (frag == null ? ft.fragmentId : frag.name),
             new Color(180, 140, 255));
         if (ft.oneShot) ft.triggered = true;
         touchConsumed();

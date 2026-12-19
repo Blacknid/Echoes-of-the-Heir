@@ -205,6 +205,8 @@ public class NPCFactory {
             state.requiredLevel = sd.requiredLevel;
             state.npcNotMet = sd.npcNotMet;
             state.marksNpcMet = sd.marksNpcMet;
+            state.requiredFragmentId = sd.requiredFragmentId;
+            state.once = sd.once;
             npc.activityStates.add(state);
         }
 
@@ -475,6 +477,7 @@ public class NPCFactory {
         int requiredLevel = -1;
         String npcNotMet = null;
         boolean marksNpcMet = false;
+        String requiredFragmentId, once;
     }
 
     private static void parseJsonArray(String json) {
@@ -801,6 +804,8 @@ public class NPCFactory {
             sd.requiredLevel = intVal(stProps, "requiredLevel", -1);
             sd.npcNotMet = stProps.get("npcNotMet");
             sd.marksNpcMet = boolVal(stProps, "marksNpcMet", false);
+            sd.requiredFragmentId = stProps.get("requiredFragmentId");
+            sd.once = stProps.get("once");
 
             def.states.add(sd);
             i = braceEnd + 1;

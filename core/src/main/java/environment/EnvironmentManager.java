@@ -183,6 +183,9 @@ public class EnvironmentManager {
     public boolean hasDayAndNight() { return pinnedFilterAlpha < 0f && weatherCycleEnabled; }
 
     /** True while it is dark outside, on a map with day and night. */
+    /** 0 by day, 1 in the middle of the night, also on maps that are always equally dark. */
+    public float nightLevel() { return hasDayAndNight() ? nightLevel : 0f; }
+
     public boolean isNight() { return hasDayAndNight() && nightLevel > 0.6f; }
 
     /** True while it rains or storms enough to notice, on a map with changing weather. */

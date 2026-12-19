@@ -222,6 +222,87 @@ The map property `weather` in Tiled says what falls on a map:
 | `INDOORS` | dry, but you hear those showers dully from outside |
 | `RAIN`, `STORM`, `SNOW` | always that |
 
-Puddles appear by themselves on tile layers whose name starts with `Ground` or `Mud` or contains `Dirt`,
-and drops make rings on layers whose name starts with `Water`. The sounds are in `core/assets/res/sound/weather`;
+Drops splash on the ground, and make rings on layers whose name starts with `Water`. The sounds are in `core/assets/res/sound/weather`;
 the two rain sounds go round and round, so their end must fit their beginning.
+
+## Sounds of a place
+
+The map property `ambience` in Tiled says what a map sounds like. Several are allowed, with commas between them.
+
+| Value | Always there | Now and then |
+|---|---|---|
+| `village` | a breeze, crickets at night | birds by day, an owl at night |
+| `cave` | a deep hum | drops of water |
+| `woods` | cold wind | an owl, cracking branches |
+| `lake` | waves | a loon, creaking wood |
+| `dungeon` | a rumble | chains, a far thud |
+
+Without the property a map is silent. How often and how loud is listed in `environment/Ambience.java`, the files are in
+`core/assets/res/sound/ambience`.
+
+The sound of a step goes by the name of the layer under the feet: `...Dirt...` and `Mud...` are dirt, `Path Grass` and
+`Ground_grass` are grass, `Ground_Square` is stone, `Boats...` and `Ground_Fishing` are wood, `Water` is water. What a plain
+`Ground`, `Path` or `Floors` layer is made of says the map property `footsteps`: `grass` (also without it), `dirt`, `stone`,
+`wood` or `water`.
+
+The lines at the bottom of the loading screen are in `core/assets/res/data/tips.json`.
+
+## A map with rooms, puzzles and a story
+
+The pieces below are objects in Tiled. The Awakening Cave uses some of them; all of them are at work in the bigger version of it,
+`docs/maps_old/Awakening_Cave_big.tmx`. To play or open that one, copy it to `core/assets/res/maps`.
+
+### Marks
+
+A mark is a word that the game remembers for good, for example `camp` or `gallery`. One thing raises it, others wait for it.
+Marks belong to their map; write `awakening_cave#gallery` to ask about another one. Two more can be asked for:
+`fragments:3` (the player has that many memories) and `quest:an_id` (the player has taken that quest).
+
+Marks are raised by:
+
+| Object | Property | When |
+|---|---|---|
+| `Mark` | `mark` | the player steps into it. With `retry` = true one also begins again here after dying |
+| `SpawnZone` | `raises` | all its monsters are dead; the zone is then over for good (give it a `totalLimit`) |
+| `ThoughtTrigger` | `mark` | the thought was shown |
+| `IT_Lever` | `puzzle`, `order` | all levers with the same `puzzle` were pulled in the right `order` (1, 2, 3...). The mark is the name of the puzzle |
+
+These wait for a mark in their property `after` (without it they are there from the beginning):
+
+| Object | What happens |
+|---|---|
+| `SpawnZone` | its monsters come. `ink` = true lets them crawl out of puddles. A zone with `after` = `gallery_wrong` sends one monster for every mistake in the puzzle `gallery` |
+| `IT_Gate` | it opens |
+| `IT_InkWall` | one tile of living ink in the way; it melts |
+| `Lighting` | it begins to shine. With `near` = 5 only while the player is within 5 tiles |
+| `ThoughtTrigger` | it can be heard. `voice` = true makes it the voice of somebody else |
+| `KeyHint` | it can be seen |
+
+`GreyZone` takes the colour out of a place `until` its mark is raised (not with graphics on Low).
+
+### Teaching a key
+
+A `KeyHint` shows the player's own key for an `action`: `move`, `attack`, `dash`, `charge`, `cut` (attack during a dash), `lever` or `journal`.
+It goes away when the player has *done* it, and does not come back. `text` is the word next to the key, `range` from how many tiles it can
+be seen (4), `over` = true lets it float above the player. `after` and `until` are marks.
+
+### Smaller things
+
+- A `Breakable` with `needs` = `charge` breaks only under a charged hit.
+- The map property `drips` = true lets drops fall on the `WaterZone`s.
+- A `MemoryGate` with `requiredFragment` opens with that one memory. Who has been behind it before may always pass.
+- An NPC on a map can have `afterQuest` and `untilQuest`: the person is only there after the first quest and until the second is done.
+- A state of an NPC in `npcs.json` can have `requiredFragmentId` (needs that memory) and `once` (a mark; the state is over when it was heard).
+- A quest step can have smaller goals in `before`: `"map#mark=Text|fragments:3=Text"`. The first one that is not reached yet is shown.
+
+**Light.** Put a `Lighting` object just below the foot of what glows, not inside it, or the foot throws a hard shadow.
+
+### Building the big cave again
+
+`python tools/cave/cave.py install` (needs Python with Pillow) draws `docs/maps_old/Awakening_Cave_big.tmx` again from
+`docs/maps_old/Awakening_Cave_rework_source.tmx`. The cave of the game is not touched.
+
+### A new storyline
+
+A person wants something, something is in the way, the player finds a piece of their past, and the person changes in a way one can see.
+One quest, one memory and one NPC state with that memory are enough to begin.

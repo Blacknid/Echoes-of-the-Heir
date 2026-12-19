@@ -12,7 +12,7 @@ public class OBJ_Coins extends Entity {
         super(gp);
 
         name = "Coins";
-        down1 = setup("/res/interactive/Coins", gp.tileSize, gp.tileSize);
+        down1 = setup("/res/Interactive/Coins", gp.tileSize, gp.tileSize);
         
         // HITBOX: Small coins hitbox (24x24) centered
         solidArea.x      = gp.tileSize * 20 / 64;  // 20 at 64px

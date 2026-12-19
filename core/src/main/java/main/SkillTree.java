@@ -149,6 +149,11 @@ public class SkillTree {
         revealMaxColCache = -1;
     }
 
+    public boolean isUnlocked(String id) {
+        Integer idx = nodeIndexById.get(id);
+        return idx != null && nodes[idx].unlocked;
+    }
+
     public int findIndexById(String id) {
         if (id == null) return -1;
         Integer index = nodeIndexById.get(id);

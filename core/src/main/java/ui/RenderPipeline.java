@@ -80,6 +80,7 @@ public class RenderPipeline {
                 drawWorldOverlays(g2);
                 break;
         }
+        gp.ui.loading.draw(g2); // over everything, or the last of it fading away
     }
 
     // Bloom is HIGH-only and only worth the capture cost when the shader path is live. Threshold keeps
@@ -108,11 +109,7 @@ public class RenderPipeline {
 
         // Dialogue camera: pan (recenter on player+NPC midpoint) then zoom about screen center.
         // Wraps only the WORLD pass; cleared before the HUD/dialogue-box pass so the UI stays crisp.
-        boolean dlgCam = gp.dlgZoom != 1f || gp.dlgPanX != 0f || gp.dlgPanY != 0f;
-        if (dlgCam) {
-            g2.translate(gp.dlgPanX, gp.dlgPanY);
-            g2.setWorldZoom(gp.dlgZoom, gp.screenWidth / 2f, gp.screenHeight / 2f);
-        }
+        gp.beginDialogueCamera(g2);
 
         gp.tileM.prepareVisibleTiles();
         gp.tileM.drawBackground(g2);
@@ -136,6 +133,8 @@ public class RenderPipeline {
         int depthTileCount = gp.tileM.getDepthTileCount();
         int depthTileIdx = 0;
 
+        playerDrawn = false;
+        swingDue = shadowDue = gp.gameState != GamePanel.titleState;
         for (int i = 0; i < entityListIndex; i++) {
             Entity e = entityList.get(i);
             int entityY = e.worldY + gp.tileSize + e.depthSortYOffset;
@@ -149,6 +148,7 @@ public class RenderPipeline {
 
                 if (nextDepthTileY <= nextParticleY) {
                     g2.setAlpha(1f);
+                    swingBeforeTile(g2, depthTileIdx);
                     gp.tileM.drawDepthTile(g2, depthTileIdx);
                     depthTileIdx++;
                 } else {
@@ -157,8 +157,11 @@ public class RenderPipeline {
                 }
             }
 
+            swingBeforeEntity(g2, e);
             g2.setAlpha(1f);
             e.draw(g2);
+            if (e == gp.player) playerDrawn = true;
+            else if (e.type == Entity.TYPE_MONSTER) gp.player.drawFire(g2, e);
         }
 
         while (depthTileIdx < depthTileCount || tpIdx < tpCount) {
@@ -167,6 +170,7 @@ public class RenderPipeline {
 
             if (nextDepthTileY <= nextParticleY) {
                 g2.setAlpha(1f);
+                swingBeforeTile(g2, depthTileIdx);
                 gp.tileM.drawDepthTile(g2, depthTileIdx);
                 depthTileIdx++;
             } else {
@@ -175,6 +179,8 @@ public class RenderPipeline {
             }
         }
         g2.setAlpha(1f);
+        if (shadowDue) gp.player.drawShadowSwing(g2);
+        if (swingDue) gp.player.drawSwing(g2);
 
         // Draw remote players for either transport: the license-bound TCP client (multiplayerMode)
         // OR a local BLE "invite player" session. The BLE path populates its own remotePlayers map
@@ -217,10 +223,7 @@ public class RenderPipeline {
             gp.windPainter.draw(g2);
         }
 
-        if (dlgCam) {
-            g2.clearWorldZoom();
-            g2.translate(-gp.dlgPanX, -gp.dlgPanY);
-        }
+        gp.endDialogueCamera(g2);
 
         if (shakeX != 0 || shakeY != 0) {
             g2.translate(-shakeX, -shakeY);
@@ -231,7 +234,9 @@ public class RenderPipeline {
                 || gp.mapEditor.isFullBright();
         if (!suppressLights) {
             gp.eManager.draw(g2);
+            gp.beginDialogueCamera(g2);
             gp.lightBeams.draw(g2);
+            gp.endDialogueCamera(g2);
 
             if (gp.mapShader != null) {
                 gp.mapShader.drawAmbientParticles(g2);
@@ -241,16 +246,47 @@ public class RenderPipeline {
             }
         }
 
+        gp.beginDialogueCamera(g2);
         gp.cloudLayer.draw(g2);
         gp.dustFogLayer.draw(g2);
         gp.ambientParticles.draw(g2);
         gp.fireflyLayer.draw(g2);
+        gp.endDialogueCamera(g2);
 
         // Finish scene capture: blit the world back to screen and add the bloom glow (HIGH only). Must
         // run before the HUD (drawWorldOverlays) so UI text/panels stay crisp and un-bloomed.
         if (bloom) {
+            g2.setGradeGrey(gp.gameState == GamePanel.titleState ? 0f : gp.eHandler.grey);
             g2.endSceneCaptureAndBloom(BLOOM_THRESHOLD, BLOOM_INTENSITY);
         }
+    }
+
+    // A swing is drawn over everybody, so that no monster hides it, but under a tree, a wall or a statue that
+    // stands in front of who swings: right before the first of those that covers some of it.
+    private boolean playerDrawn, swingDue, shadowDue;
+
+    private void swingBeforeTile(GdxRenderer g2, int tile) {
+        swingBefore(g2, gp.tileM.getDepthTileBounds(tile), gp.tileM.getDepthTileSortY(tile));
+    }
+
+    private void swingBeforeEntity(GdxRenderer g2, Entity e) {
+        if (!(e instanceof tile.interactiveTile) || e instanceof tile.IT_GrassPatch) return;
+        gfx.geom.Rect art = e.artBounds();
+        if (art != null) swingBefore(g2, art, e.worldY + e.solidArea.y + e.solidArea.height);
+    }
+
+    private void swingBefore(GdxRenderer g2, gfx.geom.Rect art, int foot) {
+        if (foot - art.y < gp.tileSize * 3 / 2) return; // a pot or a fence hides nobody
+        if (gp.gameState != GamePanel.titleState) gp.player.drawSparksBehind(g2, art, foot);
+        if (shadowDue && foot > gp.player.shadowFeet() && gp.player.shadowReaches(art.x, art.y, art.width, art.height)) {
+            shadowDue = false;
+            gp.player.drawShadowSwing(g2);
+        }
+        if (swingDue && playerDrawn && gp.player.swingReaches(art.x, art.y, art.width, art.height)) {
+            swingDue = false;
+            gp.player.drawSwing(g2);
+        }
+        g2.setAlpha(1f);
     }
 
     /**
@@ -263,6 +299,8 @@ public class RenderPipeline {
      * must always render first, under everyone, regardless of depth order.
      */
     private void drawGroundShadows(GdxRenderer g2) {
+        gp.drips.draw(g2);
+        gp.eHandler.drawPuddles(g2);
         if (gp.iTile == null) return;
         for (entity.Entity it : gp.iTile) {
             if (it != null) it.drawGroundShadowPass(g2);
@@ -288,6 +326,7 @@ public class RenderPipeline {
         if (gp.minimap != null && gp.gameState == GamePanel.playState) gp.minimap.drawPinInWorld(g2);
 
         if (gp.gameState == GamePanel.playState) {
+            gp.keyHints.drawOver(g2);
             gp.ui.drawNpcHints(g2);
             drawBossHpBar(g2);
         }

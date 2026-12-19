@@ -9,7 +9,8 @@ import util.ResourceCache;
 /**
  * Wall lever, sliced from a single 5-frame strip (Lever.png): frame 0 is the resting/off pose,
  * frame 4 fully pulled/on. Hitting it with an attack toggles it and opens/closes every IT_Gate
- * sharing its "targetId".
+ * sharing its "targetId". Levers with the same "puzzle" have to be pulled in their "order" (1, 2, 3); that
+ * raises a mark with the name of the puzzle, see EventHandler.mark.
  */
 public class IT_Lever extends interactiveTile {
 
@@ -22,6 +23,8 @@ public class IT_Lever extends interactiveTile {
     private static boolean loadAttempted = false;
 
     private final String targetId;
+    public final String puzzle;
+    public final int order;
 
     private int frameIndex = 0;
     private int frameTicks = 0;
@@ -29,9 +32,11 @@ public class IT_Lever extends interactiveTile {
     private boolean on = false;
     private int cooldown = 0;
 
-    public IT_Lever(GamePanel gp, int col, int row, String targetId) {
+    public IT_Lever(GamePanel gp, int col, int row, String targetId, String puzzle, int order) {
         super(gp, col, row);
         this.targetId = targetId;
+        this.puzzle = puzzle;
+        this.order = order;
         loadFramesIfNeeded();
     }
 
@@ -51,6 +56,10 @@ public class IT_Lever extends interactiveTile {
     public void update() {
         super.update();
         if (cooldown > 0) cooldown--;
+        if (!puzzle.isEmpty() && !on && !pulling && gp.eHandler.isMarked(puzzle)) { // solved before the game was saved
+            on = true;
+            frameIndex = FRAME_COUNT - 1;
+        }
 
         if (pulling) {
             frameTicks++;
@@ -69,11 +78,11 @@ public class IT_Lever extends interactiveTile {
 
     @Override
     public void onAttackHit(Entity player) {
-        if (cooldown > 0 || pulling) return;
-        on = !on;
-        pulling = true;
-        frameTicks = 0;
-        cooldown = RETRIGGER_COOLDOWN;
+        if (cooldown > 0 || pulling || !puzzle.isEmpty() && on) return;
+        if (gp.keyHints != null) gp.keyHints.did("lever");
+        gp.playSE(audio.SFX.METAL, 0.8f, 1.3f);
+        turn(!on);
+        if (!puzzle.isEmpty() && !gp.eHandler.leverPulled(this)) release();
 
         for (int i = 0; i < gp.iTile.length; i++) {
             if (gp.iTile[i] instanceof IT_Gate gate && gate.gateId.equals(targetId)) {
@@ -81,6 +90,16 @@ public class IT_Lever extends interactiveTile {
             }
         }
     }
+
+    private void turn(boolean down) {
+        on = down;
+        pulling = true;
+        frameTicks = 0;
+        cooldown = RETRIGGER_COOLDOWN;
+    }
+
+    /** Back up, after a mistake. */
+    public void release() { if (on) turn(false); }
 
     @Override
     public void draw(GdxRenderer g2) {

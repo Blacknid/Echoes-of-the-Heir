@@ -159,11 +159,11 @@ public class WorldGuide {
 
     private void exit(List<Goal> out, QuestManager.ActiveStep a, Predicate<String> map) {
         Exit e = wayToNearest(map);
-        if (e != null) out.add(new Goal(e.x, e.y, a.quest(), a.step().description));
+        if (e != null) out.add(new Goal(e.x, e.y, a.quest(), a.step().describe(gp)));
     }
 
     private void add(List<Goal> out, QuestManager.ActiveStep a, Entity e) {
-        out.add(new Goal(e.worldX + gp.tileSize / 2, e.worldY + gp.tileSize / 2, a.quest(), a.step().description));
+        out.add(new Goal(e.worldX + gp.tileSize / 2, e.worldY + gp.tileSize / 2, a.quest(), a.step().describe(gp)));
     }
 
     // ── Reading the maps ─────────────────────────────────────────────────────

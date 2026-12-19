@@ -2,8 +2,10 @@
 <map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="50" height="50" tilewidth="32" tileheight="32" infinite="0" nextlayerid="13" nextobjectid="100">
  <properties>
   <property name="actTitle" value="The Unknown Dungeon"/>
+  <property name="ambience" value="dungeon"/>
   <property name="ambientLight" type="float" value="1"/>
   <property name="fog" type="bool" value="true"/>
+  <property name="footsteps" value="stone"/>
   <property name="particles" value="embers"/>
   <property name="tensionBeats" type="bool" value="true"/>
   <property name="weather" value="CLEAR"/>

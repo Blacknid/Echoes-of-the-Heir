@@ -71,11 +71,13 @@ public final class UpdateClient {
      *  (e.g. the user dismissed a mandatory update). The Updater is spawned
      *  internally before returning false. */
     public static boolean checkAndApply() {
+        if (locateRunningJar() == null) {
+            System.out.println("[Update] Not a packaged game, nothing to update.");
+            return true;
+        }
         String currentVersion = readCurrentVersion();
-        List<String> servers = readServerList();
 
-        for (String hp : servers) {
-            HostPort target = HostPort.parse(hp, 5006);
+        for (HostPort target : reachable(readServerList())) {
             try (Socket s = new Socket()) {
                 s.connect(new InetSocketAddress(target.host, target.port), CONNECT_TIMEOUT_MS);
                 s.setSoTimeout(READ_TIMEOUT_MS);
@@ -102,6 +104,41 @@ public final class UpdateClient {
         // No patch server reachable, let the game start (offline-friendly).
         System.out.println("[Update] No patch server reachable. Continuing.");
         return true;
+    }
+
+    /**
+     * Knocks at all servers at once, so that dead ones cost their time limit together and not one after another:
+     * nothing is on the screen yet while this waits. Returns the first that answered, in the order of the list, and
+     * those after it that answered too.
+     */
+    private static List<HostPort> reachable(List<String> servers) {
+        List<HostPort> targets = new ArrayList<>();
+        List<java.util.concurrent.CompletableFuture<Boolean>> knocks = new ArrayList<>();
+        for (String hp : servers) {
+            HostPort target = HostPort.parse(hp, 5006);
+            java.util.concurrent.CompletableFuture<Boolean> knock = new java.util.concurrent.CompletableFuture<>();
+            Thread thread = new Thread(() -> {
+                boolean open = false;
+                try (Socket s = new Socket()) {
+                    s.connect(new InetSocketAddress(target.host, target.port), CONNECT_TIMEOUT_MS);
+                    open = true;
+                } catch (IOException | RuntimeException ex) {
+                    System.out.println("[Update] " + target + " unreachable: " + ex.getMessage());
+                } finally {
+                    knock.complete(open);
+                }
+            }, "update-knock");
+            thread.setDaemon(true);
+            thread.start();
+            targets.add(target);
+            knocks.add(knock);
+        }
+        List<HostPort> open = new ArrayList<>();
+        for (int i = 0; i < targets.size(); i++) {
+            // Once one is found, the rest only count if they are already known to be there.
+            if (open.isEmpty() ? knocks.get(i).join() : knocks.get(i).getNow(false)) open.add(targets.get(i));
+        }
+        return open;
     }
 
     private static boolean handleUpdate(String reply, String currentVersion, HostPort target) {

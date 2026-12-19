@@ -62,6 +62,8 @@ public class Breakable extends interactiveTile {
     private static final float HITBOX_HEIGHT_FRACTION = 0.7f;
     private static final int DEBRIS_COUNT = 6;
 
+    /** Only a charged blow breaks it. */
+    public boolean hard;
     private Sprite sprite;
     private Sprite particleImage;
     private int drawWidth;
@@ -121,7 +123,7 @@ public class Breakable extends interactiveTile {
 
     @Override
     public boolean isCorrectItem(Entity entity) {
-        return entity.currentWeapon != null; // any weapon breaks it
+        return entity.currentWeapon != null && (!hard || gp.player.isSpinning());
     }
 
     @Override

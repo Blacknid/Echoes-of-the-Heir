@@ -104,8 +104,12 @@ public class Player extends Entity {
     private static final int CUT_TICKS = 8, CUT_CHAIN = 14, CUT_FREE = 13, CUT_END = 21;
     private static final float CUT_LENGTH = 2.4f, CUT_FURTHER = 1.6f; // tiles; the second to come out behind a monster
     private static final float CUT_DAMAGE = 1.6f;
-    private static final int CUT_RESTS = 90;                     // ticks before the next one; until then a dash ends in a plain swing
-    private int cutCooldown = 0;
+    private static final int CUT_RESTS = 180, KILL_SAVES = 60;   // ticks before the next one, and how much of that a kill with it saves
+    private static final int MISS_SLOWS = 20, READY_BLINKS = 24;
+    private static final float HASTY_DAMAGE = 0.7f;              // of a swing out of a dash while the cut still rests
+    private int cutCooldown = 0, readyBlink = 0;
+    private int missSlow = 0;                                    // ticks left of stumbling after a cut that hit nothing
+    private boolean hastySwing = false;
     private int cutFromX, cutFromY, cutPx;                       // where it began (worldX/worldY) and how far it goes
     private int sinceDash = 1000;
 
@@ -128,6 +132,7 @@ public class Player extends Entity {
     private int swingStop = 0;                                   // ticks this swing has frozen the world for
     private boolean swingFlip = true;                            // every other swing goes the other way
     private float swingWalkX = 0f, swingWalkY = 0f;              // part of a pixel still to walk
+    private float lungeDone = 0f, lungeStep = 0f;                // how far the swing has pushed, and how far in this tick
     private final java.util.Set<Entity> swingHits = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     private final CombatFx combatFx;
 
@@ -196,7 +201,7 @@ public class Player extends Entity {
     private int dashCounter = 0;
     private final int dashDuration = 10;  // frames (~0.17s, snappy burst)
     private int dashCooldown = 0;
-    private final int dashCooldownMax = 60; // ~1s cooldown
+    private final int dashCooldownMax = 72; // 1s once Windstep has taken its share
     private boolean dashParticle = false;
     private int evadeRecovery = 0;         // brief post-evade slowdown (footing)
     private static final int EVADE_RECOVERY_FRAMES = 3;
@@ -320,7 +325,7 @@ public class Player extends Entity {
         undyingWillUnlocked = false;
         thickSkinUnlocked = false;
         hurtRest = 0.5f;
-        cutCooldown = 0;
+        cutCooldown = readyBlink = missSlow = 0;
         undyingWillCooldown = 0;
         levelUpBannerTimer = 0;
         levelUpBannerText = "";
@@ -509,9 +514,11 @@ public class Player extends Entity {
     public void update() {
         if (levelUpBannerTimer > 0) levelUpBannerTimer--;
 
+        boolean swam = isSwimming;
         isSwimming = gp.eHandler.isInWaterZone(
                 worldX + solidArea.x, worldY + solidArea.y,
                 solidArea.width, solidArea.height);
+        if (isSwimming != swam) gp.ambience.step(getCenterX(), worldY + gp.tileSize - 6, true, 1.5f); // in or out with a splash
 
         if (updateDeathAnimation()) return;   // death consumes the frame
         updateHitAnimation();
@@ -532,8 +539,7 @@ public class Player extends Entity {
         updateCamera();
     }
 
-    private static final int GRASS_OVERLAP_DEPTH_BOOST = 10_000;
-
+    /** In tall grass the player is drawn over it, but still behind the tree in front of both. */
     private void updateGrassOverlapDepthSort() {
         depthSortYOffset = 0;
         int px = worldX + solidArea.x, py = worldY + solidArea.y;
@@ -542,8 +548,7 @@ public class Player extends Entity {
             if (e == null || !(e instanceof tile.IT_GrassPatch)) continue;
             int gx = e.worldX + e.solidArea.x, gy = e.worldY + e.solidArea.y;
             if (px < gx + e.solidArea.width && px + pw > gx && py < gy + e.solidArea.height && py + ph > gy) {
-                depthSortYOffset = GRASS_OVERLAP_DEPTH_BOOST;
-                return;
+                depthSortYOffset = Math.max(depthSortYOffset, gy + e.solidArea.height + e.depthSortYOffset - (py + ph) + 1);
             }
         }
     }
@@ -609,6 +614,7 @@ public class Player extends Entity {
         if (dashUnlocked && keyH.dashPressed && dashCooldown == 0 && !dashing && evadeRecovery == 0) {
             if (attacking) endSwing(); // a dash gets you out of any swing
             dashing = true;
+            learned("dash");
             dashCounter = dashDuration;
             dashCooldown = getDashCooldownMax();
             invincible = true;
@@ -636,6 +642,7 @@ public class Player extends Entity {
             boolean strike = dashDuration - dashCounter >= (cutCooldown == 0 ? CUT_AFTER : dashDuration) && currentWeapon != null && (nextAttack != Attack.NONE || gp.mouseH.leftClicked);
             if (dashCounter <= 0 || strike) {
                 dashing = false;
+                if (!strike) step(1.5f);
                 speed = Math.max(1, defaultSpeed - 1); // brief heavy landing
                 evadeRecovery = EVADE_RECOVERY_FRAMES;
                 invincibleCounter = 54;
@@ -716,7 +723,9 @@ public class Player extends Entity {
     /** Decrement all per-frame cooldowns/timers and apply the overdrive aura + speed reset. */
     private void tickCooldownsAndTimers() {
         if (dashCooldown > 0) dashCooldown--;
-        if (cutCooldown > 0) cutCooldown--;
+        if (readyBlink > 0) readyBlink--;
+        if (missSlow > 0) missSlow--;
+        if (cutCooldown > 0 && --cutCooldown == 0) readyBlink = READY_BLINKS;
         if (focus > 0) focus--;
         if (spawnFadeAlpha < 1.0f) spawnFadeAlpha = Math.min(1.0f, spawnFadeAlpha + 0.025f);
 
@@ -785,6 +794,7 @@ public class Player extends Entity {
         boolean movingV = movingUp   || movingDown;
         boolean moving  = movingH    || movingV;
         movingThisFrame = moving;
+        if (moving) learned("move");
 
         if (moving) {
             // Vertical direction takes priority for diagonals (walk up/down anim while strafing)
@@ -802,6 +812,7 @@ public class Player extends Entity {
             float targetSpeed = speed;
             if (slowed && !dashing) targetSpeed *= 0.5f;
             if (isCharging() && !dashing) targetSpeed *= 0.65f;
+            if (missSlow > 0 && !dashing) targetSpeed *= 0.4f;
             if (!dashing && isSwimming) {
                 targetSpeed *= 0.6f;
             }
@@ -1183,11 +1194,15 @@ public class Player extends Entity {
         return (along * WIND_FORCE_SCALE) / PLAYER_MASS; // F/m → acceleration
     }
 
+    private void step(float hard) { gp.ambience.step(getCenterX(), worldY + gp.tileSize - 6, isSwimming, hard); }
+
     private void updateSprite() {
         // Walk cadence tied to movement speed so feet never slide (baseline 150 ms at speed 5).
         walkClip.setFrameMs(walkMsForSpeed());
         pWalkStateTime += PDT;
+        int before = spriteNum;
         spriteNum = walkClip.frameIndex(direction, pWalkStateTime) + 1;
+        if (spriteNum != before && !dashing && (spriteNum == 2 || spriteNum == 6)) step(1f); // where a foot comes down
     }
 
     /** Walk baseline 150 ms at speed 5 (=9 ticks). Scale inversely with speed, same law as before. */
@@ -1219,16 +1234,18 @@ public class Player extends Entity {
         direction = angleToCardinal(attackAngle); // the body has four sides only
         // 0 -> 1 -> 2 -> 0 while chained fast enough, or it starts again at 0.
         comboStep = attacking || comboWindow > 0 ? (comboStep + 1) % 3 : 0;
-        boolean cuts = sinceDash <= CUT_LATE && !isSwimming && cutCooldown == 0;
+        boolean fromDash = sinceDash <= CUT_LATE && !isSwimming, cuts = fromDash && cutCooldown == 0;
         sinceDash = 1000;
         endSwing();
         attacking = true;
         holding = by;
         charge = 0;
         if (cuts) beginCut();
+        else learned("attack");
         swing = currentWeapon == null ? WeaponTraits.PLAIN : currentWeapon.traits;
         swingStop = 0;
         focusedSwing = focus > 0;
+        hastySwing = fromDash && !cuts && !focusedSwing;
         focus = 0;
         swingFlip = !swingFlip;
         aimsByMouse = by == Attack.MOUSE;
@@ -1240,8 +1257,11 @@ public class Player extends Entity {
 
     // ── The cut ──────────────────────────────────────────────────────────────
 
+    private void learned(String what) { if (gp.keyHints != null) gp.keyHints.did(what); }
+
     private void beginCut() {
         move = Move.CUT;
+        learned("cut");
         cutCooldown = CUT_RESTS;
         // A dash only goes four ways, so the aim is a little off after it: help it onto somebody close to the line.
         attackAngle = towardsNearestMonster(attackAngle, CUT_LENGTH + 1, 28);
@@ -1297,6 +1317,12 @@ public class Player extends Entity {
 
     // ── The spin ─────────────────────────────────────────────────────────────
 
+    /** 0..1 while the cut rests, above 1 for a moment when it is there again, else -1. */
+    float cutRest() {
+        if (!dashUnlocked || currentWeapon == null) return -1f;
+        return cutCooldown > 0 ? 1f - cutCooldown / (float) CUT_RESTS : readyBlink > 0 ? 1f + readyBlink : -1f;
+    }
+
     private boolean isCharging() { return charge > CHARGE_SHOWS && !attacking; }
 
     /** Keep the attack button down and the next one gathers; let go of it full and it is a spin. A blow taken starts it over. */
@@ -1338,6 +1364,7 @@ public class Player extends Entity {
         startSwing(by, true);
         dropCharge();
         move = Move.SPIN;
+        learned("charge");
         comboStep = 2;
     }
 
@@ -1377,6 +1404,7 @@ public class Player extends Entity {
         if (attacking) comboWindow = comboStep == 2 ? 10 : COMBO_WINDOW_MAX;
         attacking = false;
         if (move == Move.SPIN) direction = angleToCardinal(attackAngle);
+        if (move == Move.CUT && swingHits.isEmpty()) missSlow = MISS_SLOWS;
         move = Move.SWING;
         nextAttack = Attack.NONE;
         swingHits.clear();
@@ -1384,6 +1412,7 @@ public class Player extends Entity {
         animOffsetX = animOffsetY = 0;
         kickOffsetX = kickOffsetY = 0f;
         swingWalkX = swingWalkY = 0f;
+        lungeDone = lungeStep = 0f;
         attackCone = null; // clear so debug draw never shows a stale cone after the swing ends
     }
 
@@ -1417,7 +1446,13 @@ public class Player extends Entity {
 
         // The lunge goes off with the blade and slows down into its end.
         float lunge = Math.max(0f, Math.min(1f, (t - hit + 2) / 8f));
-        applyAttackKick(SWING_LUNGE[step] * (1f - (1f - lunge) * (1f - lunge)));
+        lunge = SWING_LUNGE[step] * (1f - (1f - lunge) * (1f - lunge));
+        lungeStep = lunge - lungeDone;
+        lungeDone = lunge;
+        if (wantsToWalk()) {                       // then walkWhileSwinging does it, or the two would add up
+            kickOffsetX = (float) (Math.cos(attackAngle) * lunge);
+            kickOffsetY = (float) (Math.sin(attackAngle) * lunge);
+        } else applyAttackKick(lunge);
 
         if (t == hit && swing.shadow() && step == 2) castShadow();
         if (t >= hit && t < hit + swing.ticks(SWING_ACTIVE[step])) performAttackHitbox(t == hit);
@@ -1427,12 +1462,29 @@ public class Player extends Entity {
         else if (t >= swing.ticks(SWING_END[step]) || walks && nextAttack == Attack.NONE && t >= swing.ticks(SWING_FREE[step])) endSwing();
     }
 
+    private static final float WALKS = (float) Math.sqrt(DRIVE_ACCEL * PLAYER_MASS / DRAG_K); // as fast as the drag lets anybody walk
+    private static final float SWING_WALK_MOST = 0.6f;                                        // of that, push of the swing included
+
+    /** Walking on and the push of the swing: the stronger of the two counts, and never more than a part of walking. */
     private void walkWhileSwinging() {
         if (!attacking || rooted || gp.inputLocked || move == Move.CUT) return;
         int mx = (keyH.rightPressed ? 1 : 0) - (keyH.leftPressed ? 1 : 0), my = (keyH.downPressed ? 1 : 0) - (keyH.upPressed ? 1 : 0);
-        float v = speed * swing.walk() / 100f * (mx != 0 && my != 0 ? 0.7071f : 1f) * (slowed ? 0.5f : 1f) * (isSwimming ? 0.6f : 1f);
-        swingWalkX = mx == 0 ? 0f : swingWalkX + mx * v;
-        swingWalkY = my == 0 ? 0f : swingWalkY + my * v;
+        if (mx == 0 && my == 0) return;
+        float most = Math.min(speed, WALKS) * SWING_WALK_MOST * (slowed || missSlow > 0 ? 0.5f : 1f) * (isSwimming ? 0.6f : 1f);
+        float v = Math.min(1f, swing.walk() / 60f) * most * (mx != 0 && my != 0 ? 0.7071f : 1f);
+        float vx = mx * v, vy = my * v, ax = (float) Math.cos(attackAngle), ay = (float) Math.sin(attackAngle);
+        float push = move == Move.SWING ? lungeStep - Math.max(0f, vx * ax + vy * ay) : 0f;
+        if (push > 0f) {
+            vx += ax * push;
+            vy += ay * push;
+            float far = (float) Math.hypot(vx, vy);
+            if (far > most) {
+                vx *= most / far;
+                vy *= most / far;
+            }
+        }
+        swingWalkX += vx;
+        swingWalkY += vy;
         int dx = (int) swingWalkX, dy = (int) swingWalkY;
         swingWalkX -= dx;
         swingWalkY -= dy;
@@ -1453,7 +1505,7 @@ public class Player extends Entity {
     /** Whether a hit of this swing also stops the attack of a steady monster. */
     public boolean swingStaggers() { return attacking && (swing.heavy() || swingIsHeavy()); }
     int swingReach()         { return swing.reach(); }
-    boolean isSpinning()     { return attacking && move == Move.SPIN; }
+    public boolean isSpinning()     { return attacking && move == Move.SPIN; }
     /** What the blade reaches while spinning, in art pixels. */
     double spinReach()       { return spinRadius() / gp.scale; }
     boolean isCutting()      { return attacking && move == Move.CUT; }
@@ -1470,6 +1522,16 @@ public class Player extends Entity {
 
     /** The slash and the sparks; RenderPipeline calls this after the monsters and the scenery. */
     public void drawCombatFx(GdxRenderer g2) { if (!playerDying) combatFx.drawOver(g2); }
+    public void drawSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawSwing(g2); }
+    public void drawShadowSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawShadow(g2); }
+    public void drawSparksBehind(GdxRenderer g2, gfx.geom.Rect thing, int foot) { if (!playerDying) combatFx.drawSparksBehind(g2, thing.x, thing.y, thing.width, thing.height, foot); }
+    public void drawOnBack(GdxRenderer g2, Entity weapon, int centerX, int centerY, int px) { combatFx.drawOnBack(g2, weapon, centerX, centerY, px); }
+    public void drawFire(GdxRenderer g2, Entity monster) { combatFx.drawFire(g2, monster); }
+    /** Whether a thing covering this part of the world would cover some of the swing. */
+    public boolean swingReaches(int x, int y, int w, int h) { return (attacking || chargePosition() > 0f) && combatFx.swingReaches(x, y, w, h); }
+    public boolean shadowReaches(int x, int y, int w, int h) { return shadowIsThere() && combatFx.shadowReaches(x, y, w, h); }
+    /** Where the shadow stands, for what is in front of it. */
+    public int shadowFeet() { return shadowY() + gp.tileSize; }
 
     private static final Color FIRE_LIGHT = new Color(255, 150, 60);
 
@@ -1645,12 +1707,10 @@ public class Player extends Entity {
         Particle p = gp.particlePool.get();
         int size = Math.max(1, Math.round(gp.tileSize * IMPACT_SIZE_SCALE));
         p.setAsImpact(null, strikeImpactFrames, worldPx, worldPy, size, IMPACT_LIFE_TICKS);
-        // Tall multi-tile structures (cliffs, trees) share ONE sortY across their whole sprite (their
-        // base row's), which can sit far below the contact point painted mid-face, a plain worldY-
-        // based key isn't enough to guarantee drawing in front of those. Push it forward hard, same
-        // "always draw on top of what's near it" trick the codebase already uses elsewhere via
-        // depthSortYOffset, so the stamp reliably reads as painted ON the surface it hit.
-        p.depthSortYOffset = gp.tileSize * 4;
+        // As near as the player: in front of what the player stands in front of, and hidden by a tree that is
+        // hit from behind. Its own height says nothing, a cliff or a tree is sorted by its foot.
+        int feet = solidArea.y + solidArea.height - p.solidArea.y - p.solidArea.height;
+        p.depthSortYOffset = worldY + depthSortYOffset - p.worldY + 1 + Math.max(0, feet);
         gp.particleList.add(p);
     }
 
@@ -1675,7 +1735,7 @@ public class Player extends Entity {
                     case 2  -> 1.6f;
                     default -> 1.0f;
                 };
-                int effectiveAttack = Math.max(1, Math.round(attack * comboMultiplier * getTotalMeleeMultiplier() * (focusedSwing ? 2f : 1f)));
+                int effectiveAttack = Math.max(1, Math.round(attack * comboMultiplier * getTotalMeleeMultiplier() * (focusedSwing ? 2f : hastySwing ? HASTY_DAMAGE : 1f)));
                 int kb = (currentWeapon != null) ? currentWeapon.knockBackPower / 2 : 1;
                 if (kb < 1) kb = 1;
                 if (isHeavy) kb = (int)(kb * 2.0f);
@@ -1741,7 +1801,7 @@ public class Player extends Entity {
                 }
                 if (gp.monster[i].life <= 0) {
                     killMonster(gp.monster[i]);
-                    if (move == Move.CUT) dashCooldown = 0;      // one down: straight on to the next
+                    if (move == Move.CUT) cutCooldown = Math.max(1, cutCooldown - KILL_SAVES);
                 }
                 tellOthersOfDamage(i, damage);
             }
@@ -2410,6 +2470,13 @@ public class Player extends Entity {
                     keyH.enterPressed = false; // consume input so attack doesn't also trigger
                 }
             }
+            else if (gp.obj[i] instanceof object.OBJ_Coins coins) { // money goes into the purse, not into the bag
+                attackCanceled = true;
+                gp.playSE(SFX.GOT_GEM);
+                coin += coins.coinValue;
+                gp.ui.addMessage("+" + coins.coinValue + " coins", new Color(255, 212, 108));
+                gp.obj[i] = null;
+            }
             // OBTAINABLE OBJECTS
             else if (canObtainItem(gp.obj[i])) {
                 attackCanceled = true;
@@ -2474,12 +2541,14 @@ public class Player extends Entity {
         if (gp.keyH.enterPressed) {
             if (i != 999) {
                 attackCanceled = true;
+                learned("talk");
                 gp.npc[i].speak();
             } else {
                 Entity n = talkTarget();
                 if (n != null) {
                     attackCanceled = true;
                     lookAt(n);
+                    learned("talk");
                     n.speak();
                 }
             }
@@ -2598,6 +2667,16 @@ public class Player extends Entity {
             }
         }
         return itemIndex;
+    }
+
+    /** Something handed over by somebody. The first sword goes straight into the hand. */
+    public void receive(Entity item) {
+        if (!canObtainItem(item) || currentWeapon != null || item.type != TYPE_SWORD) return;
+        currentWeapon = item;
+        attack = getAttack();
+        getPlayerAttackImages();
+        gp.playSE(SFX.EQUIP);
+        gp.ui.addMessage("You hold the " + item.name + ".", Color.WHITE);
     }
 
     public boolean canObtainItem(Entity item) {
@@ -2754,7 +2833,6 @@ public class Player extends Entity {
         boolean armed = !isSwimming;
         if (armed) combatFx.drawCarried(g2, drawX, drawY, true);
         g2.drawImage(image, drawX, drawY, drawW, drawH);
-        remember(isSwimming ? null : image, drawX, drawY, drawW, drawH);
         if (armed) combatFx.drawCarried(g2, drawX, drawY, false);
         g2.setAlpha(1f);
     }
@@ -2926,7 +3004,7 @@ public class Player extends Entity {
 
     private int getDashCooldownMax() {
         int cd = dashCooldownMax - dashCooldownBonus;
-        return Math.max(24, cd);
+        return Math.max(36, cd);
     }
 
     public int getTeleportCooldownMax() {

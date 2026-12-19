@@ -75,6 +75,7 @@ public class OBJ_Chest extends Entity {
 
     @Override
     public void interact() {
+        if (opening) return; // another press must not begin it anew, nor ask for the key again
         if (opened) {
             gp.ui.addMessage("The chest is empty.", Color.GRAY);
             return;

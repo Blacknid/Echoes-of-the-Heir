@@ -13,6 +13,7 @@ public class AudioManager {
 
     private final Sound music = new Sound();
     private final Sound se = new Sound();
+    private final Sound ambient = new Sound(); // weather, places and steps, with a volume of their own
     // Separate channel from music/se: needs independent loop()/stop() while dialogue is
     // typing out, without interrupting background music or one-shot SFX.
     private final Sound dialogueTyping = new Sound();
@@ -38,7 +39,10 @@ public class AudioManager {
     public void playSE(int index, float gain, float pitch) { se.playEffect(index, gain, pitch); }
 
     /** Call often: keep a sound going round at this volume (1 = full) and pitch, and stop it at 0. */
-    public void ambience(int index, float gain, float pitch) { se.ambience(index, gain, pitch); }
+    public void ambience(int index, float gain, float pitch) { ambient.ambience(index, gain, pitch); }
+
+    /** A single sound of the surroundings. side: -1 = left, 1 = right. */
+    public void playAmbient(int index, float gain, float pitch, float side) { ambient.playEffect(index, gain, pitch, side); }
 
     /** Start looping the dialogue typing sound. No-op if it's already playing. */
     public void startDialogueTyping() {
@@ -57,6 +61,7 @@ public class AudioManager {
 
     public int getMusicVolume() { return music.volumeScale; }
     public int getSEVolume()    { return se.volumeScale; }
+    public int getAmbienceVolume() { return ambient.volumeScale; }
 
     public void setMusicVolume(int scale) {
         music.volumeScale = Math.max(0, Math.min(5, scale));
@@ -67,8 +72,13 @@ public class AudioManager {
         se.volumeScale = Math.max(0, Math.min(5, scale));
     }
 
+    public void setAmbienceVolume(int scale) {
+        ambient.volumeScale = Math.max(0, Math.min(5, scale));
+    }
+
     /** Apply volume from loaded config. */
-    public void applyConfig(int musicVol, int seVol) {
+    public void applyConfig(int musicVol, int seVol, int ambienceVol) {
+        setAmbienceVolume(ambienceVol);
         music.volumeScale = musicVol;
         se.volumeScale = seVol;
     }

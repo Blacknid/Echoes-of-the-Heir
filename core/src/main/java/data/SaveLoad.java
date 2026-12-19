@@ -278,6 +278,7 @@ public class SaveLoad {
         gs.storyAct = gp.storyAct;
         gs.endingChosen = gp.endingChosen;
 
+        gp.openedGates.remove(BIG_CAVE);
         gs.openedGates = new java.util.ArrayList<>(gp.openedGates);
         gs.metNPCs    = new java.util.ArrayList<>(gp.metNPCs);
 
@@ -376,6 +377,7 @@ public class SaveLoad {
             sb.append("storyAct=").append(gp.storyAct).append('\n');
             sb.append("endingChosen=").append(gp.endingChosen).append('\n');
 
+            gp.openedGates.remove(BIG_CAVE);
             java.util.List<String> gatesList = new java.util.ArrayList<>(gp.openedGates);
             sb.append("openedGates.size=").append(gatesList.size()).append('\n');
             for (int i = 0; i < gatesList.size(); i++) {
@@ -442,9 +444,9 @@ public class SaveLoad {
      * real blocking round trip (pingPool + transfer) that would otherwise freeze the window.
      * Reading the local timestamp is plain file I/O, so it belongs on this side of the split too.
      *
-     * @return the parsed cloud state, or null to mean "use the local save instead".
+     * @return what was found. Nothing of it is in use yet, so it may as well be thrown away.
      */
-    public GameState fetch() {
+    public Fetched fetch() {
         try {
             CloudSaveService.DownloadResult result = cloudSaveService.download(Main.LICENSE_KEY);
             if (result.ok() && result.json() != null && !result.json().isBlank()) {
@@ -453,14 +455,36 @@ public class SaveLoad {
                 // otherwise a stale cloud save (e.g. from before this session's progress) would
                 // silently overwrite newer local progress with no error shown. Returning null
                 // hands applyFetched() back to the local save, which is exactly what we want.
-                if (state != null && state.timestamp >= localSaveTimestamp()) return state;
+                if (state != null && state.timestamp >= localSaveTimestamp()) return new Fetched(state, result.fromServer());
             } else if (!result.ok()) {
                 System.out.println(result.message());
             }
         } catch (RuntimeException e) {
             System.out.println("Cloud load failed, falling back to local save: " + e.getMessage());
         }
-        return null;
+        return LOCAL;
+    }
+
+    /** What {@link #fetch()} found. No {@code state} means: the save on this device is the newest. */
+    public record Fetched(GameState state, boolean fromServer) { }
+
+    /** To play on with the save on this device. */
+    public static final Fetched LOCAL = new Fetched(null, false);
+
+    /** The weapon in use in that save, or null. */
+    public Entity savedWeapon(Fetched fetched) {
+        GameState state = fetched.state();
+        try {
+            if (state != null && state.mapID != null) return getObject(state.itemNames.get(state.currentWeaponSlot));
+            return getObject(localSave("inventory." + Integer.parseInt(localSave("player.weaponSlot")) + ".name"));
+        } catch (RuntimeException e) {
+            return null; // no weapon, or a save that does not say
+        }
+    }
+
+    /** The map a load would lead to, or "". */
+    public String savedMap(Fetched fetched) {
+        return fetched.state() != null && fetched.state().mapID != null ? fetched.state().mapID : localSave("mapID");
     }
 
     /**
@@ -468,10 +492,13 @@ public class SaveLoad {
  * it returned null. MUST run on the render thread, it rebuilds entities and re-bakes the
      * minimap, which construct GPU Textures/Pixmaps and need a current GL context.
      */
-    public void applyFetched(GameState state) {
-        if (state != null) {
+    public void applyFetched(Fetched fetched) {
+        GameState state = fetched.state();
+        // It may have been fetched a while ago, and the game saved since.
+        if (state != null && state.timestamp >= localSaveTimestamp()) {
             try {
                 applyGameState(state);
+                if (fetched.fromServer()) cloudSaveService.tookServerSave();
                 saveToDisk();
                 return;
             } catch (RuntimeException e) {
@@ -488,17 +515,20 @@ public class SaveLoad {
     /** Timestamp of the local save.dat, or 0 if absent/unreadable, so a missing/corrupt local
  * file never blocks a valid cloud save from loading. */
     private long localSaveTimestamp() {
-        if (!GameStorage.exists("save.dat")) return 0L;
+        try { return Long.parseLong(localSave("timestamp")); }
+        catch (NumberFormatException e) { return 0L; }
+    }
+
+    /** One value of the local save.dat, or "". */
+    private String localSave(String key) {
+        if (!GameStorage.exists("save.dat")) return "";
         try (InputStream fis = GameStorage.inputStream("save.dat")) {
             String plaintext = decrypt(fis.readAllBytes());
             for (String line : plaintext.split("\n")) {
-                if (line.startsWith("timestamp=")) {
-                    try { return Long.parseLong(line.substring("timestamp=".length()).trim()); }
-                    catch (NumberFormatException ignored) { return 0L; }
-                }
+                if (line.startsWith(key + "=")) return line.substring(key.length() + 1).trim();
             }
         } catch (Exception ignored) { /* unreadable/legacy save, treat as oldest */ }
-        return 0L;
+        return "";
     }
 
     /** Tolerant per-field parse: a single corrupt value falls back to its default instead of
@@ -537,6 +567,7 @@ public class SaveLoad {
             String savedMapId = map.getOrDefault("mapID", "").trim();
             int savedWorldX = parseInt(map, "player.worldX", 0);
             int savedWorldY = parseInt(map, "player.worldY", 0);
+            boolean bigCave = fromBigCave(savedMapId, map.values());
             reloadSavedMap(savedMapId, savedWorldX, savedWorldY);
 
             // SKILL TREE FIRST: node effects are applied on top of setDefaultValues() (multipliers,
@@ -631,7 +662,8 @@ public class SaveLoad {
             if (map.containsKey("obj.known")) {
                 known = java.util.Arrays.stream(map.get("obj.known").split(",")).mapToInt(Integer::parseInt).toArray();
             }
-            restoreObjects(names, xs, ys, opened, loot, ids, known);
+            if (bigCave) startOfCave();
+            else restoreObjects(names, xs, ys, opened, loot, ids, known);
 
             if (gp.memoryJournal != null) {
                 int fragSize = parseInt(map, "fragments.size", 0);
@@ -711,6 +743,21 @@ public class SaveLoad {
         gp.mapManager.loadingGame = false;
     }
 
+    /** In the openedGates of saves from the time when the first cave was a bigger map (docs/maps_old/Awakening_Cave_big.tmx). */
+    private static final String BIG_CAVE = "cave2";
+
+    private static boolean fromBigCave(String mapId, java.util.Collection<String> openedGates) {
+        return "awakening_cave".equals(mapId) && openedGates != null && openedGates.contains(BIG_CAVE);
+    }
+
+    /** Where they stood is now a wall, or another room: begin the cave again, with everything they carry. */
+    private void startOfCave() {
+        int[] at = gp.mapManager.safeSpawn(gp.mapManager.defaultSpawnCol, gp.mapManager.defaultSpawnRow);
+        gp.player.worldX = at[0] * gp.tileSize;
+        gp.player.worldY = at[1] * gp.tileSize;
+        gp.player.snapCamera();
+    }
+
     private void applyGameState(GameState state) {
 
         if (state == null) return;
@@ -718,6 +765,7 @@ public class SaveLoad {
         // MAP RELOAD, must happen before applying obj[]/player state, see
         // reloadSavedMap() doc. Uses the saved coords as the spawn point so
         // changeMap doesn't snap the player to the map's default spawn.
+        boolean bigCave = fromBigCave(state.mapID, state.openedGates);
         reloadSavedMap(state.mapID, state.playerX, state.playerY);
 
         // SKILL TREE FIRST: re-apply each unlocked node's gameplay effect (multipliers, ability
@@ -811,7 +859,8 @@ public class SaveLoad {
         gp.player.getDefense();
         gp.player.getPlayerAttackImages();
 
-        restoreObjects(state.mapObjectNames, state.mapObjectWorldX, state.mapObjectWorldY,
+        if (bigCave) startOfCave();
+        else restoreObjects(state.mapObjectNames, state.mapObjectWorldX, state.mapObjectWorldY,
                 state.mapObjectOpened, state.mapObjectLootName, state.mapObjectIds, state.mapObjectsKnown);
 
         if (gp.memoryJournal != null && state.collectedFragmentIds != null) {

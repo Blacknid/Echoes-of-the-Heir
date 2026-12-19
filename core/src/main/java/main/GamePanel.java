@@ -145,7 +145,9 @@ public class GamePanel {
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
     public environment.AmbientParticles ambientParticles = new environment.AmbientParticles(this);
     public environment.LightBeams lightBeams = new environment.LightBeams(this);
+    public final environment.Drips drips = new environment.Drips(this);
     public final environment.Weather weather = new environment.Weather(this);
+    public final environment.Ambience ambience = new environment.Ambience(this);
     public environment.TensionBeats tensionBeats = new environment.TensionBeats(this);
     public MapShaderManager mapShader;
     public environment.TileParticleEmitter tileParticleEmitter;
@@ -154,7 +156,7 @@ public class GamePanel {
     public SaveLoad saveLoad = new SaveLoad(this);
 
     private static final gfx.Color PLAYER_GLOW_COLOR = new gfx.Color(255, 240, 220);
-    private static final gfx.Color DEFAULT_TORCH_COLOR = new gfx.Color(255, 170, 60);
+    static final gfx.Color DEFAULT_TORCH_COLOR = new gfx.Color(255, 170, 60);
 
     // Debug overlay is drawn in DEVICE-pixel space (see GdxRenderer.beginDeviceSpace) so it renders at a
     // fixed, crisp on-screen size regardless of pixelScale, never Nearest-magnified. 16px reads well on
@@ -202,6 +204,7 @@ public class GamePanel {
     public environment.MemoryFlashback memoryFlashback;
 
     public ThoughtBubble thoughts;
+    public ui.KeyHints keyHints;
 
     public boolean boss1Defeated;
     public boolean boss2Defeated;
@@ -238,11 +241,31 @@ public class GamePanel {
 
     /** Ease the dialogue-camera zoom/pan/bars toward their targets. No-op when already settled. */
     public void updateDialogueCamera() {
-        dlgZoom += (dlgZoomTarget - dlgZoom) * DLG_LERP;
-        dlgPanX += (dlgPanTargetX - dlgPanX) * DLG_LERP;
-        dlgPanY += (dlgPanTargetY - dlgPanY) * DLG_LERP;
-        dlgBars += (dlgBarsTarget - dlgBars) * DLG_LERP;
+        dlgZoom = ease(dlgZoom, dlgZoomTarget, 0.001f);
+        dlgPanX = ease(dlgPanX, dlgPanTargetX, 0.25f);
+        dlgPanY = ease(dlgPanY, dlgPanTargetY, 0.25f);
+        dlgBars = ease(dlgBars, dlgBarsTarget, 0.001f);
     }
+
+    private static float ease(float v, float to, float near) { return Math.abs(to - v) < near ? to : v + (to - v) * DLG_LERP; }
+
+    /**
+     * Everything that has a place in the world and is drawn between these two follows the dialogue camera.
+     * Effects that cover the whole screen (darkness, tints, vignette) and the HUD stay outside.
+     */
+    public void beginDialogueCamera(GdxRenderer g2) {
+        if (dlgZoom == 1f && dlgPanX == 0f && dlgPanY == 0f) return;
+        g2.translate(dlgPanX, dlgPanY);
+        g2.setWorldZoom(dlgZoom, screenWidth / 2f, screenHeight / 2f);
+    }
+    public void endDialogueCamera(GdxRenderer g2) {
+        if (dlgZoom == 1f && dlgPanX == 0f && dlgPanY == 0f) return;
+        g2.clearWorldZoom();
+        g2.translate(-dlgPanX, -dlgPanY);
+    }
+    /** Where the dialogue camera puts a point of the screen, for what must not grow with it. */
+    public float dlgX(float x) { return dlgPanX + screenWidth / 2f + (x - screenWidth / 2f) * dlgZoom; }
+    public float dlgY(float y) { return dlgPanY + screenHeight / 2f + (y - screenHeight / 2f) * dlgZoom; }
 
     /**
      * The world position everything (tiles, entities, particles, weather, minimap, UI prompts) draws
@@ -392,6 +415,7 @@ public class GamePanel {
     }
     mobSpawner = new MobSpawner(this);
     thoughts = new ThoughtBubble(this);
+    keyHints = new ui.KeyHints(this);
     gameState = titleState;
 
     mpClient = new MultiplayerClient(this);
@@ -442,12 +466,21 @@ public class GamePanel {
     memoryJournal = new data.MemoryJournal();
     memoryFlashback = new environment.MemoryFlashback(this);
 
-    memoryJournal.registerFragment("frag_cave", "Awakening Cave",
-        new String[]{"The air was thick with dust and silence.", "He had no memory of how he got here.", "Only a faint glimmer of light in the distance."},
-        1, "battle_cave", 5f);
+    memoryJournal.registerFragment("frag_cave", "Running",
+        new String[]{"A long hall, and bare feet on cold stone.", "Somebody laughs behind you: \"You never catch me!\"", "Your legs remember before you do."},
+        1, "awakening_cave", 5f);
+    memoryJournal.registerFragment("frag_two_boys", "Two Wooden Swords",
+        new String[]{"Two boys in a courtyard, with swords of wood.", "One always won.", "The other always said: \"Again.\""},
+        1, "awakening_cave", 5f);
+    memoryJournal.registerFragment("frag_portrait", "A Family Portrait",
+        new String[]{"A king, and a boy on each side of him.", "One of the boys is you.", "The other face has been scratched out, from the inside."},
+        1, "awakening_cave", 6f);
     memoryJournal.registerFragment("frag_familiar_weight", "Familiar Weight",
         new String[]{"The weight on his back was familiar.", "He had felt it before.", "But where?"},
         2, "shatter_lake");
+    memoryJournal.registerFragment("his_last_expression", "The Real Lake",
+        new String[]{"A lake in summer, before it was painted.", "Two boys throw stones and count the jumps.", "One of them stops, looks at the other, and smiles.", "You had forgotten that he could smile."},
+        3, "shattered_lake", 6f);
     // [TEST] Register sample memory fragments (remove when real fragments are wired)
     memoryJournal.registerFragment("frag_prologue", "The Shattered Throne",
         new String[]{"The crown fell before the war ended.", "No one claimed it.", "No one dared."},
@@ -678,7 +711,10 @@ public class GamePanel {
 
     public void update() {
         tickCounter++;
-        if (!Headless.isEnabled()) weather.updateSound();
+        if (!Headless.isEnabled()) {
+            weather.updateSound();
+            ambience.update();
+        }
 
         // TITLE MUSIC: start Main_Theme on entering the title screen, stop it on leaving
         // one place instead of every titleState entry/exit site (new game, continue, quit to
@@ -686,6 +722,7 @@ public class GamePanel {
         if (gameState != previousGameState) {
             if (gameState == titleState) {
                 playMusic(SFX.MAIN_THEME);
+                if (!Headless.isEnabled()) ui.titleOpened();
             } else if (previousGameState == titleState) {
                 stopMusic();
                 titleScene.stop();
@@ -923,6 +960,7 @@ public class GamePanel {
                 fireflyLayer.update();
                 ambientParticles.update();
                 lightBeams.update();
+                drips.update();
                 tensionBeats.update();
             }
             mobSpawner.update();
@@ -1332,7 +1370,7 @@ public class GamePanel {
     public void teleportToAwakeningDebug() {
         debugMenuOpen = false;
         playSE(SFX.MENU_SELECT);
-        startTransition("awakening_cave", 20, 15);
+        startTransition("awakening_cave", 34, 27);
     }
 
     public void teleportToSelectedDebugMap() {

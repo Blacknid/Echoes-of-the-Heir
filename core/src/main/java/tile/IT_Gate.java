@@ -32,6 +32,8 @@ public class IT_Gate extends interactiveTile {
     private static boolean loadAttempted = false;
 
     public final String gateId;
+    /** The mark that opens it, see EventHandler.mark; empty if only a lever does. */
+    public String after = "";
     private final int drawW, drawH;
 
     private int frameIndex = 0;
@@ -87,6 +89,10 @@ public class IT_Gate extends interactiveTile {
     @Override
     public void update() {
         super.update();
+        if (!after.isEmpty() && frameIndex == 0 && !opening && gp.eHandler.isMarked(after)) {
+            open();
+            if (gp.player.spawnFadeAlpha >= 1f) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+        }
         if (opening) {
             frameTicks++;
             if (frameTicks >= TICKS_PER_FRAME) {

@@ -194,9 +194,7 @@ public class CloudSaveService {
             try {
                 String json = downloadFromServer(licenseKey);
                 if (json != null) {
-                    pendingUpload = false;
-                    deletePendingLocalFiles();
-                    return DownloadResult.ok(json);
+                    return new DownloadResult(true, json, "Downloaded.", true);
                 }
                 // null = NO_SAVE on server, fall through to local
             } catch (ConnectException e) {
@@ -209,6 +207,12 @@ public class CloudSaveService {
         String localJson = loadLocalEncrypted(licenseKey);
         if (localJson != null) return DownloadResult.ok(localJson);
         return DownloadResult.fail("No save found on server or locally.");
+    }
+
+    /** The save from the server is the one that is played on: what still waited here to be sent is older than it. */
+    public void tookServerSave() {
+        pendingUpload = false;
+        deletePendingLocalFiles();
     }
 
     /** One save-server endpoint. */
@@ -1031,8 +1035,8 @@ public class CloudSaveService {
         public static SaveResult fail(String msg) { return new SaveResult(false, msg); }
     }
 
-    public record DownloadResult(boolean ok, String json, String message) {
-        public static DownloadResult ok(String json) { return new DownloadResult(true, json, "Downloaded."); }
-        public static DownloadResult fail(String msg) { return new DownloadResult(false, null, msg); }
+    public record DownloadResult(boolean ok, String json, String message, boolean fromServer) {
+        public static DownloadResult ok(String json) { return new DownloadResult(true, json, "Read from this device.", false); }
+        public static DownloadResult fail(String msg) { return new DownloadResult(false, null, msg, false); }
     }
 }

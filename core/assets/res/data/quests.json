@@ -20,14 +20,18 @@
   },
   {
     "id": "meet_hurt_soldier",
-    "name": "Meet the Hurt Soldier",
-    "description": "Meet the soldier at his residence.",
+    "name": "An Old Guard",
+    "description": "The soldier said he would go home to the village. See how his arm is doing.",
     "target": 1,
     "autoStart": false,
     "rewardCoins": 100,
     "rewardItemId": "",
     "rewardFragmentId": "",
-    "chainQuestId": ""
+    "chainQuestId": "",
+    "steps": [
+      { "action": "talk", "npc": "soldier_home", "dialogue": "home",
+        "description": "Meet the soldier again in the village." }
+    ]
   },
   {
     "id": "potion_trader_quest",
@@ -111,7 +115,8 @@
     "rewardFragmentId": "",
     "chainQuestId": "tutorial_shop",
     "steps": [
-      { "action": "go", "map": "canvas_village_rework", "description": "Reach Canva's Village." }
+      { "action": "go", "map": "canvas_village_rework", "description": "Go through the light in the north.",
+        "before": "quest:sword_giver_bandage=Talk to the wounded soldier.|awakening_cave#blots=Fight the ink in the north." }
     ]
   },
   {
@@ -160,7 +165,7 @@
       { "action": "go", "map": "fisher_interior", "description": "Visit the fisher's house." },
       { "action": "talk", "npc": "fisher_trader", "dialogue": "elder_request", "give": "royal_chalice",
         "description": "Talk to the fisher." },
-      { "action": "deliver", "npc": "village_elder", "dialogue": "after_fisher", "failDialogue": "waiting_for_fisher",
+      { "action": "deliver", "npc": "village_elder", "dialogue": "after_fisher", "failDialogue": "waiting_fisher",
          "item": "royal_chalice", "consume": true,
         "description": "Return to the Elder with what you found." }
     ]
@@ -207,7 +212,7 @@
     "rewardFragmentId": "",
     "chainQuestId": "explore_fading_woods",
     "steps": [
-      { "action": "go", "map": "canvas_village", "description": "Return to the village." },
+      { "action": "go", "map": "canvas_village_rework", "description": "Return to the village." },
       { "action": "talk", "npc": "village_elder", "dialogue": "post_boss1",
         "description": "Talk to the village elder." }
     ]

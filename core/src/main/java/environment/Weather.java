@@ -14,15 +14,13 @@ import tile.IT_Prop;
  * Rain, storms and snow, all in whole art pixels. Every drop has a place where it lands: there it
  * splashes on the ground, bounces off a roof or makes a ring on water. No minute of rain is like the
  * other: it changes between the {@link Mood}s, falls in curtains, and gusts of wind run across the land
- * that bend the drops, the trees and the grass, and carry leaves and spray along. While it rains
- * {@link Puddles} grow. What falls when is decided in {@link EnvironmentManager}.
+ * that bend the drops, the trees and the grass, and carry leaves and spray along. What falls when is decided in {@link EnvironmentManager}.
  */
 public final class Weather {
 
     private static final int FALL = 150;           // art pixels a drop is seen falling
     private static final int MARGIN = 48;          // art pixels around the view where it rains too
     private static final int MAX_DROPS = 2000, MAX_SPLASHES = 1200, MAX_FLAKES = 400;
-    private static final float WETTER = 1f / (25 * 60), DRIER = 1f / (70 * 60);
 
     /** Far, middle and near drops: art pixels per tick, length, alpha. */
     private static final float[] SPEED = {7f, 9f, 11f}, ALPHA = {0.55f, 0.80f, 1f};
@@ -81,8 +79,6 @@ public final class Weather {
     private float[] flakeX, flakeY, flakePhase;
 
     private byte[][] surface;
-    private final Puddles puddles;
-    private float wetness = 0f;
 
     private long ticks = 0;
     private Mood mood = Mood.STEADY;
@@ -101,7 +97,6 @@ public final class Weather {
 
     public Weather(GamePanel gp) {
         this.gp = gp;
-        puddles = new Puddles(gp);
     }
 
     // --- the map ---
@@ -110,22 +105,19 @@ public final class Weather {
     public void mapLoaded() {
         recycle(drops, spareDrops);
         recycle(splashes, spareSplashes);
-        puddles.clear();
         gusts.clear();
         blown.clear();
         moodTicks = 0;
         surface = null;
         flakeX = null;
         flash = thunderIn = -1;
-        wetness = rains() ? 1f : 0f;
     }
 
     private static <T> void recycle(List<T> used, List<T> spare) { spare.addAll(used); used.clear(); }
 
     private void readMap() {
-        int cols = gp.maxWorldCol, rows = gp.maxWorldRow, px = px();
+        int cols = gp.maxWorldCol, rows = gp.maxWorldRow;
         surface = new byte[cols][rows];
-        boolean[][] plain = new boolean[cols][rows], worn = new boolean[cols][rows];
         tile.TileManager tm = gp.tileM;
         for (int l = 0; l < tm.mapLayers.size(); l++) {
             int[][] layer = tm.mapLayers.get(l);
@@ -135,19 +127,14 @@ public final class Weather {
                     || l < tm.layerForeground.size() && tm.layerForeground.get(l)
                     || l < tm.layerDepthSort.size() && tm.layerDepthSort.get(l);
             boolean water = name.startsWith("water") && !name.contains("ground");
-            boolean soil = name.startsWith("ground") && !name.contains("grass") || name.contains("dirt") || name.startsWith("mud");
             for (int c = 0; c < cols && c < layer.length; c++) for (int r = 0; r < rows && r < layer[c].length; r++) {
                 if (layer[c][r] == 0) continue;
                 tile.Tile t = tm.getTileByGID(layer[c][r]);
                 if (high || t != null && (t.foreground || t.depthSort)) surface[c][r] = ROOF;
                 else if (water) { if (surface[c][r] == OPEN) surface[c][r] = WATER; }
                 else if (surface[c][r] != ROOF) surface[c][r] = GROUND;
-                plain[c][r] = soil && (plain[c][r] || surface[c][r] == GROUND);
-                worn[c][r] = plain[c][r] && (name.contains("dirt") || name.contains("square") || name.startsWith("mud"));
             }
         }
-        for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) plain[c][r] &= surface[c][r] == GROUND && !gp.tileM.isTileSolid(c, r);
-        puddles.place(plain, worn, gp.tileSize / px);
     }
 
     static int hash(int c, int r) {
@@ -169,14 +156,6 @@ public final class Weather {
 
     private int px() { return Math.max(1, (int) Math.round(gp.scale)); }
 
-    /** True if somebody with their feet here (world position) stands in a puddle. */
-    public boolean inPuddle(int worldX, int worldY) {
-        return wetness > 0f && surface != null && puddles.at(worldX / px(), worldY / px(), wetness);
-    }
-
-    /** The ring somebody makes stepping through a puddle. */
-    public void step(int worldX, int worldY) { splash(worldX / px(), worldY / px(), true, false, false); }
-
     // --- each tick ---
 
     private boolean rains() { int w = gp.eManager.weatherState; return w == EnvironmentManager.WEATHER_RAIN || w == EnvironmentManager.WEATHER_STORM; }
@@ -188,14 +167,11 @@ public final class Weather {
         ticks++;
         boolean rain = rains();
         float strength = strength();
-        if (rain) wetness = Math.min(1f, wetness + WETTER * strength * (storms() ? 1.6f : 1f));
-        else wetness = Math.max(0f, wetness - DRIER);
-        if ((rain || wetness > 0f) && surface == null) readMap();
+        if (rain && surface == null) readMap();
 
         int px = px(), left = Math.floorDiv(gp.viewLeft(), px), top = Math.floorDiv(gp.viewTop(), px);
         int w = gp.screenWidth / px, h = gp.screenHeight / px;
         updateWind(rain && strength > 0.2f, left, top, w, h);
-        if (wetness > 0f && surface != null) puddles.look(left, top, w, h);
         if (rain && strength > 0.01f) {
             // As many for each part of the view, however large it is.
             float area = (w + MARGIN * 2) * (h + MARGIN + FALL) / 100000f;
@@ -362,7 +338,6 @@ public final class Weather {
         if (surface == null || c < 0 || r < 0 || c >= surface.length || r >= surface[0].length) return;
         byte on = surface[c][r];
         if (on == OPEN) return; // nothing is there
-        if (on == GROUND && puddles.at(x, y, wetness)) return; // the puddle makes its own rings
         boolean water = on == WATER;
         if (water && random.nextInt(3) == 0) return; // rings last longer, so fewer of them
         splash(x, y, water, d.kind == 0, on == ROOF);
@@ -404,7 +379,7 @@ public final class Weather {
     private void updateStorm(float strength) {
         if (flash >= 0 && ++flash >= FLICKER.length) flash = -1;
         if (thunderIn >= 0 && thunderIn-- == 0) {
-            gp.playSE(SFX.THUNDER, 0.35f + 0.65f * near, 0.8f + 0.25f * near);
+            gp.audio.playAmbient(SFX.THUNDER, 0.35f + 0.65f * near, 0.8f + 0.25f * near, 0f);
             if (near > 0.7f) gp.screenShake.shake(2f, 14);
         }
         if (storms() && strength > 0.5f && --nextFlash <= 0) {
@@ -436,13 +411,9 @@ public final class Weather {
 
     private boolean hidden() { return gp.mapEditor.isFullBright() || gp.gameState == GamePanel.cutsceneState && gp.csManager.suppressAmbientLights(); }
 
-    /** Puddles and what splashes on the ground: under everybody. */
+    /** What splashes on the ground: under everybody. */
     public void drawGround(GdxRenderer g2) {
         if (hidden()) return;
-        if (wetness > 0f && surface != null) {
-            float falls = rains() ? strength() * Math.min(1f, 0.25f + amount * 0.5f) : 0f;
-            puddles.draw(g2, wetness, falls, ticks, clouds, flash >= 0 ? FLICKER[flash] * near : 0f);
-        }
         drawSplashes(g2, false);
         g2.setAlpha(1f);
     }

@@ -2,8 +2,10 @@
 <map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="90" height="70" tilewidth="32" tileheight="32" infinite="0" nextlayerid="18" nextobjectid="126">
  <properties>
   <property name="actTitle" value="Beholder's Cave"/>
+  <property name="ambience" value="cave"/>
   <property name="ambientLight" type="float" value="1"/>
   <property name="fog" type="bool" value="true"/>
+  <property name="footsteps" value="stone"/>
   <property name="particles" value="dust"/>
   <property name="tensionBeats" type="bool" value="true"/>
   <property name="weather" value="CLEAR"/>

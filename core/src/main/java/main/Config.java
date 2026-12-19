@@ -110,6 +110,7 @@ public class Config {
             bw.write("fullscreen=" + (gp.fullScreenOn ? "On" : "Off")); bw.newLine();
             bw.write("musicVolume=" + gp.audio.getMusicVolume());        bw.newLine();
             bw.write("seVolume=" + gp.audio.getSEVolume());              bw.newLine();
+            bw.write("ambienceVolume=" + gp.audio.getAmbienceVolume());  bw.newLine();
             bw.write("vsync=" + (gp.vSyncOn ? "On" : "Off"));           bw.newLine();
             bw.write("fpsTarget=" + fpsTarget);                           bw.newLine();
             bw.write("graphicsQuality=" + graphicsQuality);                bw.newLine();
@@ -147,7 +148,9 @@ public class Config {
             gp.fullScreenOn = "On".equals(map.getOrDefault("fullscreen", "Off"));
             int musicVol = Integer.parseInt(map.getOrDefault("musicVolume", "5"));
             int seVol    = Integer.parseInt(map.getOrDefault("seVolume", "5"));
-            gp.audio.applyConfig(musicVol, seVol);
+            // Older files do not have it; until then rain and wind followed the sound effects.
+            int ambienceVol = Integer.parseInt(map.getOrDefault("ambienceVolume", String.valueOf(seVol)));
+            gp.audio.applyConfig(musicVol, seVol, ambienceVol);
             gp.vSyncOn = "On".equals(map.getOrDefault("vsync", "Off"));
             try { fpsTarget = Integer.parseInt(map.getOrDefault("fpsTarget", "60")); } catch (Exception ignored) {}
             try { graphicsQuality = Math.max(GRAPHICS_LOW, Math.min(GRAPHICS_HIGH, Integer.parseInt(map.getOrDefault("graphicsQuality", "2")))); } catch (Exception ignored) {}

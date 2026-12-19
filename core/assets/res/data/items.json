@@ -178,7 +178,7 @@
     "type": "quest",
     "stackable": true,
     "description": "A dry bundle of wheat stalks.\nGood for baking, if you know how.",
-    "sprite": "/res/quest_items/Bandage",
+    "sprite": "/res/quest_items/Wheat",
     "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
   }
 ]

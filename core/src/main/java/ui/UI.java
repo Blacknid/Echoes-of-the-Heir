@@ -110,65 +110,50 @@ public class UI {
     public volatile boolean continueLoading = false;
     public volatile String continueStatusMessage = "";
 
+    public final LoadingScreen loading;
+    private final data.EarlyFetch earlyFetch;
+
+    /** The title screen has come up: ask for the cloud save now, so that CONTINUE need not wait for it. */
+    public void titleOpened() {
+        title.opened();
+        if (titleHasSave()) earlyFetch.ask();
+    }
+
+    /** While the title is still building up, a key or click only makes it stand at once. */
+    public boolean titleOpening() { return titleScreenState == 0 && title.opening(); }
+    public void skipTitleOpening() { title.skip(); }
+
+    static Color classColor(int i) { return SKILL_TREE_BRANCH_COLORS[i]; }
+
     /**
- * CONTINUE, load the save, then enter the game.
+     * CONTINUE: load the save, then enter the game.
      *
-     * <p>This used to be {@code gp.saveLoad.load(); gp.keyH.startGame();} inline on the render
-     * thread, which was wrong twice over:
-     *
-     * <ul>
-     *   <li><b>It raced license activation.</b> {@code SaveLoad.load()} asks the save server for the
-     *       cloud save, but {@code CloudSaveService.download()} refuses unless
- * {@code License.verifyCurrent()} is already true, and activation runs on a background
-     *       thread started in {@code MichiGame.create()}. Press CONTINUE before that lands (which is
-     *       most of the time: it's a multi-second network round trip and the title screen is up
-     *       immediately) and the download was silently skipped, quietly loading a STALE LOCAL save
-     *       instead of the real cloud one. Same button, different behaviour depending on how fast
-     *       you clicked. That is the "loading is buggy" bug.</li>
-     *   <li><b>It blocked the render thread.</b> download() does a real network round trip
-     *       (pingPool() + the transfer), so the window locked up mid-load.</li>
-     * </ul>
-     *
- * Now: wait for activation to SETTLE (succeeded or failed, either is a real answer) on a worker
-     * thread, then do the load itself back ON the render thread via postRunnable. The split matters:
- * the wait is pure blocking I/O and must not freeze the window, but the load is NOT thread-safe
-     * it rebuilds entities and re-bakes the minimap, which create GPU Textures/Pixmaps, and libGDX
-     * requires a current GL context for those. Running the load on the worker would mean GL calls
-     * with no context.
+     * <p>Two things must not be lost here. The cloud save can only be asked for once the license is settled,
+     * or an older local save would be loaded without a word; and asking is slow, so it happens on a thread of
+     * its own ({@link data.EarlyFetch}, begun when the title screen opened). Applying the save builds entities
+     * and textures and has to happen on the render thread; {@link LoadingScreen} sees to that.
      */
     private void continueGame() {
         if (continueLoading) return;   // already in flight, ignore the double-press
         continueLoading = true;
-        continueStatusMessage = "Loading…";
-
-        new Thread(() -> {
-            // Wait for the licence answer rather than racing it. Bounded, because an unreachable
-            // server must not strand the player on the title screen forever, on timeout we fall
-            // through and load whatever we have locally.
-            if (!platform.LicenseActivation.awaitSettled(15_000)) {
-                System.out.println("[Load] License activation still pending after 15s — "
-                        + "loading from local save only.");
-            }
-
-            // Network half off-thread (blocking round trip), state half back on the render thread.
-            data.GameState fetched = null;
-            try {
-                fetched = gp.saveLoad.fetch();
-            } catch (RuntimeException e) {
-                System.out.println("[Load] Cloud fetch failed, using local save: " + e);
-            }
-
-            final data.GameState state = fetched;
-            com.badlogic.gdx.Gdx.app.postRunnable(() -> {
+        continueStatusMessage = "";
+        data.EarlyFetch.Request request = earlyFetch.ask();
+        loading.open(new LoadingScreen.Job() {
+            private boolean local;
+            private data.SaveLoad.Fetched save() { return local ? data.SaveLoad.LOCAL : request.result(); }
+            @Override public boolean ready() { return save() != null; }
+            @Override public String map() { return gp.saveLoad.savedMap(save()); }
+            @Override public entity.Entity weapon() { return gp.saveLoad.savedWeapon(save()); }
+            @Override public float part() { return ready() ? 1f : request.asksServer() ? 0.6f : 0.25f; }
+            @Override public String doing() { return ready() ? "" : "Finding your save"; }
+            @Override public void hurry() { local = true; }
+            @Override public void cancel() { continueLoading = false; }
+            @Override public void run() {
                 try {
-                    // Start from a clean slate: applying a save layers it over whatever is already
-                    // in memory, so without this a CONTINUE after a previous run (or a multiplayer
-                    // session) inherits its leftover world/inventory/flags.
+                    // A clean slate first: a save is layered over whatever is in memory.
                     gp.resetSession();
-                    gp.saveLoad.applyFetched(state);
-                    // Enter the game only once the save is actually applied.
+                    gp.saveLoad.applyFetched(save());
                     gp.keyH.startGame();
-                    continueStatusMessage = ""; // clear the "Loading…" overlay on success
                 } catch (Throwable e) {
                     System.out.println("[Load] Continue failed: " + e);
                     continueStatusMessage = "Couldn't load your save.";
@@ -176,8 +161,25 @@ public class UI {
                 } finally {
                     continueLoading = false;
                 }
-            });
-        }, "ContinueLoad").start();
+            }
+        });
+    }
+
+    /** NEW GAME with the numbers of a class: strength, dexterity and so on, see Player.setPlayerStats. */
+    public void newGame(Runnable stats) {
+        if (continueLoading) return;
+        continueLoading = true;
+        loading.open(new LoadingScreen.Job() {
+            @Override public String map() { return "awakening_cave"; }
+            @Override public void run() {
+                try {
+                    gp.keyH.startNewGame();
+                    stats.run(); // after it, or the defaults would be laid over them
+                } finally {
+                    continueLoading = false;
+                }
+            }
+        });
     }
 
     /** Title screen main-menu labels, "CONTINUE" prepended only when a save file exists. */
@@ -283,16 +285,16 @@ public class UI {
 
     /**
      * Class-select items + actions (Fighter / Ronin / Magician / Back), in ONE list. Uses the full
-     * windowed {@link Menu#draw} panel look. setPlayerStats MUST run after startNewGame() so class
+     * windowed {@link Menu#draw} panel look. newGame() sets the stats after the reset so class
      * stats land on top of the defaults (see the original inline comment).
      */
     public Menu classMenu() {
         if (classMenu == null) {
             classMenu = Menu.of("Choose Your Class", THEME_DEFAULT)
                 .onNavigate(() -> gp.playSE(audio.SFX.MENU_SELECT))
-                .button("Fighter",  () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(10, 2, 1, 4, 3); })
-                .button("Ronin",    () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(6, 3, 3, 5, 2); })
-                .button("Magician", () -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(8, 1, 2, 5, 5); })
+                .button("Fighter",  () -> newGame(() -> gp.player.setPlayerStats(10, 2, 1, 4, 3)))
+                .button("Ronin",    () -> newGame(() -> gp.player.setPlayerStats(6, 3, 3, 5, 2)))
+                .button("Magician", () -> newGame(() -> gp.player.setPlayerStats(8, 1, 2, 5, 5)))
                 .item(MenuItem.button("Back", () -> { titleScreenState = 0; commandNum = 0; gp.playSE(audio.SFX.MENU_SELECT); }).separator().centered());
         }
         return classMenu;
@@ -671,6 +673,8 @@ public class UI {
         character = new PixelCharacter(gp);
         dialogueBox = new PixelDialogue(gp);
         title = new PixelTitle(gp);
+        loading = new LoadingScreen(gp);
+        earlyFetch = new data.EarlyFetch(gp);
 
         Font pixelBase;
         try {
@@ -755,6 +759,7 @@ public class UI {
         messageDuration.add(Math.max(50, duration));
     }
     public void draw(GdxRenderer g2) {
+        if (loading.covers() && loading.leaving() == 0f) return; // it is drawn over everything anyway
 
         this.g2 = g2;
 
@@ -917,6 +922,8 @@ public class UI {
      *  Must be called from GamePanel.update() so animations run at a fixed rate on weak hardware. */
     public void updateAnimations() {
         animTick++;
+        loading.update();
+        if (gp.gameState == GamePanel.titleState) title.tick(this);
         if (usernameNagTimer > 0) usernameNagTimer--;
         updateHpBarJuice();
     }
@@ -1090,7 +1097,7 @@ public class UI {
 
         int entityW = (target.solidArea.width  > 0) ? target.solidArea.width  : gp.tileSize;
         int entityH = (target.solidArea.height > 0) ? target.solidArea.height : gp.tileSize;
-        hud.prompt(g2, text, screenX + target.solidArea.x + entityW / 2, screenY + target.solidArea.y + entityH / 2 + bob);
+        hud.prompt(g2, text, Math.round(gp.dlgX(screenX + target.solidArea.x + entityW / 2)), Math.round(gp.dlgY(screenY + target.solidArea.y + entityH / 2)) + bob);
     }
 
     /**
@@ -1131,84 +1138,8 @@ public class UI {
         if (titleScreenState == 0) {
             title.draw(g2, this, animTick);
         }
-        else if ( titleScreenState == 1) {
-
-            int panelW = 500, panelH = 420;
-            int px = (gp.screenWidth - panelW) / 2;
-            int py = (gp.screenHeight - panelH) / 2;
-
-            drawSubWindow(px, py, panelW, panelH);
-
-            g2.setFont(cachedFont(Font.PLAIN, 32F));
-            g2.setColor(WOOD.gold());
-            String text = "Choose Your Class";
-            int tw = cachedFM().stringWidth(text);
-            g2.drawString(text, px + (panelW - tw) / 2, py + 48);
-
-            drawRule(px + 30, py + 62, panelW - 60);
-
-            // Class options, labels come from classMenu() (declared once); the desc/color
-            // presentation stays here, keyed by row index. Item 3 is the "Back" row.
-            java.util.List<MenuItem> classItems = classMenu().items();
-            String[] classes = {classItems.get(0).label, classItems.get(1).label, classItems.get(2).label};
-            String[] descs = {"High HP, Strong defense", "Fast attacks, High crit", "Powerful magic, High mana"};
-            Color[] classColors = { SKILL_TREE_BRANCH_COLORS[0], SKILL_TREE_BRANCH_COLORS[1], SKILL_TREE_BRANCH_COLORS[2] };
-
-            int optY = py + 85;
-            int optW = panelW - 60;
-            int optH = 60;
-            int optX = px + 30;
-
-            // Record button rects so the mouse hover/click hit-test (MouseHandler) matches exactly
-            // what we draw here, the Menu owns hit-testing for this custom-styled screen too.
-            classMenu().beginRects();
-
-            for (int i = 0; i < 3; i++) {
-                int oy = optY + i * (optH + 14);
-                boolean sel = (commandNum == i);
-                classMenu().recordRect(optX, oy, optW, optH);
-
-                drawButton(optX, oy, optW, optH, sel);
-
-                g2.setColor(classColors[i]);
-                g2.fillRect(optX + 12, oy + 12, 6, optH - 24);
-
-                g2.setFont(cachedFont(Font.PLAIN, 32F));
-                g2.setColor(sel ? Color.WHITE : WOOD.dim());
-                g2.drawString(classes[i], optX + 30, oy + 30);
-
-                g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(sel ? WOOD.text() : WOOD.dim());
-                g2.drawString(descs[i], optX + 30, oy + 51);
-            }
-
-            int backY = optY + 3 * (optH + 14) + 10;
-            boolean backSel = (commandNum == 3);
-            g2.setFont(cachedFont(Font.PLAIN, 16F));
-            text = "Back";
-            tw = cachedFM().stringWidth(text);
-            Color backCol = backSel ? WOOD.gold() : WOOD.dim();
-            g2.setColor(backCol);
-            // Selection arrow instead of a leading "\u2190": see drawSelectionArrow's doc for why.
-            if (backSel && hasSelectionArrow()) {
-                int ascent = cachedFM().getAscent();
-                int peak = selectionArrowPeakSize(ascent);
-                int gap = 6;
-                int totalW = peak + gap + tw;
-                int startX = px + (panelW - totalW) / 2;
-                drawSelectionArrow(g2, startX + peak / 2, backY, ascent, backCol);
-                g2.drawString(text, startX + peak + gap, backY);
-            } else {
-                g2.drawString(text, px + (panelW - tw) / 2, backY);
-            }
-            // Back hitbox spans the panel width, centered on the text baseline (matches its click area).
-            classMenu().recordRect(optX, backY - 20, optW, 30);
-
-            g2.setFont(cachedFont(Font.PLAIN, 16F));
-            g2.setColor(WOOD.dim());
-            String hint = "W/S: Choose   Enter: Select";
-            int hw = cachedFM().stringWidth(hint);
-            g2.drawString(hint, px + (panelW - hw) / 2, py + panelH - 15);
+        else if (titleScreenState == 1) {
+            title.classes(g2, this, animTick);
         }
         else if ( titleScreenState == 2 ) {
 
@@ -2241,6 +2172,9 @@ public class UI {
                 .slider("Sound FX", () -> gp.audio.getSEVolume(), 5,
                     () -> { gp.audio.setSEVolume(gp.audio.getSEVolume() - 1); gp.playSE(audio.SFX.MENU_SELECT); },
                     () -> { gp.audio.setSEVolume(gp.audio.getSEVolume() + 1); gp.playSE(audio.SFX.MENU_SELECT); })
+                .slider("Ambience", () -> gp.audio.getAmbienceVolume(), 5,
+                    () -> { gp.audio.setAmbienceVolume(gp.audio.getAmbienceVolume() - 1); gp.playSE(audio.SFX.MENU_SELECT); },
+                    () -> { gp.audio.setAmbienceVolume(gp.audio.getAmbienceVolume() + 1); gp.playSE(audio.SFX.MENU_SELECT); })
                 .button("Controls", () -> { subState = 2; commandNum = 0; })
                 .button("End Game", () -> { subState = 3; commandNum = 0; })
                 .button("Save Game", () -> {

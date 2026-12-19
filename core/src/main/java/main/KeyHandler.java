@@ -53,6 +53,7 @@ public class KeyHandler implements InputProcessor {
             int mods = f.getModifiers();
             if (!java.lang.reflect.Modifier.isStatic(mods) || !java.lang.reflect.Modifier.isFinal(mods)) continue;
             try {
+                if (f.getName().startsWith("DPAD_")) continue; // second names of the arrow keys; the bindings say UP, DOWN...
                 int code = f.getInt(null);
                 map.putIfAbsent(code, f.getName());
             } catch (IllegalAccessException ignored) {}
@@ -71,6 +72,7 @@ public class KeyHandler implements InputProcessor {
                 + " gameState=" + gp.gameState + " playState=" + GamePanel.playState
                 + " debugMenuOpen=" + gp.debugMenuOpen);
         }
+        onController = false;
         gp.actions.setPhysical(keyToken(code), true);
 
         // Fire once immediately on first press in menu states, then arm repeat counter. Shared
@@ -98,7 +100,17 @@ public class KeyHandler implements InputProcessor {
      * code is CONTROLLER_CALL (-1) and matches no real Input.Keys constant.
      */
     private void dispatchToState(int code) {
+        if (gp.ui.loading.covers()) {
+            gp.ui.loading.key(gp.actions.consumePressed(InputBindings.MENU_CONFIRM), gp.actions.consumePressed(InputBindings.MENU_CANCEL));
+            gp.actions.clearAllPending();
+            return;
+        }
         if (gp.gameState == GamePanel.titleState) {
+            if (gp.ui.titleOpening()) {
+                gp.ui.skipTitleOpening();
+                gp.actions.clearAllPending();
+                return;
+            }
             handleTitleState(code);
         }
         else if (gp.gameState == GamePanel.playState) {
@@ -152,6 +164,9 @@ public class KeyHandler implements InputProcessor {
  * correctly falls through as a no-op for genuinely keyboard-only affordances. */
     private static final int CONTROLLER_CALL = -1;
 
+    /** Was the last press on a controller? Then that is what {@link ui.KeyHints} shows. */
+    public boolean onController;
+
     /**
      * Entry point for GamepadInputAdapter: a controller button maps to one or more actions (see
      * InputBindings), and gp.actions already has the physical edge recorded via setPhysical()
@@ -163,6 +178,7 @@ public class KeyHandler implements InputProcessor {
      * Cross/X on the title screen silently did nothing.
      */
     public void onControllerButton() {
+        onController = true;
         if (consumeFreshDirPress()) return;
         dispatchToState(CONTROLLER_CALL);
     }
@@ -177,6 +193,7 @@ public class KeyHandler implements InputProcessor {
      * tap on the stick jumps 2-3 options" since a brief press could span several 67ms ticks.
      */
     public void onControllerAxisDirection() {
+        onController = true;
         consumeFreshDirPress();
     }
 
@@ -189,7 +206,7 @@ public class KeyHandler implements InputProcessor {
                               | gp.actions.consumePressed(InputBindings.MENU_DOWN)
                               | gp.actions.consumePressed(InputBindings.MENU_LEFT)
                               | gp.actions.consumePressed(InputBindings.MENU_RIGHT);
-        if (freshDirPress && isInMenuState() && !gp.ui.usernameFieldFocused) {
+        if (freshDirPress && !gp.ui.loading.covers() && isInMenuState() && !gp.ui.usernameFieldFocused) {
             fireMenuNavigation();
             menuRepeatCounter = MENU_INITIAL_DELAY;
             return true;
@@ -920,7 +937,7 @@ public class KeyHandler implements InputProcessor {
         if (gp.actions.consumePressed(InputBindings.OPTIONS))          { gp.gameState = GamePanel.optionsState; gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.CHARACTER_SCREEN) && !isOverlayOpen()) { gp.gameState = GamePanel.characterState; gp.ui.selectionVisible = false; gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.SKILL_TREE) && !isOverlayOpen())       { gp.gameState = GamePanel.skillTreeState; gp.actions.clearAllPending(); }
-        if (gp.actions.consumePressed(InputBindings.JOURNAL) && !isOverlayOpen())          { gp.gameState = GamePanel.journalState; gp.actions.clearAllPending(); }
+        if (gp.actions.consumePressed(InputBindings.JOURNAL) && !isOverlayOpen())          { gp.gameState = GamePanel.journalState; gp.actions.clearAllPending(); gp.keyHints.did("journal"); }
         // enterPressed drives melee swing (Player.java) AND dialogue/interact (EventHandler.java)
         //, ATTACK (ENTER/left-click/Square) and INTERACT (ENTER/Cross) both feed it so keyboard's
         // historical "ENTER does both" behavior is preserved, while a controller gets separate
@@ -1227,9 +1244,10 @@ public class KeyHandler implements InputProcessor {
     }
 
     private boolean isInMenuState() {
+        if (gp.ui.loading.covers()) return false;
         int s = gp.gameState;
         if (s == GamePanel.titleState) {
-            return gp.ui.titleScreenState != 4;
+            return gp.ui.titleScreenState != 4 && !gp.ui.titleOpening();
         }
         return s == GamePanel.characterState || s == GamePanel.levelUpState ||
                s == GamePanel.skillTreeState || s == GamePanel.optionsState ||

@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="70" height="60" tilewidth="32" tileheight="32" infinite="0" nextlayerid="25" nextobjectid="131">
  <properties>
+  <property name="ambience" value="cave"/>
   <property name="ambientLight" type="float" value="0.95"/>
+  <property name="footsteps" value="stone"/>
   <property name="lightBeams" value="cave"/>
   <property name="music" type="int" value="1"/>
   <property name="particles" value="spores"/>

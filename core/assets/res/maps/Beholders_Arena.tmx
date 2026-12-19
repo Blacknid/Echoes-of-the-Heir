@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="3">
+ <properties>
+  <property name="ambience" value="cave"/>
+  <property name="footsteps" value="stone"/>
+ </properties>
  <tileset firstgid="1" name="Ground" tilewidth="32" tileheight="32" tilecount="682" columns="62">
   <image source="../tiles/CAVE/Ground.png" width="1984" height="352"/>
  </tileset>

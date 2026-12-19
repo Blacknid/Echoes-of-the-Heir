@@ -1,8 +1,6 @@
 package ui;
 
 import gfx.Color;
-import gfx.Font;
-import gfx.FontMetrics;
 import gfx.GdxRenderer;
 import java.util.ArrayDeque;
 
@@ -11,14 +9,11 @@ import main.GamePanel;
 /**
  * Non-blocking inner monologue / thought system.
  *
- * PERFORMANCE: THOUGHT_FONT is a static constant, never allocated per frame.
- * Creating a new Font object every frame causes UI.fmCache unbounded growth.
- *
  * Unlike NPC dialogue, thoughts:
  *   - Do NOT pause the game
  *   - Do NOT require Enter to dismiss
  *   - Type out letter-by-letter, linger, then fade away
- *   - Appear as soft italic text near the bottom-center of the screen
+ *   - Appear near the bottom-center of the screen; a voice (somebody else's words) in trembling blue letters further up
  * - Queue up if multiple are triggered, one plays after the other
  *
  * USAGE FROM CODE:
@@ -35,10 +30,6 @@ import main.GamePanel;
  */
 public class ThoughtBubble {
 
-    // Cached font, static so it is created once for the lifetime of the JVM.
-    // Never use `new Font(...)` inside draw(); it grows UI.fmCache by 1 entry/frame.
-    private static final Font THOUGHT_FONT = new Font("Serif", Font.ITALIC, 28);
-
     private final GamePanel gp;
 
     private final ArrayDeque<Thought> queue = new ArrayDeque<>();
@@ -54,18 +45,19 @@ public class ThoughtBubble {
     private static final int   TYPE_SPEED      = 3;    // frames per character
     private static final int   DEFAULT_LINGER  = 120;  // ~2 seconds at 60 UPS
     private static final int   FADE_DURATION   = 40;   // frames to fade out
-    private static final float Y_POSITION      = 0.82f; // fraction of screen height
-    private static final Color TEXT_COLOR       = new Color(220, 215, 200);
-    private static final Color SHADOW_COLOR     = new Color(0, 0, 0, 140);
-    private static final Color BG_COLOR         = new Color(10, 8, 14, 100);
+    private static final Color TEXT = new Color(230, 222, 204), VOICE = new Color(150, 205, 255), VOICE_SHADE = new Color(44, 60, 110);
+
+    private final PixelUi px = new PixelUi(PixelUi.WOOD);
 
     // ── Inner class ─────────────────────────────────────────────────────
     private static class Thought {
         final String text;
         final int linger;
         final int delay;
+        final boolean voice;
 
-        Thought(String text, int linger, int delay) {
+        Thought(String text, int linger, int delay, boolean voice) {
+            this.voice  = voice;
             this.text   = text;
             this.linger = linger;
             this.delay  = delay;
@@ -88,9 +80,12 @@ public class ThoughtBubble {
     }
 
     /** Queue an inner thought with custom linger and delay (frames before it starts). */
-    public void show(String text, int linger, int delay) {
+    public void show(String text, int linger, int delay) { show(text, linger, delay, false); }
+
+    /** @param voice not a thought of the Heir: somebody speaks to them from somewhere */
+    public void show(String text, int linger, int delay, boolean voice) {
         if (text == null || text.isEmpty()) return;
-        queue.add(new Thought(text, Math.max(30, linger), Math.max(0, delay)));
+        queue.add(new Thought(text, Math.max(30, linger), Math.max(0, delay), voice));
     }
 
     /** True if a thought is currently visible or queued. */
@@ -158,43 +153,36 @@ public class ThoughtBubble {
         if (active == null || delayCounter > 0) return;
         if (fadeAlpha <= 0f) return;
 
-        String visible = active.text.substring(0, Math.min(charIndex, active.text.length()));
-        if (visible.isEmpty()) return;
-
-        // Font: italic serif for inner monologue feel
-        g2.setFont(THOUGHT_FONT);
-        FontMetrics fm = g2.getFontMetrics();
-
-        int textW = fm.stringWidth(visible);
-        int textH = fm.getHeight();
-        int screenW = gp.screenWidth;
-        int tx = (screenW - textW) / 2;
-        int ty = (int)(gp.screenHeight * Y_POSITION);
-
-        float a = Math.max(0f, Math.min(1f, fadeAlpha));
-        g2.setAlpha(a);
-
-        // Subtle dark pill behind text
-        int padX = 20, padY = 10;
-        g2.setColor(BG_COLOR);
-        g2.fillRoundRect(tx - padX, ty - textH - padY + 4, textW + padX * 2, textH + padY * 2, 18, 18);
-
-        // Text shadow
-        g2.setColor(SHADOW_COLOR);
-        g2.drawString(visible, tx + 1, ty + 1);
-
-        // Text
-        g2.setColor(TEXT_COLOR);
-        g2.drawString(visible, tx, ty);
-
-        // Typing cursor (blinking underscore while still typing)
-        if (charIndex < active.text.length()) {
-            if ((typeCounter / 8) % 2 == 0) {
-                int cursorX = tx + textW + 2;
-                g2.drawString("_", cursorX, ty);
+        px.begin(g2, gp.screenWidth, gp.screenHeight, -1, -1);
+        java.util.List<String> lines = px.wrap(active.text, Math.min(260, px.w - 40));
+        int wide = 0, y = active.voice ? px.h / 4 : px.h * 4 / 5 - lines.size() * 11, left = charIndex;
+        for (String line : lines) wide = Math.max(wide, px.textWidth(line));
+        float alpha = (float) Math.ceil(Math.max(0f, Math.min(1f, fadeAlpha)) * 5) / 5f; // in a few steps, as everything here
+        if (!active.voice) {
+            for (int i = 0; i < 4; i++) { // a band that gets thinner towards both ends
+                g2.setAlpha(alpha * 0.16f);
+                px.rect((px.w - wide) / 2 - 24 + i * 6, y - 5, wide + 48 - i * 12, lines.size() * 11 + 7, Color.BLACK);
             }
         }
-
+        g2.setAlpha(alpha);
+        for (String line : lines) {
+            String visible = line.substring(0, Math.max(0, Math.min(left, line.length())));
+            left -= line.length() + 1;
+            int x = (px.w - px.textWidth(line)) / 2;
+            if (active.voice) { // the letters do not hold still
+                for (int i = 0; i < visible.length(); i++) {
+                    if (visible.charAt(i) == ' ') continue;
+                    int at = x + px.textWidth(visible.substring(0, i) + visible.charAt(i)) - px.textWidth(visible.substring(i, i + 1));
+                    int up = (int) Math.round(Math.sin(System.nanoTime() / 2.4e8 + i * 0.7));
+                    px.text(visible.substring(i, i + 1), at + 1, y + up + 1, VOICE_SHADE);
+                    px.text(visible.substring(i, i + 1), at, y + up, VOICE);
+                }
+            } else {
+                px.text(visible, x + 1, y + 1, Color.BLACK);
+                px.text(visible, x, y, TEXT);
+            }
+            y += 11;
+        }
         g2.setAlpha(1f);
     }
 }

@@ -48,6 +48,29 @@ public final class SFX {
     public static final int THUNDER        = 34;
     public static final int WIND           = 35;
 
+    // What a place sounds like, res/sound/ambience; see environment.Ambience. The first six go round and round.
+    public static final int BREEZE         = 36;
+    public static final int CRICKETS       = 37;
+    public static final int CAVE           = 38;
+    public static final int COLD_WIND      = 39;
+    public static final int WAVES          = 40;
+    public static final int RUMBLE         = 41;
+    public static final int BIRD           = 42; // and the next two
+    public static final int OWL            = 45;
+    public static final int DROP           = 46; // and the next two
+    public static final int CRACK          = 49; // and the next one
+    public static final int LOON           = 51;
+    public static final int CREAK          = 52;
+    public static final int CHAINS         = 53;
+    public static final int THUD           = 54;
+
+    // Steps, res/sound/steps: three of each.
+    public static final int STEP_GRASS     = 55;
+    public static final int STEP_DIRT      = 58;
+    public static final int STEP_STONE     = 61;
+    public static final int STEP_WOOD      = 64;
+    public static final int STEP_WATER     = 67;
+
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {
         return switch (name == null ? "" : name.trim().toLowerCase()) {

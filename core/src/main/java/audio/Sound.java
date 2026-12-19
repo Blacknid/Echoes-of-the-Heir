@@ -42,8 +42,8 @@ public class Sound {
         return pitch;
     }
 
-    private final String[] soundPath = new String[40];
-    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[40];
+    private final String[] soundPath = new String[70];
+    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[70];
 
     private Music currentMusic;     // active streamed track (if the current slot is a music slot)
     private int   currentSfxSlot = -1; // active SFX slot (for play())
@@ -89,6 +89,27 @@ public class Sound {
         soundPath[33] = "res/sound/weather/rain_inside.wav";
         soundPath[34] = "res/sound/weather/thunder.wav";
         soundPath[35] = "res/sound/weather/wind.wav";
+        soundPath[36] = "res/sound/ambience/breeze.wav";
+        soundPath[37] = "res/sound/ambience/crickets.wav";
+        soundPath[38] = "res/sound/ambience/cave.wav";
+        soundPath[39] = "res/sound/ambience/cold_wind.wav";
+        soundPath[40] = "res/sound/ambience/waves.wav";
+        soundPath[41] = "res/sound/ambience/rumble.wav";
+        soundPath[42] = "res/sound/ambience/bird1.wav";
+        soundPath[43] = "res/sound/ambience/bird2.wav";
+        soundPath[44] = "res/sound/ambience/bird3.wav";
+        soundPath[45] = "res/sound/ambience/owl.wav";
+        soundPath[46] = "res/sound/ambience/drop1.wav";
+        soundPath[47] = "res/sound/ambience/drop2.wav";
+        soundPath[48] = "res/sound/ambience/drop3.wav";
+        soundPath[49] = "res/sound/ambience/crack1.wav";
+        soundPath[50] = "res/sound/ambience/crack2.wav";
+        soundPath[51] = "res/sound/ambience/loon.wav";
+        soundPath[52] = "res/sound/ambience/creak.wav";
+        soundPath[53] = "res/sound/ambience/chains.wav";
+        soundPath[54] = "res/sound/ambience/thud.wav";
+        String[] grounds = {"grass", "dirt", "stone", "wood", "water"};
+        for (int i = 0; i < 15; i++) soundPath[SFX.STEP_GRASS + i] = "res/sound/steps/" + grounds[i / 3] + (i % 3 + 1) + ".wav";
         checkVolume();
     }
 
@@ -159,9 +180,12 @@ public class Sound {
     private boolean combatLoaded = false;
 
     /** Play a short sound at its own volume and pitch (1 = as it is), each time a tiny bit different. */
-    public void playEffect(int slot, float gain, float pitch) {
+    public void playEffect(int slot, float gain, float pitch) { playEffect(slot, gain, pitch, 0f); }
+
+    /** The same, from a side: -1 = left, 1 = right. */
+    public void playEffect(int slot, float gain, float pitch, float side) {
         if (Gdx.audio == null || slot < 0 || slot >= soundPath.length) return;
-        if (!combatLoaded) {                                    // all at once, so that the first hit is not late
+        if (!combatLoaded && slot < SFX.RAIN) { // all at once, so that the first hit is not late
             combatLoaded = true;
             for (int i = SFX.HIT_LIGHT; i <= SFX.WARN; i++) effect(i);
         }
@@ -171,7 +195,7 @@ public class Sound {
         float loud = Math.min(1f, linearVolume() * gain);
         if (sound == null || loud <= 0f) return;
         lastStart[slot] = now;
-        sound.play(loud, Math.max(0.5f, Math.min(2f, pitch * (0.95f + (float) Math.random() * 0.1f))), 0f);
+        sound.play(loud, Math.max(0.5f, Math.min(2f, pitch * (0.95f + (float) Math.random() * 0.1f))), side);
     }
 
     private final long[] ambience = new long[soundPath.length]; // what is going round, 0 = nothing

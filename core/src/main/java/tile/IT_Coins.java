@@ -10,7 +10,7 @@ public class IT_Coins extends interactiveTile {
     public IT_Coins(GamePanel gp, int col, int row) {
         super(gp, col, row);
 
-        down1 = setup("/res/interactive/Coins", gp.tileSize, gp.tileSize);
+        down1 = setup("/res/Interactive/Coins", gp.tileSize, gp.tileSize);
     }
 
     public Color getParticleColor() { return new Color(255, 215, 0); }

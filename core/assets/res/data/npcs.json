@@ -8,7 +8,7 @@
       "withered_tree": ["The tree has fallen. The castle felt it."],
       "phantom": ["The Echo is silent. At last."]
     },
-    "sprite": "/res/npc/Alucard_walking-sheet",
+    "sprite": "/res/NPC/Alucard_walking-sheet",
     "speed": 1,
     "walkFrameCount": 6,
 
@@ -239,7 +239,8 @@
       "thanks": [
         "You found one... good.",
         "This should stop the bleeding.",
-        "Thank you. Here, take these 25 coins for the trouble."
+        "Thank you. Here, take these 25 coins for the trouble.",
+        "I will rest a moment, then I go home to the village. Come and see me there."
       ],
       "done": [
         "The bandage helped a lot.",
@@ -253,6 +254,47 @@
         "dialogue": "done",
         "stationary": true,
         "requiredQuestComplete": "sword_giver_bandage"
+      }
+    ]
+  },
+  "soldier_home": {
+    "name": "Soldier",
+    "greetings": ["You made it out!", "My arm is better. Look!"],
+    "reactions": {
+      "swing": ["Good form. Keep your wrist firm."],
+      "withered_tree": ["You felled that tree with my sword? Ha."]
+    },
+    "sprite": "/res/NPC/Tutorial_idle",
+    "idleSprite": "/res/NPC/Tutorial_idle",
+    "walkFramesPerRow": [12, 12, 12, 12],
+    "idleFramesPerRow": [12, 12, 12, 12],
+    "staticNPC": true,
+    "idleDirection": 2,
+    "idleAnimSpeed": 12,
+    "interactRange": 64,
+    "portrait": "/res/NPC/portraits/soldier.png",
+
+    "dialogues": {
+      "done": [
+        "Some nights I stand up and walk to a door that is not there.",
+        "Old habit, I think."
+      ],
+      "home": [
+        "There you are. I was not sure that cave would let you go.",
+        "I was a guard once. I stood in front of a door. A big one, red.",
+        "One night there was shouting behind it. Two voices. Then it was quiet.",
+        "And I... I did not open it.",
+        "Funny. I cannot remember whose door it was. Only that I should have.",
+        "Here. I saved this for somebody who deserves it."
+      ]
+    },
+
+    "states": [
+      {
+        "id": "met_again",
+        "dialogue": "done",
+        "stationary": true,
+        "requiredQuestComplete": "meet_hurt_soldier"
       }
     ]
   },
@@ -744,7 +786,7 @@
       "swing": ["Whoa! Both of you, stop that!"],
       "withered_tree": ["To the tree! *hic* To no more tree!"]
     },
-    "idleSprite": "/res/NPC/drunk",
+    "idleSprite": "/res/NPC/Drunk",
     "idleFramesPerRow": [4],
     "interactRange": 96,
     "staticNPC": true,
@@ -1230,6 +1272,19 @@
         "There is a fisher's house at the edge of the village. I find myself drawn to it, but I cannot bring myself to go.",
         "Would you go in my place? Perhaps you'll find something I cannot."
       ],
+      "portrait": [
+        "A portrait? In the cave?",
+        "...",
+        "A king, with a boy on each side of him. Yes. I know the one.",
+        "You want to know about the boy without a face.",
+        "......",
+        "No. Nobody here says that name. And you should not look for it.",
+        "Please. Do not ask me again."
+      ],
+      "after_chapel": [
+        "Since you gave it back to me, I dream of a court full of people. All of them look at me.",
+        "As if I had to say something, and did not."
+      ],
       "waiting_fisher": [
         "The fisher's house is East from the village gate. I'll be here when you return."
       ],
@@ -1382,7 +1437,7 @@
       },
       {
         "id": "waiting_a_familiar_weight",
-        "dialogue": "waiting_chapel",
+        "dialogue": "waiting_fisher",
         "stationary": true,
         "requiredQuestActive": "a_familiar_weight"
       },
@@ -1433,6 +1488,13 @@
         "dialogue": "waiting_brushstroke",
         "stationary": true,
         "requiredQuestActive": "face_the_truth"
+      },
+      {
+        "id": "portrait",
+        "dialogue": "portrait",
+        "stationary": true,
+        "requiredFragmentId": "frag_portrait",
+        "once": "asked_about_portrait"
       }
     ]
   }

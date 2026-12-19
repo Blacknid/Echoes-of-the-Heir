@@ -76,6 +76,7 @@ float vnoise(vec2 p) {
 const float LIGHT_EXCLUDE = 0.10;
 // Skip the sliver next to the fragment so a caster doesn't hard-shadow the ground at its own feet.
 const float FRAG_EXCLUDE = 0.03;
+const float STEP_PX = 14.0;
 
 // Soft visibility of `frag` from `lightPos`, in [0,1]. Marches the light→fragment segment through
 // the occluder mask. Two terms combine:
@@ -96,8 +97,11 @@ float visibility(vec2 lightPos, vec2 frag, float distNorm) {
     float soft = 0.0;
     float taken = 0.0;  // steps actually sampled (the loop skips the excluded head and tail)
     float hitT = 1.0;   // ray position of the first solid hit (1.0 = ray reached the fragment clean)
+    // A step about every STEP_PX is enough to meet every wall, so a short ray takes fewer of them. The number
+    // stays a fraction on purpose: whole numbers would draw rings where it changes.
+    float steps = clamp(length(frag - lightPos) / STEP_PX, 8.0, float(SHADOW_STEPS));
     for (int s = 1; s < SHADOW_STEPS; s++) {
-        float t = float(s) / float(SHADOW_STEPS);
+        float t = float(s) / steps;
         if (t < LIGHT_EXCLUDE) continue;
         if (t > 1.0 - FRAG_EXCLUDE) break;
         // The occluder texture is Linear-filtered; easing its edge alpha ROUNDS the silhouette —
@@ -184,7 +188,7 @@ void main() {
         f = clamp(f, 0.0, 1.1);
         // shadow attenuation (soft, distance-aware).
         float vis = 1.0;
-        if (u_shadows == 1) vis = visibility(u_lightPos[i], frag, d);
+        if (u_shadows == 1 && f > 0.015) vis = visibility(u_lightPos[i], frag, d);
         float contrib = f * u_lightIntensity[i] * vis;
         lit += contrib;
         // WARM CORE -> COOLER RIM: a hot gold heart bleeding to the light's base color, so every lamp

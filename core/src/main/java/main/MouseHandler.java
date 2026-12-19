@@ -125,7 +125,7 @@ public class MouseHandler implements InputProcessor {
 
     private void handleHover() {
         switch (gp.gameState) {
-            case GamePanel.titleState     -> hoverTitle();
+            case GamePanel.titleState     -> { if (!gp.ui.loading.covers() && !gp.ui.titleOpening()) hoverTitle(); }
             case GamePanel.levelUpState   -> hoverLevelUp();
             case GamePanel.gameOverState  -> hoverGameOver();
             case GamePanel.characterState -> hoverInventory();
@@ -190,6 +190,8 @@ public class MouseHandler implements InputProcessor {
     }
 
     private void clickTitle() {
+        if (gp.ui.loading.covers()) { gp.ui.loading.click(); return; }
+        if (gp.ui.titleOpening()) { gp.ui.skipTitleOpening(); return; }
         // Sub-screens that were keyboard-only (and therefore completely dead on Android touch):
         // server browser, add/direct-connect form, friends list.
         if (gp.ui.titleScreenState == 3) { clickMultiplayerBrowser(); return; }
@@ -213,9 +215,9 @@ public class MouseHandler implements InputProcessor {
             gp.ui.commandNum = i;
             gp.playSE(audio.SFX.MENU_SELECT);
             switch (i) {
-                case 0 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(10, 2, 1, 4, 3); }
-                case 1 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(6, 3, 3, 5, 2); }
-                case 2 -> { gp.keyH.startNewGame(); gp.player.setPlayerStats(8, 1, 2, 5, 5); }
+                case 0 -> gp.ui.newGame(() -> gp.player.setPlayerStats(10, 2, 1, 4, 3));
+                case 1 -> gp.ui.newGame(() -> gp.player.setPlayerStats(6, 3, 3, 5, 2));
+                case 2 -> gp.ui.newGame(() -> gp.player.setPlayerStats(8, 1, 2, 5, 5));
                 case 3 -> { gp.ui.titleScreenState = 0; gp.ui.commandNum = 0; }
             }
             return;
@@ -668,7 +670,7 @@ public class MouseHandler implements InputProcessor {
         return gp.ui.optionsMenu().sliderValueAt(rowIndex, gameX, gameY);
     }
 
-    // Apply a slider click/drag for music (row 4) or SFX (row 5).
+    // Apply a slider click/drag for music (row 4), SFX (row 5) or ambience (row 6).
     private void tryApplyVolumeSlider() {
         if (gp.ui.subState != 0) return;
         int music = sliderValueUnderMouse(4);
@@ -681,6 +683,12 @@ public class MouseHandler implements InputProcessor {
         if (se >= 0) {
             gp.ui.commandNum = 5;
             gp.audio.setSEVolume(se);
+            return;
+        }
+        int ambience = sliderValueUnderMouse(6);
+        if (ambience >= 0) {
+            gp.ui.commandNum = 6;
+            gp.audio.setAmbienceVolume(ambience);
         }
     }
 
@@ -766,8 +774,9 @@ public class MouseHandler implements InputProcessor {
                 // for every button/toggle/selector row (Full Screen, V-Sync, Controls, Back, etc).
                 int prevMusic = gp.audio.getMusicVolume();
                 int prevSE    = gp.audio.getSEVolume();
+                int prevAmbience = gp.audio.getAmbienceVolume();
                 tryApplyVolumeSlider();
-                if (gp.audio.getMusicVolume() != prevMusic || gp.audio.getSEVolume() != prevSE) return;
+                if (gp.audio.getMusicVolume() != prevMusic || gp.audio.getSEVolume() != prevSE || gp.audio.getAmbienceVolume() != prevAmbience) return;
                 int i = optionsItemUnderMouse();
                 if (i >= 0) {
                     gp.ui.commandNum = i;

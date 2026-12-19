@@ -358,13 +358,14 @@ public final class ShaderPipeline {
      * image. No-op-safe: caller should only use this when {@link #isBloomAvailable()} (grade ships with
      * the bloom shader group). u_warmth 0 = passthrough.
      */
-    public void renderGradedBlit(Texture sceneTex, float warmth) {
+    public void renderGradedBlit(Texture sceneTex, float warmth, float grey) {
         if (!bloomOk || sceneTex == null) return;
         Gdx.gl.glDisable(GL20.GL_BLEND);
         sceneTex.bind(0);
         gradeShader.bind();
         gradeShader.setUniformi("u_scene", 0);
         gradeShader.setUniformf("u_warmth", warmth);
+        gradeShader.setUniformf("u_grey", grey);
         fullscreenQuad.render(gradeShader, GL20.GL_TRIANGLES);
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
@@ -425,15 +426,6 @@ public final class ShaderPipeline {
         return null;
     }
 
-    /** The puddle shader, or null if this graphics card cannot run it. */
-    public static ShaderProgram puddle() {
-        ShaderProgram.pedantic = false;
-        ShaderProgram p = compile(ShaderSources.PUDDLE_VERT, ShaderSources.PUDDLE_VERT, "res/shaders/puddle.frag", ShaderSources.PUDDLE_FRAG);
-        if (p.isCompiled()) return p;
-        p.dispose();
-        return null;
-    }
-
     /**
      * Diagnostic: compile every BAKED-IN fallback source (including the MED/cheap light variant) against
      * the current GL context and return a human-readable per-variant report, with "FAIL" appearing in it
@@ -468,9 +460,6 @@ public final class ShaderPipeline {
         ShaderProgram beams = new ShaderProgram(ShaderSources.BEAMS_VERT, ShaderSources.BEAMS_FRAG);
         sb.append("  baked BEAMS: ").append(beams.isCompiled() ? "PASS" : "FAIL — " + beams.getLog()).append('\n');
         beams.dispose();
-        ShaderProgram puddle = new ShaderProgram(ShaderSources.PUDDLE_VERT, ShaderSources.PUDDLE_FRAG);
-        sb.append("  baked PUDDLE: ").append(puddle.isCompiled() ? "PASS" : "FAIL — " + puddle.getLog()).append('\n');
-        puddle.dispose();
         ShaderProgram flash = flash();
         sb.append("  baked FLASH: ").append(flash.isCompiled() ? "PASS" : "FAIL — " + flash.getLog()).append('\n');
         flash.dispose();

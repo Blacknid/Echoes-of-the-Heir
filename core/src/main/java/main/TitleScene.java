@@ -4,7 +4,7 @@ import environment.EnvironmentManager;
 
 /**
  * The world behind the title menu: the real village at dusk, with the camera slowly drifting along
- * the market. Nobody acts in it; only the scenery moves.
+ * the market.
  *
  * <p>It borrows the one shared world. Every way out of the title rebuilds that world first
  * ({@link GamePanel#resetSession()}), which calls {@link #stop()} through resetGame(true).
@@ -14,9 +14,10 @@ public final class TitleScene {
     // Change these to film another place.
     private static final String MAP = "canvas_village";
     private static final float CENTER_COL = 45f, CENTER_ROW = 30f; // middle of the shot
-    private static final float DRIFT_COLS = 7f;                    // how far it wanders to each side
-    private static final int   DRIFT_TICKS = 60 * 100;             // one full trip there and back
+    private static final float DRIFT_COLS = 2.5f;                  // how far it wanders to each side
+    private static final int   DRIFT_TICKS = 60 * 60;              // one full trip there and back
     private static final float DUSK = 0.42f;                       // 0 = day, 0.95 = darkest night
+    private static final String PARTICLES = "pollen, petals";
 
     private final GamePanel gp;
     private boolean live, failed;
@@ -35,8 +36,7 @@ public final class TitleScene {
             if (!live) return;
         }
         ticks++;
-        float x = CENTER_COL + DRIFT_COLS * (float) Math.sin(ticks * 2 * Math.PI / DRIFT_TICKS);
-        aim(x, CENTER_ROW);
+        aim(CENTER_COL + DRIFT_COLS * (float) Math.sin(ticks * 2 * Math.PI / DRIFT_TICKS), CENTER_ROW);
         gp.tickScenery();
     }
 
@@ -59,6 +59,7 @@ public final class TitleScene {
         gp.eManager.pinnedWeather = EnvironmentManager.WEATHER_CLEAR;
         gp.eManager.pinnedFilterAlpha = gp.eManager.filterAlpha = DUSK;
         gp.fireflyLayer.spawningEnabled = true;
+        gp.ambientParticles.set(PARTICLES);
         gp.cameraLocked = true;
         ticks = 0;
         aim(CENTER_COL, CENTER_ROW);

@@ -771,11 +771,13 @@ public class GdxRenderer {
         gfx.shader.ShaderPipeline pipe = shaderPipeline();
         if (pipe == null || !pipe.isAvailable()) return false;
         flush();
-        if (lightFbo == null || lightFboW != screenW || lightFboH != screenH) {
+        // Half the size: light has no fine detail, drawing it bigger smooths it, and the rays cost a quarter.
+        int maskW = Math.max(1, (screenW + 1) / 2), maskH = Math.max(1, (screenH + 1) / 2);
+        if (lightFbo == null || lightFboW != maskW || lightFboH != maskH) {
             if (lightFbo != null) lightFbo.dispose();
             lightFbo = new com.badlogic.gdx.graphics.glutils.FrameBuffer(
-                com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888, Math.max(1, screenW), Math.max(1, screenH), false);
-            lightFboW = screenW; lightFboH = screenH;
+                com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888, maskW, maskH, false);
+            lightFboW = maskW; lightFboH = maskH;
         }
         lightFbo.begin();
         Gdx.gl.glViewport(0, 0, lightFboW, lightFboH);
@@ -866,6 +868,9 @@ public class GdxRenderer {
     private boolean sceneCaptureActive = false;
     // Strength of the final color grade applied to the captured scene (0 = passthrough). Tunable.
     private float sceneGradeWarmth = 0.5f;
+    private float sceneGradeGrey;
+    /** 0..1, how much of the color is taken out of the picture. */
+    public void setGradeGrey(float grey) { sceneGradeGrey = grey; }
     public void setGradeWarmth(float w) { sceneGradeWarmth = w < 0 ? 0 : (w > 1 ? 1 : w); }
     // Per-sprite rim-light strength (0 = off). Added between grade and bloom.
     private float rimStrength = 0.22f;
@@ -915,7 +920,7 @@ public class GdxRenderer {
             // whole frame reads as one graded image, then add per-sprite rim light, then bloom on top (so
             // rims and lights bloom together).
             Gdx.gl.glViewport(worldVpX, worldVpY, worldVpW, worldVpH);
-            pipe.renderGradedBlit(sceneFbo.getColorBufferTexture(), sceneGradeWarmth);
+            pipe.renderGradedBlit(sceneFbo.getColorBufferTexture(), sceneGradeWarmth, sceneGradeGrey);
             if (rimStrength > 0f && occluderTexture() != null && !gfx.shader.LightDebug.noRim) {
                 pipe.renderRim(sceneFbo.getColorBufferTexture(), occluderTexture(), rimStrength);
             }

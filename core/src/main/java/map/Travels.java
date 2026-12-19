@@ -73,6 +73,12 @@ public class Travels {
 
     // ── Saving ───────────────────────────────────────────────────────────────
 
+    /** Has the player ever been on this map? */
+    public boolean visited(String map) {
+        for (String s : saveMaps()) if (s.startsWith(map + ":") || s.equals(map)) return true;
+        return false;
+    }
+
     public List<String> saveMaps() {
         List<String> out = new ArrayList<>();
         maps.forEach((id, s) -> out.add(id + ":" + s.cols + ":" + s.rows + ":" + Base64.getEncoder().encodeToString(s.tiles.toByteArray())));

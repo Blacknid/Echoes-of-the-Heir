@@ -33,7 +33,7 @@ final class CombatFx {
             FLAME_TIP = new Color(214, 62, 38), FLAME = new Color(250, 140, 44), FLAME_CORE = new Color(255, 226, 120);
     static final double HALF_ARC = Math.toRadians(70), HALF_ARC_HEAVY = Math.toRadians(85);
 
-    private static final class Spark {
+    private static final class Spark { boolean drawn;
         int x, y, age;
         boolean heavy, ring;
         Color color;
@@ -149,8 +149,68 @@ final class CombatFx {
     void drawOver(GdxRenderer g2) {
         int px = pixel();
         int camX = gp.getCamWorldX() - player.screenX, camY = gp.getCamWorldY() - player.screenY;
-        for (Entity m : gp.monster) if (m != null && m.burnTicks > 0 && m.alive && !m.dying) drawFlames(g2, m, camX, camY, px);
-        if (player.shadowIsThere()) drawShadow(g2, camX, camY, px);
+        drawCutRest(g2, player.getCenterX() - camX, player.worldY - camY + gp.tileSize, px);
+        for (Spark s : sparks) {
+            if (!s.drawn) drawSpark(g2, s, s.x - camX, s.y - camY, px);
+            s.drawn = false;
+        }
+        g2.setAlpha(1f);
+    }
+
+    /** Draw the sparks that a thing with its foot here is about to cover, so that it does. */
+    void drawSparksBehind(GdxRenderer g2, int x, int y, int w, int h, int foot) {
+        int feet = player.worldY + gp.tileSize; // what the player hits from in front of a tree is in front of it, too
+        for (Spark s : sparks) {
+            if (s.drawn || foot <= Math.max(feet, s.y + gp.tileSize / 2) || !inside(s.x, s.y, x, y, w, h)) continue;
+            drawSpark(g2, s, s.x - gp.getCamWorldX() + player.screenX, s.y - gp.getCamWorldY() + player.screenY, pixel());
+            s.drawn = true;
+        }
+    }
+
+    /** The fire on a monster, right after the monster itself. */
+    void drawFire(GdxRenderer g2, Entity m) {
+        if (m.burnTicks > 0 && m.alive && !m.dying) drawFlames(g2, m, gp.getCamWorldX() - player.screenX, gp.getCamWorldY() - player.screenY, pixel());
+    }
+
+    void drawShadow(GdxRenderer g2) {
+        if (player.shadowIsThere()) drawShadow(g2, gp.getCamWorldX() - player.screenX, gp.getCamWorldY() - player.screenY, pixel());
+        g2.setAlpha(1f);
+    }
+
+    /** Whether a thing covering this part of the world would cover some of the swing or of who swings. */
+    boolean swingReaches(int x, int y, int w, int h) {
+        int px = pixel(), cx = player.getCenterX(), cy = player.worldY + gp.tileSize / 2;
+        if (player.isCutting()) {
+            int fromX = player.cutFromX() + gp.tileSize / 2, fromY = player.cutFromY() + gp.tileSize / 2;
+            int toX = cx + (int) (Math.cos(player.swingAngle()) * 30 * px), toY = cy + (int) (Math.sin(player.swingAngle()) * 30 * px);
+            for (int i = 0; i <= 12; i++) if (inside(fromX + (toX - fromX) * i / 12, fromY + (toY - fromY) * i / 12, x, y, w, h)) return true;
+            return false;
+        }
+        boolean round = player.isSpinning() || !player.attacking;
+        return arcReaches(cx, cy, player.swingAngle(), round, player.attacking ? (player.isSpinning() ? player.spinReach() : 46 * player.swingReach() / 100.0) : CHARGE_RADIUS, px, x, y, w, h);
+    }
+
+    /** The same for the shadow. */
+    boolean shadowReaches(int x, int y, int w, int h) {
+        return arcReaches(player.shadowX() + gp.tileSize / 2, player.shadowY() + gp.tileSize / 2, player.shadowAngle(), player.shadowSpins(), 50, pixel(), x, y, w, h);
+    }
+
+    private static boolean arcReaches(int cx, int cy, double aim, boolean round, double reach, int px, int x, int y, int w, int h) {
+        if (inside(cx, cy, x, y, w, h)) return true;
+        double half = round ? Math.PI : HALF_ARC_HEAVY;
+        for (int i = 0; i <= 16; i++) for (int ring = 1; ring <= 3; ring++) {
+            double a = aim - half + 2 * half * i / 16, r = reach * ring / 3 * px;
+            if (inside(cx + (int) (Math.cos(a) * r), cy + (int) (Math.sin(a) * r), x, y, w, h)) return true;
+        }
+        return false;
+    }
+
+    private static boolean inside(int px, int py, int x, int y, int w, int h) { return px >= x && py >= y && px < x + w && py < y + h; }
+
+    /** The sword in the hand and what it leaves in the air: over friend and foe, but under a tree in front of them. */
+    void drawSwing(GdxRenderer g2) {
+        int px = pixel();
+        int camX = gp.getCamWorldX() - player.screenX, camY = gp.getCamWorldY() - player.screenY;
         float t = player.swingPosition();
         if (player.chargePosition() > 0f) drawCharge(g2, player.getCenterX() - camX, player.getCenterY() - camY, px);
         if (player.isCutting() && readPicture()) {
@@ -174,7 +234,6 @@ final class CombatFx {
             double reach = 8 - 4 * Math.min(0, Math.sin(angle));
             drawSword(g2, cx + (int) Math.round(Math.cos(angle) * reach) * px, cy + (int) Math.round(Math.sin(angle) * reach + 2) * px, angle, 0);
         }
-        for (Spark s : sparks) drawSpark(g2, s, s.x - camX, s.y - camY, px);
         g2.setAlpha(1f);
     }
 
@@ -229,6 +288,23 @@ final class CombatFx {
             }
         }
         streak.texture.draw(on, 0, 0);
+    }
+
+    private static final int REST_W = 16;
+
+    /** A little bar under the feet that fills while the cut rests, and blinks when it is there again. */
+    private void drawCutRest(GdxRenderer g2, int x, int y, int px) {
+        float rest = player.cutRest();
+        if (rest < 0f || player.isCutting()) return;
+        boolean ready = rest >= 1f;
+        if (ready && (int) (rest - 1f) / 6 % 2 == 0) return;
+        x = Math.floorDiv(x, px) * px - REST_W / 2 * px;
+        y = Math.floorDiv(y, px) * px + px;
+        g2.setAlpha(1f);
+        g2.setColor(INK);
+        g2.fillRect(x, y, REST_W * px, 4 * px);
+        g2.setColor(ready ? Color.WHITE : light);
+        g2.fillRect(x + px, y + px, (ready ? REST_W - 2 : Math.round((REST_W - 2) * rest)) * px, 2 * px);
     }
 
     /** A circle of pixels that closes while the attack is held, and specks that are drawn in. */
@@ -372,8 +448,18 @@ final class CombatFx {
     private int pixel() { return Math.max(1, (int) Math.round(gp.scale)); }
 
     /** Take over the equipped weapon's picture. False if there is nothing to show. */
-    private boolean readPicture() {
-        Sprite now = player.currentWeapon == null ? null : player.currentWeapon.down1;
+    /** This weapon on the back of somebody who walks to the right, {@code px} screen pixels for each art pixel. */
+    void drawOnBack(GdxRenderer g2, Entity weapon, int centerX, int centerY, int px) {
+        if (!readPicture(weapon)) return;
+        int i = Math.round(105 / 360f * DIRECTIONS), size = SWORD_SIZE * px;
+        if (swords[1][i] == null) swords[1][i] = turned(2 * Math.PI * i / DIRECTIONS, BACK_SCALE);
+        g2.drawImage(swords[1][i], centerX - 4 * px - size / 2, centerY - 9 * px - size / 2, size, size);
+    }
+
+    private boolean readPicture() { return readPicture(player.currentWeapon); }
+
+    private boolean readPicture(Entity weapon) {
+        Sprite now = weapon == null ? null : weapon.down1;
         if (now == null || now.isHeadless()) return false;
         if (now == picture) return true;
         picture = now;

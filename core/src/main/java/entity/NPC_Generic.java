@@ -52,7 +52,13 @@ public class NPC_Generic extends Entity {
         public int    requiredLevel         = -1;   // nivel minim al jucatorului (-1 = ignora)
         public String npcNotMet             = null; // conditie: NPC-ul cu acest objectId NU e inca in gp.metNPCs
         public boolean marksNpcMet          = false; // cand dialogul se termina, adauga npc.objectId in gp.metNPCs
+        public String requiredFragmentId    = null;  // a memory the player must have
+        public String once                  = null;  // a mark (see EventHandler.mark): the state is over once its dialogue was heard
     }
+
+    /** Somebody who is at x,y only after one quest is done and until another one is (either may be empty); see EventHandler. */
+    public record Visit(int x, int y, String afterQuest, String untilQuest) { }
+    public Visit visit;
 
     /** Lista ordonata de stari de activitate. Indexul 0 = implicit/fallback, ultima potrivire castiga. */
     public final java.util.ArrayList<NPCActivityState> activityStates = new java.util.ArrayList<>();
@@ -339,6 +345,9 @@ public class NPC_Generic extends Entity {
                 return false;
             }
         }
+        if (state.requiredFragmentId != null && !state.requiredFragmentId.isBlank()
+                && (gp.memoryJournal == null || !gp.memoryJournal.has(state.requiredFragmentId))) return false;
+        if (state.once != null && !state.once.isBlank() && gp.eHandler.isMarked(state.once)) return false;
         if (state.npcNotMet != null && !state.npcNotMet.isBlank()) {
             if (gp.metNPCs.contains(state.npcNotMet)) return false;
         }
@@ -436,6 +445,7 @@ public class NPC_Generic extends Entity {
                 return;
             }
             startDialogue(this, walkToDialogueSet);
+            if (activeState != null && activeState.once != null) gp.eHandler.mark(activeState.once);
             return;
         }
 

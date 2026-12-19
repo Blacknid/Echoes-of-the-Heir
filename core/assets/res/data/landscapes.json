@@ -1,0 +1,104 @@
+{
+  "maps": {
+    "awakening_cave": "awakening",
+    "awakening_cave_rework": "awakening"
+  },
+  "places": {
+    "village": {
+      "sky": ["#5fa6cf", "#78b8d8", "#97cbdf", "#b9dde2", "#d9eadb", "#efeecb"],
+      "clouds": "#f4f6ee",
+      "hills": [
+        {"color": "#bad5c9", "height": 89, "speed": 0.03, "foot": -22, "wave": 135},
+        {"color": "#93bcb4", "height": 62, "speed": 0.06, "foot": -20, "wave": 90},
+        {"color": "#74a886", "height": 40, "speed": 0.14, "foot": -14, "wave": 60}
+      ],
+      "ground": ["#a6c455", "#8fb548", "#7aa23f"],
+      "road": ["#c98a4a", "#b5763c", "#d79a58"],
+      "air": [
+        {"n": 16, "colors": ["#ffafc8", "#ffe1eb"], "x": -14, "y": 9, "size": [2, 1], "sway": 8},
+        {"n": 14, "colors": ["#fffccd"], "x": -5, "y": -3, "size": [1, 1], "sway": 5}
+      ],
+      "light": "#fff0c0",
+      "glow": 0
+    },
+    "awakening": {
+      "sky": ["#0a0e1c", "#0d1426", "#101b30", "#13233a", "#172c42", "#1b3548"],
+      "hills": [
+        {"color": "#172b3e", "height": 133, "speed": 0.03, "foot": -18, "wave": 69},
+        {"color": "#16293a", "height": 92, "speed": 0.07, "foot": -16, "wave": 46},
+        {"color": "#122230", "height": 60, "speed": 0.16, "foot": -12, "wave": 34},
+        {"color": "#0c1522", "height": 40, "speed": 0.16, "foot": 0, "wave": 30, "down": true}
+      ],
+      "ground": ["#2b3444", "#232b3a", "#1c2331"],
+      "road": ["#39445a", "#323c50", "#465269"],
+      "air": [
+        {"n": 34, "colors": ["#5aebd7", "#78c8ff", "#b97dff"], "x": -5, "y": -6, "size": [1, 1], "sway": 8, "blink": true},
+        {"n": 8, "colors": ["#5aebd7"], "x": -5, "y": -4, "size": [2, 2], "sway": 6, "blink": true}
+      ],
+      "light": "#8fe8ff",
+      "glow": 0.05
+    },
+    "cave": {
+      "sky": ["#0b0a10", "#110f17", "#17141d", "#1e1922", "#251f27", "#2b242a"],
+      "hills": [
+        {"color": "#251e26", "height": 139, "speed": 0.03, "foot": -18, "wave": 60},
+        {"color": "#241d24", "height": 96, "speed": 0.07, "foot": -16, "wave": 40},
+        {"color": "#1c161c", "height": 62, "speed": 0.16, "foot": -12, "wave": 30},
+        {"color": "#120e13", "height": 46, "speed": 0.16, "foot": 0, "wave": 24, "down": true}
+      ],
+      "ground": ["#4a3b36", "#3f322f", "#342928"],
+      "road": ["#5a4740", "#50403a", "#6a544a"],
+      "air": [
+        {"n": 26, "colors": ["#fff0d2", "#c8b490"], "x": -4, "y": 2, "size": [1, 1], "sway": 5, "blink": true}
+      ],
+      "light": "#ffbe6e",
+      "glow": 0.06
+    },
+    "woods": {
+      "sky": ["#0c1430", "#111b3c", "#172548", "#1f3156", "#294064", "#34506f"],
+      "moon": "#dfe8f4",
+      "hills": [
+        {"color": "#253b5b", "height": 101, "speed": 0.03, "foot": -20, "wave": 105},
+        {"color": "#20354f", "height": 70, "speed": 0.06, "foot": -18, "wave": 70},
+        {"color": "#1a2d42", "height": 46, "speed": 0.14, "foot": -13, "wave": 44}
+      ],
+      "ground": ["#2f5550", "#284a48", "#213f40"],
+      "road": ["#3c5c54", "#345149", "#476a60"],
+      "air": [
+        {"n": 18, "colors": ["#bec8e1", "#7d87a5"], "x": -12, "y": 13, "size": [2, 1], "sway": 7},
+        {"n": 9, "colors": ["#ffe68c", "#d8f08c"], "x": -4, "y": -2, "size": [2, 2], "sway": 12, "blink": true}
+      ],
+      "light": "#ffd890",
+      "glow": 0.05
+    },
+    "lake": {
+      "sky": ["#27403f", "#30504c", "#3b6058", "#4a7264", "#5c8570", "#70977c"],
+      "hills": [
+        {"color": "#547c6c", "height": 63, "speed": 0.03, "foot": -46, "wave": 120},
+        {"color": "#4a7266", "height": 44, "speed": 0.05, "foot": -44, "wave": 80},
+        {"color": "#3b6056", "height": 26, "speed": 0.1, "foot": -42, "wave": 50}
+      ],
+      "water": {"top": -44, "foot": -12, "colors": ["#2f6a66", "#28605e", "#215554"], "glint": "#8ac4b0"},
+      "ground": ["#6b8a3f", "#5c7a38", "#4d6a33"],
+      "road": ["#6f6a3a", "#625d33", "#7f7a46"],
+      "air": [
+        {"n": 46, "colors": ["#b4d7d7"], "x": -60, "y": 230, "size": [1, 5], "sway": 0, "alpha": 0.5},
+        {"n": 7, "colors": ["#cde6e1"], "x": -5, "y": 0, "size": [54, 4], "sway": 4, "alpha": 0.1}
+      ],
+      "light": "#e6ffd8",
+      "glow": 0.03
+    },
+    "dungeon": {
+      "sky": ["#14121c", "#14121c"],
+      "wall": {"stone": ["#2e2c3c", "#343244", "#292736"], "gap": "#1a1824", "speed": 0.55},
+      "hills": [],
+      "ground": ["#5a6076", "#4e5368", "#434859"],
+      "road": ["#656b82", "#5a6076", "#727890"],
+      "air": [
+        {"n": 22, "colors": ["#ff963c", "#ff5f32"], "x": -6, "y": -18, "size": [1, 1], "sway": 9, "blink": true}
+      ],
+      "light": "#ffaa50",
+      "glow": 0.07
+    }
+  }
+}

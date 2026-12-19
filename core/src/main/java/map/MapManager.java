@@ -274,7 +274,7 @@ public class MapManager {
     }
 
     /** True if the player's solidArea would not overlap map collision when spawned at (col, row). */
-    private boolean isSpawnTileClear(int col, int row) {
+    boolean isSpawnTileClear(int col, int row) {
         if (col < 0 || row < 0
             || col >= gp.tileM.currentMapCols || row >= gp.tileM.currentMapRows) {
             return false;
@@ -372,6 +372,7 @@ public class MapManager {
         }
 
         gp.aSetter.loadEventsFromTMX();
+        if (!loadingGame) gp.eHandler.arrivedFrom(previousMapId);
 
         if (nextSpawnId != null && !nextSpawnId.isEmpty()) {
             int[] sp = gp.eHandler.getNamedSpawnPoint(nextSpawnId);
@@ -542,6 +543,7 @@ public class MapManager {
             retrySpawnRow = -1;
         }
 
+        if (!restart) gp.eHandler.reset(); // or every event of the map would be there twice
         gp.player.restoreLifeAndMana();
         gp.aSetter.setObject();
         gp.aSetter.setInteractiveTile();

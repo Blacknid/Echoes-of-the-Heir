@@ -263,14 +263,8 @@ public class Lightning {
      * dark dialogue like the sword-tutorial NPC, the light doesn't track the player/NPC through the
      * zoom-in).
      */
-    private float dlgX(float sx) {
-        float x = sx + gp.dlgPanX;
-        return gp.dlgZoom != 1f ? gp.screenWidth / 2f + (x - gp.screenWidth / 2f) * gp.dlgZoom : x;
-    }
-    private float dlgY(float sy) {
-        float y = sy + gp.dlgPanY;
-        return gp.dlgZoom != 1f ? gp.screenHeight / 2f + (y - gp.screenHeight / 2f) * gp.dlgZoom : y;
-    }
+    private float dlgX(float sx) { return gp.dlgX(sx); }
+    private float dlgY(float sy) { return gp.dlgY(sy); }
     private int dlgRad(float rad) {
         return Math.round(gp.dlgZoom != 1f ? rad * gp.dlgZoom : rad);
     }
@@ -835,11 +829,7 @@ public class Lightning {
         // at its PRE-zoom position while the light shadowing it now correctly tracks the zoom (see
         // drawLight/addShaderLight's dlgX/dlgY), so shadows tear away from their casters / stay pinned
         // to the screen during a zoomed-in dialogue — the same family of bug as the light position one.
-        boolean dlgCamActive = gp.dlgZoom != 1f || gp.dlgPanX != 0f || gp.dlgPanY != 0f;
-        if (dlgCamActive) {
-            g2.translate(gp.dlgPanX, gp.dlgPanY);
-            g2.setWorldZoom(gp.dlgZoom, gp.screenWidth / 2f, gp.screenHeight / 2f);
-        }
+        gp.beginDialogueCamera(g2);
         // SCENERY SILHOUETTES: the walls / trees / rocks / props drawn as depth-sorted tiles are the
         // actual "things around", they cast shadows from their TEXTURES (the sprite's own alpha),
         // not from hitboxes. Flat background floor tiles are the ground the shadows land on, so they
@@ -861,10 +851,7 @@ public class Lightning {
                 if (it != null && it.castsShadow()) drawOccluderIfVisible(g2, it, gp.tileSize * 4);
             }
         }
-        if (dlgCamActive) {
-            g2.clearWorldZoom();
-            g2.translate(-gp.dlgPanX, -gp.dlgPanY);
-        }
+        gp.endDialogueCamera(g2);
         g2.endOccluderMask();
     }
 
@@ -1085,6 +1072,7 @@ public class Lightning {
         // Colored lights (ambient glow, no shadow casting)
         // These ADD colored light on top of the composited scene (a colored torch/crystal glow), so
         // they stay additive on the default framebuffer.
+        gp.beginDialogueCamera(g2);
         g2.setBlendMode(GdxRenderer.BLEND_ADDITIVE);
         if (lightCount > 0 && currentMaxDarkness > 0.05f) {
             for (int i = 0; i < lightCount; i++) {
@@ -1110,5 +1098,6 @@ public class Lightning {
         // Reflective tile highlights (normal blend)
         drawReflectiveHighlights(g2, currentMaxDarkness,
                 playerWorldX, playerWorldY, playerScreenX, playerScreenY);
+        gp.endDialogueCamera(g2);
     }
 }
