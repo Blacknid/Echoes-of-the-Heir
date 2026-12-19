@@ -1249,6 +1249,8 @@ public class BOSS_WitheredTree extends Entity {
         }
     }
 
+    private int deathDrawn = -1;
+
     private void drawDeathSequence(GdxRenderer g2, int screenX, int screenY, int drawSize) {
         int px = Math.max(1, (int) Math.round(gp.scale));
         // Shivers, by whole pixels, while it falls apart.
@@ -1256,7 +1258,9 @@ public class BOSS_WitheredTree extends Entity {
             int by = dyingCounter < 25 ? 2 : 1;
             screenX += (dyingCounter / 2 % 2 == 0 ? by : -by) * px;
         }
-        if (dyingCounter % 3 == 0 && dyingCounter < dyingBlinkTicks) {
+        boolean steps = dyingCounter != deathDrawn;
+        deathDrawn = dyingCounter;
+        if (steps && dyingCounter % 3 == 0 && dyingCounter < dyingBlinkTicks) {
             for (int i = 0; i < (dyingCounter < 30 ? 1 : 4); i++) {
                 Particle p = gp.particlePool.get();
                 Color c = dyingCounter >= 30 && rng.nextInt(3) == 0 ? PHASE3_SPARK : rng.nextBoolean() ? LEAF_PARTICLE : ROOT_COLOR;
@@ -1264,8 +1268,8 @@ public class BOSS_WitheredTree extends Entity {
                 gp.particleList.add(p);
             }
         }
-        if (dyingCounter == 30) gp.screenShake.shakeHeavy();
-        if (dyingCounter == 42) gp.screenShake.shakeMedium();
+        if (steps && dyingCounter == 30) gp.screenShake.shakeHeavy();
+        if (steps && dyingCounter == 42) gp.screenShake.shakeMedium();
 
         dyingAnimation(g2);
 

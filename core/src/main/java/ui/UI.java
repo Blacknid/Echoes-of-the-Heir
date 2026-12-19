@@ -62,7 +62,6 @@ public class UI {
     // Per-window themes, main / shadow / highlight / 2nd-highlight, as hex codes.
     private static final PixelUi.Theme WOOD = PixelUi.WOOD;
     private static final PanelTheme THEME_DEFAULT   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
-    private static final PanelTheme THEME_JOURNAL   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     private static final PanelTheme THEME_OPTIONS   = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     private static final PanelTheme THEME_CHARACTER = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     private static final PanelTheme THEME_INVENTORY = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
@@ -672,6 +671,7 @@ public class UI {
         npcHints = new NpcHints(gp);
         character = new PixelCharacter(gp);
         dialogueBox = new PixelDialogue(gp);
+        journalScreen = new PixelJournal(gp);
         title = new PixelTitle(gp);
         loading = new LoadingScreen(gp);
         earlyFetch = new data.EarlyFetch(gp);
@@ -826,7 +826,7 @@ public class UI {
         }
 
         if ( gp.gameState == GamePanel.journalState ) {
-            drawJournalScreen();
+            journalScreen.draw(g2);
         }
 
         if ( gp.gameState == GamePanel.shopState ) {
@@ -1021,6 +1021,8 @@ public class UI {
         hud.pockets(g2, gp.gameState != GamePanel.playState);
 
         if (gp.teleportation) hud.blink(g2, readiness(gp.keyH.teleportCooldown, gp.player.getTeleportCooldownMax()));
+
+        drawSkillPoints();
 
         int row = 0;
         if (gp.player.overdriveUnlocked)
@@ -1730,106 +1732,11 @@ public class UI {
     /** Index of the answer under the mouse, or -1. */
     public int dialogueAnswerAt(int px, int py) { return dialogueBox.answerAt(px, py); }
 
-    public int journalScroll = 0;
     public int journalSelectedIndex = 0;
+    private final PixelJournal journalScreen;
 
-    public void drawJournalScreen() {
-
-        data.MemoryJournal journal = gp.memoryJournal;
-        if (journal == null) return;
-
-        g2.setColor(cachedColor(15, 10, 5, 230));
-        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-
-        g2.setFont(cachedFont(Font.BOLD, 32F));
-        g2.setColor(WOOD.gold());
-        String title = "Memory Journal";
-        g2.drawString(title, getXforCenteredText(title), 50);
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        g2.setColor(WOOD.dim());
-        String counter = journal.getCount() + " / " + journal.getTotal() + " Memories";
-        g2.drawString(counter, getXforCenteredText(counter), 78);
-
-        java.util.List<data.MemoryJournal.MemoryFragment> allFragments = journal.getAllSorted();
-        if (allFragments.isEmpty()) {
-            g2.setFont(cachedFont(Font.PLAIN, 16F));
-            g2.setColor(WOOD.dim());
-            String emptyMsg = "No memories collected yet...";
-            g2.drawString(emptyMsg, getXforCenteredText(emptyMsg), gp.screenHeight / 2);
-            return;
-        }
-
-        int panelX = gp.tileSize;
-        int panelY = 100;
-        int panelW = gp.screenWidth / 3;
-        int panelH = gp.screenHeight - 140;
-        drawSubWindow(panelX, panelY, panelW, panelH, THEME_JOURNAL);
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        int listX = panelX + 20;
-        int listY = panelY + 30;
-        int lineH = 28;
-
-        int maxVisible = (panelH - 40) / lineH;
-        if (journalSelectedIndex < journalScroll) journalScroll = journalSelectedIndex;
-        if (journalSelectedIndex >= journalScroll + maxVisible) journalScroll = journalSelectedIndex - maxVisible + 1;
-
-        for (int i = journalScroll; i < allFragments.size() && i < journalScroll + maxVisible; i++) {
-            data.MemoryJournal.MemoryFragment f = allFragments.get(i);
-
-            if (i == journalSelectedIndex) {
-                g2.setColor(WOOD.gold());
-                g2.fillTriangle(gfx.GdxRenderer.TriangleDir.RIGHT, listX - 14, listY - 10, 8, 12);
-            }
-
-            if (f.collected) {
-                g2.setColor(i == journalSelectedIndex ? WOOD.gold() : WOOD.text());
-                g2.drawString(f.name, listX, listY);
-            } else {
-                g2.setColor(WOOD.dim());
-                g2.drawString("??? (" + f.source.replace('_', ' ') + ")", listX, listY);
-            }
-            listY += lineH;
-        }
-
-        int rightX = panelX + panelW + gp.tileSize / 2;
-        int rightY = panelY;
-        int rightW = gp.screenWidth - rightX - gp.tileSize;
-        int rightH = panelH;
-        drawSubWindow(rightX, rightY, rightW, rightH, THEME_JOURNAL);
-
-        if (journalSelectedIndex >= 0 && journalSelectedIndex < allFragments.size()) {
-            data.MemoryJournal.MemoryFragment selected = allFragments.get(journalSelectedIndex);
-
-            if (selected.collected && selected.text != null) {
-                g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(WOOD.gold());
-                g2.drawString(selected.name, rightX + 20, rightY + 35);
-
-                g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(WOOD.dim());
-                g2.drawString("Source: " + selected.source, rightX + 20, rightY + 55);
-
-                g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(WOOD.text());
-                int textY = rightY + 85;
-                for (String line : selected.text) {
-                    if (line == null) continue;
-                    g2.drawString(line, rightX + 20, textY);
-                    textY += 28;
-                }
-            } else {
-                g2.setFont(cachedFont(Font.PLAIN, 16F));
-                g2.setColor(WOOD.dim());
-                g2.drawString("This memory has not been found yet.", rightX + 20, rightY + 60);
-            }
-        }
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        g2.setColor(WOOD.dim());
-        g2.drawString("W/S: Choose   J: Close", panelX + 20, gp.screenHeight - 20);
-    }
+    /** The memory under the mouse, or -1. */
+    public int journalRowAt(int px, int py) { return journalScreen.at(px, py); }
 
     /**
  * The Game Over menu (Retry / Quit). Actions live here, the single source of truth, so
@@ -3095,35 +3002,18 @@ public class UI {
     }
 
     public void drawLevelUpBanner() {
-        if (gp.player.levelUpBannerTimer <= 0 || gp.player.levelUpBannerText == null || gp.player.levelUpBannerText.isEmpty()) {
-            return;
-        }
+        entity.Player me = gp.player;
+        int left = me.levelUpBannerTimer;
+        if (left <= 0) return;
+        hud.levelUp(g2, Math.round(gp.dlgX(me.getCenterX() - gp.getCamWorldX() + me.screenX)), Math.round(gp.dlgY(me.worldY - gp.getCamWorldY() + me.screenY)),
+                me.level, me.levelUpBannerText, entity.Player.LEVEL_UP_SHOWS - left, left);
+    }
 
-        int t = gp.player.levelUpBannerTimer;
-        float in = Math.min(1f, (180 - t) / 24f);
-        float out = Math.min(1f, t / 24f);
-        float alphaScale = Math.min(in, out);
-        if (t > 156) alphaScale = in;
-        if (t < 24) alphaScale = out;
-
-        int y = gp.screenHeight / 2 - gp.tileSize * 2;
-        int panelW = 420;
-        int panelH = 56;
-        int x = gp.screenWidth / 2 - panelW / 2;
-
-        g2.setAlpha(alphaScale);
-        drawSubWindow(x, y, panelW, panelH);
-        g2.setAlpha(1f);
-
-        g2.setFont(cachedFont(Font.BOLD, 28f));
-        String txt = gp.player.levelUpBannerText;
-        int tw = cachedFM().stringWidth(txt);
-        int tx = gp.screenWidth / 2 - tw / 2;
-
-        g2.setColor(cachedColor(0, 0, 0, (int)(160 * alphaScale)));
-        g2.drawString(txt, tx + 2, y + 37);
-        g2.setColor(cachedColor(255, 230, 130, (int)(255 * alphaScale)));
-        g2.drawString(txt, tx, y + 35);
+    /** A small sign as long as a skill can be learned; not before the first level, there are other things to find out then. */
+    private void drawSkillPoints() {
+        if (gp.gameState != GamePanel.playState || gp.player.level < 2 || !gp.player.skillTree.canUnlockAny(gp.player)) return;
+        String key = gp.keyHints == null || gp.keyHints.touch() ? null : gp.keyHints.key(main.input.InputBindings.SKILL_TREE);
+        hud.skillPoints(g2, key, gp.player.skillPoints, gp.teleportation, gp.player.levelUpBannerTimer / 12 % 2 == 1);
     }
 
     public void drawSkillTreeScreen() {

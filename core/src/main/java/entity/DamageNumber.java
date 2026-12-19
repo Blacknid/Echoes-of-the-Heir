@@ -21,8 +21,8 @@ public class DamageNumber extends Entity implements Poolable {
     private int maxLife;
     private float riseSpeed;
 
-    private static final Font FONT_DAMAGE = new Font("Arial", Font.BOLD, 16);
-    private static final Font FONT_CRIT = new Font("Arial", Font.BOLD, 22);
+    private static Font small, large;                           // sizes at which a pixel of the letters is one of the world
+    private static final Color INK = new Color(30, 18, 24);
 
     private boolean critical;
 
@@ -69,17 +69,23 @@ public class DamageNumber extends Entity implements Poolable {
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;
         int screenY = (int) floatY - gp.getCamWorldY() + gp.player.screenY;
 
-        changeAlpha(g2, alpha);
-
-        Font font = critical ? FONT_CRIT : FONT_DAMAGE;
-        g2.setFont(font);
-
-        g2.setColor(new Color(0, 0, 0, (int)(alpha * 180)));
-        g2.drawString(text, screenX + 1, screenY + 1);
-
-        g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), (int)(alpha * 255)));
-        g2.drawString(text, screenX, screenY);
-
+        int px = Bits.pixel(gp);
+        if (small == null || small.getSize() != 16 * px) {
+            small = new Font(ui.PixelUi.FACE, Font.PLAIN, 16 * px);
+            large = new Font(ui.PixelUi.FACE, Font.PLAIN, 32 * px);
+        }
+        // A hard blow jumps in at twice the size.
+        boolean big = critical && maxLife - life < 9;
+        g2.setFont(big ? large : small);
+        int x = screenX + gp.tileSize / 4 - g2.getFontMetrics().stringWidth(text) / 2;
+        x = Math.floorDiv(x, px) * px;
+        screenY = Math.floorDiv(screenY, px) * px;
+        int edge = big ? 2 * px : px;
+        changeAlpha(g2, (float) Math.ceil(alpha * 4f) / 4f);
+        g2.setColor(INK);
+        for (int i = 0; i < 4; i++) g2.drawString(text, x + (i == 0 ? -edge : i == 1 ? edge : 0), screenY + (i == 2 ? -edge : i == 3 ? edge : 0));
+        g2.setColor(critical && life / 3 % 2 == 0 ? Color.WHITE : color);
+        g2.drawString(text, x, screenY);
         changeAlpha(g2, 1f);
     }
 

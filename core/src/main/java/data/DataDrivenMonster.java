@@ -69,6 +69,7 @@ public class DataDrivenMonster extends Entity {
         this.projectile = template.projectile;
         this.frontalArmor = template.frontalArmor;
         this.rootOnContactDuration = template.rootOnContactDuration;
+        this.nuggetChance = template.nuggetChance;
         this.phasing = template.phasing;
         this.lightSource = template.lightSource;
         this.hitSound = template.hitSound;
@@ -182,11 +183,7 @@ public class DataDrivenMonster extends Entity {
     private void setActionMelee() {
         if (fleeing) {
             fleeCounter++;
-            int dx = worldX - gp.player.worldX;
-            int dy = worldY - gp.player.worldY;
-            direction = (Math.abs(dx) > Math.abs(dy))
-                ? (dx > 0 ? DIR_RIGHT : DIR_LEFT)
-                : (dy > 0 ? DIR_DOWN : DIR_UP);
+            runAway();
             if (fleeCounter > fleeDuration) {
                 fleeing = false;
                 fleeCounter = 0;
@@ -207,16 +204,7 @@ public class DataDrivenMonster extends Entity {
                 onPath = false;
                 everAggroed = false;
             } else {
-                int goalCol = gp.player.getTileCol();
-                int goalRow = gp.player.getTileRow();
-                int closeDist = gp.tileSize * 2;
-                int absDx = Math.abs(getCenterX() - gp.player.getCenterX());
-                int absDy = Math.abs(getCenterY() - gp.player.getCenterY());
-                if (absDx < closeDist && absDy < closeDist) {
-                    if (!directChase(goalCol, goalRow)) giveUpIfUnreachable();
-                } else {
-                    searchPath(goalCol, goalRow);
-                }
+                searchPath(gp.player.getTileCol(), gp.player.getTileRow());
             }
         } else {
             if (isPlayerInRange(aggroRange)) {
@@ -237,7 +225,7 @@ public class DataDrivenMonster extends Entity {
 
         if (fleeing) {
             fleeCounter++;
-            setFleeDirection(dx, dy);
+            runAway();
             if (fleeCounter > fleeDuration) {
                 fleeing = false;
                 fleeCounter = 0;
@@ -251,7 +239,7 @@ public class DataDrivenMonster extends Entity {
             if (!everAggroed) { everAggroed = true; onPath = true; alertTick = 60; }
             if (dist < fleeDist) {
                 speed = defaultSpeed + 1;
-                setStrafeDirection(dx, dy);
+                walker().head(away() + (solidArea.hashCode() % 2 == 0 ? 1 : -1) * Math.PI / 3, 30); // back and to the side
             } else if (dist < preferredDist) {
                 speed = 0;
                 facePlayer(dx, dy);
@@ -303,28 +291,13 @@ public class DataDrivenMonster extends Entity {
         }
     }
 
-    private void setFleeDirection(int dx, int dy) {
-        if (Math.abs(dx) > Math.abs(dy)) {
-            direction = dx > 0 ? DIR_RIGHT : DIR_LEFT;
-        } else {
-            direction = dy > 0 ? DIR_DOWN : DIR_UP;
-        }
-    }
-
-    private void setStrafeDirection(int dx, int dy) {
-        if (Math.abs(dx) > Math.abs(dy)) {
-            direction = random.nextBoolean() ? DIR_UP : DIR_DOWN;
-        } else {
-            direction = random.nextBoolean() ? DIR_LEFT : DIR_RIGHT;
-        }
-    }
+    private double away() { return Math.atan2(getCenterY() - gp.player.getCenterY(), getCenterX() - gp.player.getCenterX()); }
+    private void runAway() { walker().head(away(), 14); }
 
     private void randomMovement() {
-        actionLockCounter++;
-        if (actionLockCounter >= 120) {
-            direction = DIRECTIONS[random.nextInt(4)];
-            actionLockCounter = 0;
-        }
+        boolean turn = ++actionLockCounter >= 120;
+        if (turn) actionLockCounter = 0;
+        walker().stroll(turn);
     }
 
     // Never moves. Faces the player. rootOnContactDuration handles the grab via Entity.checkCollision().
@@ -334,13 +307,14 @@ public class DataDrivenMonster extends Entity {
         faceTowardPlayer();
     }
 
-    // Chases the player when a pack-mate is nearby; flees when alone.
+    private static final int RUNS_ALONE = 240, AT_BAY = 300;
+    private int runsAlone, atBay;
+
+    // Chases the player when a pack-mate is nearby; flees when alone, until it is tired of it.
     private void setActionPackHunter() {
         if (fleeing) {
             fleeCounter++;
-            int dx = worldX - gp.player.worldX;
-            int dy = worldY - gp.player.worldY;
-            setFleeDirection(dx, dy);
+            runAway();
             if (fleeCounter > fleeDuration) { fleeing = false; fleeCounter = 0; speed = defaultSpeed; }
             return;
         }
@@ -354,14 +328,17 @@ public class DataDrivenMonster extends Entity {
             }
         }
 
-        if (packNearby) {
+        if (atBay > 0) atBay--;
+        if (atBay > 0 || packNearby) {
             setActionMelee();
         } else if (isPlayerInRange(aggroRange)) {
             // Alone, flee from player
-            int dx = worldX - gp.player.worldX;
-            int dy = worldY - gp.player.worldY;
-            setFleeDirection(dx, dy);
             speed = defaultSpeed;
+            runAway();
+            if (++runsAlone > RUNS_ALONE) {     // tired: it turns round and fights for a while
+                runsAlone = 0;
+                atBay = AT_BAY;
+            }
         } else {
             speed = defaultSpeed;
             randomMovement();

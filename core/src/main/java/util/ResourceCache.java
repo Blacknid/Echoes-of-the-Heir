@@ -102,6 +102,11 @@ public final class ResourceCache {
 
     private ResourceCache() {}
 
+    /** Is there such a file? Unlike loading it, this does not complain. */
+    public static synchronized boolean exists(String path) {
+        return devSourceDir != null && new java.io.File(devSourceDir, path).exists() || resolve(path) != null;
+    }
+
     public static synchronized Sprite loadImage(String path) throws IOException {
         Sprite image = loadImageIfPresent(path);
         if (image == null) {
@@ -137,7 +142,7 @@ public final class ResourceCache {
 
         // Packaged builds: prefer the packed sprite atlas over loading individual textures.
         ensureSpriteAtlasLoaded();
-        if (spriteAtlas != null) {
+        if (spriteAtlas != null && !(hasPaintedShadow(path) && resolve(path) != null)) {
             com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion region =
                 spriteAtlas.findRegion(atlasRegionName(path));
             if (region != null) {
@@ -209,13 +214,36 @@ public final class ResourceCache {
             return size != null ? Sprite.headless(size[0], size[1]) : Sprite.headless(1, 1);
         }
         try {
-            Texture tex = new Texture(fh, false);
+            Texture tex = hasPaintedShadow(fh.path())
+                ? gfx.GdxTextureUtil.managedFromPixmap(withoutShadow(new com.badlogic.gdx.graphics.Pixmap(fh)))
+                : new Texture(fh, false);
             tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
             return new Sprite(tex);
         } catch (Exception e) {
             System.out.println("[ResourceCache] Texture load failed: " + fh + " (" + e.getMessage() + ")");
             return null;
         }
+    }
+
+    /** The game draws the shadows on the ground itself (entity.GroundShadow); those in these sheets are left out. */
+    private static boolean hasPaintedShadow(String path) {
+        String p = path.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+        return (p.contains("res/npc/") && !p.contains("/portraits/")) || p.contains("res/monster/") || p.contains("res/interactive/breakable/");
+    }
+
+    /** Painted shadows are the only dark pixels that the ground shows through. */
+    private static com.badlogic.gdx.graphics.Pixmap withoutShadow(com.badlogic.gdx.graphics.Pixmap pm) {
+        com.badlogic.gdx.graphics.Pixmap out = new com.badlogic.gdx.graphics.Pixmap(pm.getWidth(), pm.getHeight(), com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        out.setBlending(com.badlogic.gdx.graphics.Pixmap.Blending.None);
+        out.drawPixmap(pm, 0, 0);
+        pm.dispose();
+        for (int y = 0; y < out.getHeight(); y++) {
+            for (int x = 0; x < out.getWidth(); x++) {
+                int c = out.getPixel(x, y), a = c & 0xFF;
+                if (a > 0 && a < 130 && (c >>> 24) < 80 && (c >> 16 & 0xFF) < 80 && (c >> 8 & 0xFF) < 80) out.drawPixel(x, y, 0);
+            }
+        }
+        return out;
     }
 
     /**
@@ -383,9 +411,12 @@ public final class ResourceCache {
             Texture texture = imageCache.get(key).texture();
             if (texture == null) continue;
             try {
-                var data = new com.badlogic.gdx.graphics.glutils.FileTextureData(
-                    new FileHandle(new java.io.File(devSourceDir, path)), null, null, false);
-                data.prepare();
+                FileHandle file = new FileHandle(new java.io.File(devSourceDir, path));
+                com.badlogic.gdx.graphics.Pixmap clean = hasPaintedShadow(path) ? withoutShadow(new com.badlogic.gdx.graphics.Pixmap(file)) : null;
+                com.badlogic.gdx.graphics.TextureData data = clean != null
+                    ? new com.badlogic.gdx.graphics.glutils.PixmapTextureData(clean, clean.getFormat(), false, false, true)
+                    : new com.badlogic.gdx.graphics.glutils.FileTextureData(file, null, null, false);
+                if (!data.isPrepared()) data.prepare();
                 if (data.getWidth() == texture.getWidth() && data.getHeight() == texture.getHeight()) {
                     texture.load(data);
                     if (result == Reload.UNUSED) result = Reload.SAME_SIZE;

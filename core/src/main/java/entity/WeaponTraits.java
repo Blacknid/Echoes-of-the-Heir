@@ -9,11 +9,12 @@ package entity;
  * @param piercing a heavy hit ignores armour ("piercing")
  * @param heavy    every hit throws a monster out of its attack, even a steady one ("staggers")
  * @param burning  hits set monsters on fire ("burning")
- * @param shadow   the third hit, the cut out of a dash and the spin are repeated by a shadow ("shadowStrike")
+ * @param shadow   the third hit, the attack out of a dash and the spin are repeated by a shadow ("shadowStrike")
+ * @param dash     what an attack out of a dash does ("dashAttack")
  */
-public record WeaponTraits(int speed, int reach, int walk, boolean piercing, boolean heavy, boolean burning, boolean shadow) {
+public record WeaponTraits(int speed, int reach, int walk, boolean piercing, boolean heavy, boolean burning, boolean shadow, DashAttack dash) {
 
-    public static final WeaponTraits PLAIN = new WeaponTraits(100, 100, 45, false, false, false, false);
+    public static final WeaponTraits PLAIN = new WeaponTraits(100, 100, 45, false, false, false, false, DashAttack.CUT);
 
     public WeaponTraits {
         speed = Math.max(40, Math.min(200, speed));

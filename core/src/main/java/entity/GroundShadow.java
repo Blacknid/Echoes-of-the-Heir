@@ -1,0 +1,79 @@
+package entity;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+import gfx.Color;
+import gfx.GdxRenderer;
+import gfx.Sprite;
+
+/**
+ * The shadow on the ground below somebody or something: whole art pixels, drawn before everyone.
+ * Shadows painted into the sheets are taken out while loading (see util.ResourceCache), so this is the only one.
+ */
+public final class GroundShadow {
+
+    private static final Color COLOR = new Color(41, 41, 62);
+    private static final float STRENGTH = 0.36f;
+
+    /** Where the feet of a picture are, in parts of its size. */
+    record Feet(float middle, float ground, float width) { }
+    private static final Map<Sprite, Feet> FEET = new IdentityHashMap<>();
+
+    private GroundShadow() { }
+
+    /**
+     * A flat block with its corners taken off in one or two steps, around a point on the screen.
+     * @param width  in art pixels, px is the size of one
+     * @param height how far above the ground the thing is, in art pixels: the higher, the smaller the shadow
+     */
+    public static void oval(GdxRenderer g2, int x, int y, float width, float height, int px, float alpha) {
+        float near = 1f - Math.min(0.55f, Math.max(0f, height) / 60f);
+        int half = Math.max(1, Math.round(width * near / 2f)), rows = Math.max(1, Math.round(half * 0.64f));
+        int steps = rows >= 5 ? 2 : rows >= 3 ? 1 : 0, top = y - rows / 2 * px;
+        g2.setAlpha(STRENGTH * alpha * (0.5f + near / 2f));
+        g2.setColor(COLOR);
+        for (int r = 0; r < rows; r++) {
+            int w = half - Math.max(0, steps - Math.min(r, rows - 1 - r));
+            if (w > 0) g2.fillRect(x - w * px, top + r * px, 2 * w * px, px);
+        }
+        g2.setAlpha(1f);
+    }
+
+    /** For things with a flat bottom: a strip that looks out a little on every side. x, y is its lower left corner. */
+    public static void box(GdxRenderer g2, int x, int y, int w, int px) {
+        g2.setAlpha(STRENGTH);
+        g2.setColor(COLOR);
+        g2.fillRect(x - px, y - 5 * px, w + 2 * px, 6 * px);
+        g2.fillRect(x, y + px, w, px);
+        g2.setAlpha(1f);
+    }
+
+    static void forget() { FEET.clear(); }
+
+    /** Look where in a picture somebody stands. */
+    static Feet feet(Sprite s) { return feet(s, 0.4f); }
+
+    /** @param part how much of the height, from below, counts as feet */
+    static Feet feet(Sprite s, float part) {
+        Feet known = FEET.get(s);
+        if (known != null) return known;
+        int w = s.nativeWidth(), h = s.nativeHeight(), left = w, right = -1, bottom = -1;
+        Sprite.beginPixelBatch();
+        try {
+            for (int y = h - 1; y >= 0 && (bottom < 0 || y > bottom - h * part); y--) {
+                for (int x = 0; x < w; x++) {
+                    if ((s.getRGB(x, y) >>> 24) < 128) continue;
+                    if (bottom < 0) bottom = y;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+        } finally {
+            Sprite.endPixelBatch();
+        }
+        Feet f = bottom < 0 ? new Feet(0.5f, 1f, 0f) : new Feet((left + right + 1) / 2f / w, (bottom + 1f) / h, (right + 1f - left) / w);
+        FEET.put(s, f);
+        return f;
+    }
+}

@@ -89,6 +89,7 @@ final class MonsterAttack {
             case LUNGE  -> distance < range;
         };
         if (!near || gp.player.life <= 0) return false;
+        if (style == Style.LUNGE && !wayIsFree(dx, dy, distance)) return false; // walk around it first
         me.faceTowardPlayer();
         if (wait == 0 && windingUpElsewhere() < AT_ONCE) {
             tick = 0;
@@ -96,6 +97,16 @@ final class MonsterAttack {
             aim = Math.atan2(dy, dx);
         } else if (style == Style.LUNGE && distance < range * 0.55) { // take a run-up
             step(-dx / Math.max(1, distance) * me.defaultSpeed, -dy / Math.max(1, distance) * me.defaultSpeed);
+        }
+        return true;
+    }
+
+    /** Nothing solid between it and the player. */
+    private boolean wayIsFree(double dx, double dy, double distance) {
+        for (double d = 12; d < distance - 24; d += 12) {
+            int x = me.worldX + (int) (dx * d / distance), y = me.worldY + (int) (dy * d / distance);
+            if (gp.cChecker.isSolidAt(me, x, y, false)
+                || gp.cChecker.rectHitsCollision(new Rect(x + me.solidArea.x, y + me.solidArea.y, me.solidArea.width, me.solidArea.height))) return false;
         }
         return true;
     }

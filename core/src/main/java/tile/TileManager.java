@@ -1712,9 +1712,9 @@ public class TileManager {
             int playerWorldX = gp.getCamWorldX();
             int playerWorldY = gp.getCamWorldY();
             g2.setColor(new Color(255, 0, 0, 128));
-            for ( int i = 0 ; i < gp.pFinder.pathList.size() ; i++ ) {
-                int worldX = gp.pFinder.pathList.get(i).col * tileSize;
-                int worldY = gp.pFinder.pathList.get(i).row * tileSize;
+            for ( int i = 0 ; i < gp.pFinder.count ; i++ ) {
+                int worldX = gp.pFinder.wayX[i] - tileSize / 2;
+                int worldY = gp.pFinder.wayY[i] - tileSize / 2;
                 int pathScreenX = worldX - playerWorldX + gp.player.screenX;
                 int pathScreenY = worldY - playerWorldY + gp.player.screenY;
 

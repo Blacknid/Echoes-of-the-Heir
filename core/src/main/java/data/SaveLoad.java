@@ -210,7 +210,7 @@ public class SaveLoad {
         gs.dexterity = gp.player.dexterity;
         gs.exp = gp.player.exp;
         gs.nextLevelExp = gp.player.nextLevelExp;
-        gs.coin = gp.player.coin;
+        gs.coin = gp.player.coin + entity.GoldDrop.lying(gp);
 
         gs.skillPoints = gp.player.skillPoints;
         gs.dashUnlocked = gp.player.dashUnlocked;
@@ -310,7 +310,7 @@ public class SaveLoad {
             sb.append("player.dexterity=").append(gp.player.dexterity).append('\n');
             sb.append("player.exp=").append(gp.player.exp).append('\n');
             sb.append("player.nextLevelExp=").append(gp.player.nextLevelExp).append('\n');
-            sb.append("player.coin=").append(gp.player.coin).append('\n');
+            sb.append("player.coin=").append(gp.player.coin + entity.GoldDrop.lying(gp)).append('\n');
 
             sb.append("player.worldX=").append(gp.player.worldX).append('\n');
             sb.append("player.worldY=").append(gp.player.worldY).append('\n');

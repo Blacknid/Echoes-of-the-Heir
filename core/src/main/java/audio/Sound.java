@@ -42,8 +42,8 @@ public class Sound {
         return pitch;
     }
 
-    private final String[] soundPath = new String[70];
-    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[70];
+    private final String[] soundPath = new String[74];
+    private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[74];
 
     private Music currentMusic;     // active streamed track (if the current slot is a music slot)
     private int   currentSfxSlot = -1; // active SFX slot (for play())
@@ -108,6 +108,10 @@ public class Sound {
         soundPath[52] = "res/sound/ambience/creak.wav";
         soundPath[53] = "res/sound/ambience/chains.wav";
         soundPath[54] = "res/sound/ambience/thud.wav";
+        soundPath[SFX.SCRAPE] = "res/sound/scrape.wav";
+        soundPath[SFX.BREAK_WOOD] = "res/sound/break_wood.wav";
+        soundPath[SFX.BREAK_CLAY] = "res/sound/break_clay.wav";
+        soundPath[SFX.MEMORY] = "res/sound/memory.wav";
         String[] grounds = {"grass", "dirt", "stone", "wood", "water"};
         for (int i = 0; i < 15; i++) soundPath[SFX.STEP_GRASS + i] = "res/sound/steps/" + grounds[i / 3] + (i % 3 + 1) + ".wav";
         checkVolume();

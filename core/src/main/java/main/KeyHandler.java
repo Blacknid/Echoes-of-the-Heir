@@ -100,6 +100,14 @@ public class KeyHandler implements InputProcessor {
      * code is CONTROLLER_CALL (-1) and matches no real Input.Keys constant.
      */
     private void dispatchToState(int code) {
+        if (remembering()) {
+            boolean walking = gp.actions.consumePressed(InputBindings.MOVE_UP) | gp.actions.consumePressed(InputBindings.MOVE_DOWN)
+                    | gp.actions.consumePressed(InputBindings.MOVE_LEFT) | gp.actions.consumePressed(InputBindings.MOVE_RIGHT)
+                    | gp.actions.consumePressed(InputBindings.DASH);
+            if (!walking) gp.memoryFlashback.key(); // any other key will do
+            gp.actions.clearAllPending();
+            return;
+        }
         if (gp.ui.loading.covers()) {
             gp.ui.loading.key(gp.actions.consumePressed(InputBindings.MENU_CONFIRM), gp.actions.consumePressed(InputBindings.MENU_CANCEL));
             gp.actions.clearAllPending();
@@ -1243,7 +1251,10 @@ public class KeyHandler implements InputProcessor {
         }
     }
 
+    private boolean remembering() { return gp.memoryFlashback != null && gp.memoryFlashback.isActive(); }
+
     private boolean isInMenuState() {
+        if (remembering()) return false;
         if (gp.ui.loading.covers()) return false;
         int s = gp.gameState;
         if (s == GamePanel.titleState) {

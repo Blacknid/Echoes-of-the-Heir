@@ -103,6 +103,18 @@ public class NPC_Generic extends Entity {
     /** Other things said in passing, by what is going on: see {@link ui.NpcHints}. npcs.json: reactions. */
     public java.util.Map<String, String[]> reactions = java.util.Map.of();
 
+    /** Stands on a table or the like: the shadow is drawn on that, not on the floor below it. npcs.json: standsOnProp. */
+    public boolean standsOnProp;
+
+    @Override
+    public void drawGroundShadowPass(gfx.GdxRenderer g2) { if (!standsOnProp) super.drawGroundShadowPass(g2); }
+
+    @Override
+    public void draw(gfx.GdxRenderer g2) {
+        if (standsOnProp) super.drawGroundShadowPass(g2);
+        super.draw(g2);
+    }
+
     /** A small hop, as when a talk begins. */
     public void hop() { hopFrom = System.nanoTime(); }
 
@@ -215,16 +227,9 @@ public class NPC_Generic extends Entity {
         } else if (activeState != null && activeState.stationary) {
             // In a stationary activity: don't wander
         } else if (!staticNPC && !guardMode) {
-            actionLockCounter++;
-            if (actionLockCounter == 120) {
-                Random random = new Random();
-                int i = random.nextInt(100) + 1;
-                if (i <= 25)      direction = DIR_DOWN;
-                else if (i <= 50) direction = DIR_UP;
-                else if (i <= 75) direction = DIR_LEFT;
-                else              direction = DIR_RIGHT;
-                actionLockCounter = 0;
-            }
+            boolean turn = ++actionLockCounter >= 120;
+            if (turn) actionLockCounter = 0;
+            walker().stroll(turn);
         }
     }
 

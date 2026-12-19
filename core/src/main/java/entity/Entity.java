@@ -13,18 +13,11 @@ public class Entity {
 
     protected GamePanel gp;
 
-    private int[] waypointCols = new int[32];
-    private int[] waypointRows = new int[32];
-    private int   waypointCount  = 0;
-    private int   waypointIdx    = 0;
-    private int pathCacheGoalCol = -1;
-    private int pathCacheGoalRow = -1;
-    private int pathStallCounter = 0;  // frames without reaching the next waypoint
-    private static final int PATH_STALL_LIMIT = 10; // force repath after this many stalled frames
+    private ai.Walker walker;
+    /** Its own legs, for everybody who walks by itself. */
+    public ai.Walker walker() { return walker != null ? walker : (walker = new ai.Walker(gp, this)); }
 
-    // Consecutive frames spent completely unable to move toward the goal (A* found no route AND
-    // directChase is blocked on both axes), once this crosses the limit, the chaser gives up and
-    // drops back to idle/wander instead of pushing against a wall forever.
+    // Ticks somebody on an errand has been as near to the goal as they can get without being there.
     private int unreachableCounter = 0;
     private static final int UNREACHABLE_GIVE_UP_LIMIT = 90; // ~1.5s at 60 ticks/sec
 
@@ -183,6 +176,8 @@ public class Entity {
     public int deathRewardExp = 0;
     public int deathRewardQuestKills = 0;
     public int deathRewardCoins = 0;
+    /** How often it has a real gold nugget on it, 0..1. Bosses always do. */
+    public float nuggetChance = 0f;
 
 
 
@@ -229,6 +224,19 @@ public class Entity {
     // Optional polygon hurtbox for hit-detection only (tile/movement collision still uses solidArea).
     // Set via setOctagonHurt() in subclass constructors. Stored in local entity space (origin = worldX/worldY).
     public gfx.geom.IntPolygon hurtPolygon = null;
+
+    /** The part of the picture that can be hit, with its corners cut off. */
+    public void setHurtBox(int x, int y, int w, int h) {
+        int cut = Math.min(w, h) / 4;
+        hurtPolygon = new gfx.geom.IntPolygon(
+            new int[]{x + cut, x + w - cut, x + w, x + w, x + w - cut, x + cut, x, x},
+            new int[]{y, y, y + cut, y + h - cut, y + h, y + h, y + h - cut, y + cut}, 8);
+    }
+
+    /** The same for a thing that is as square as its picture. */
+    public void setHurtRect(int x, int y, int w, int h) {
+        hurtPolygon = new gfx.geom.IntPolygon(new int[]{x, x + w, x + w, x}, new int[]{y, y, y + h, y + h}, 4);
+    }
 
     /** Replace hurtPolygon with a regular octagon. cx/cy are the center offset from worldX/worldY; r is the radius. */
     public void setOctagonHurt(int cx, int cy, int r) {
@@ -852,7 +860,7 @@ public class Entity {
         if (guardMode && !onPath) faceTowardPlayer();
         checkCollision();
 
-        if (!collisionOn && !onPath && !staticNPC && !guardMode) {
+        if (!collisionOn && !onPath && !staticNPC && !guardMode && (walker == null || !walker.walked())) {
             int moveSpeed = slowed ? Math.max(1, speed / 2) : speed;
             switch (direction) {
                 case DIR_UP -> worldY -= moveSpeed;
@@ -1093,15 +1101,17 @@ public class Entity {
                     screenY += (int) ((Math.random() * (deathJitter * 2 + 1)) - deathJitter);
                 }
 
-                // Arcade squash/pop before fade out.
-                if (dyingCounter < 14 && !playsDeath()) {
-                    float t = dyingCounter / 14f;
-                    float stretchX = 1.0f + (float)Math.sin(t * Math.PI) * 0.25f;
-                    float squashY = 1.0f - (float)Math.sin(t * Math.PI) * 0.20f;
-                    drawW = Math.max(1, (int)(gp.tileSize * stretchX));
-                    drawH = Math.max(1, (int)(gp.tileSize * squashY));
-                }
                 dyingAnimation(g2);
+                if (shrinksAway()) {
+                    int px = Math.max(1, (int) Math.round(gp.scale)), fullW = drawW, fullH = drawH;
+                    drawW = Math.round(drawW * dyingSize() / (2 * px)) * 2 * px;
+                    drawH = Math.round(drawH * dyingSize() / px) * px;
+                    // where it stood, not where its picture ends
+                    if (shadowFeet != null) {
+                        screenX += Math.round((shadowFeet.middle() - 0.5f) * (fullW - drawW));
+                        screenY -= Math.round((1f - shadowFeet.ground()) * (fullH - drawH));
+                    }
+                }
             }
                 
             // Shadows are a consequence of light: the sprite's own pixels are drawn into the occluder
@@ -1130,7 +1140,9 @@ public class Entity {
             }
 
             // HIT FLASH: tint sprite white when recently damaged (same GPU-native silhouette tint).
-            if (hitFlashCounter > 0 && currentSprite != null) {
+            if (dying && shrinksAway() && dyingCounter <= DYING_WHITE && currentSprite != null) {
+                g2.drawImageFlash(currentSprite, drawX, drawY, drawW, drawH, 1f);
+            } else if (hitFlashCounter > 0 && currentSprite != null && drawW > 0) {
                 g2.setAlpha(1F);
                 g2.drawImageFlash(currentSprite, drawX, drawY, drawW, drawH, hitFlashCounter / (float) HIT_FLASH_DURATION);
             }
@@ -1224,7 +1236,31 @@ public class Entity {
      * by types that draw a background-anchored shadow (currently IT_Prop, which draws real shadow
      * art from its sheet rather than a procedural shape).
      */
-    public void drawGroundShadowPass(GdxRenderer g2) {}
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        boolean person = this instanceof NPC_Generic || type == TYPE_NPC;
+        if (!person && type != TYPE_MONSTER || !drawing || this instanceof Boss) return; // bosses have theirs in the sheet
+        if (!gp.isEntityInViewport(this, gp.tileSize)) return;
+        String doing = entityIdle ? currentActivity == null ? "idle" : currentActivity : "walk";
+        if (shadowFeet == null || !doing.equals(shadowFor)) { // not at every step, or it would tremble
+            Sprite s = resolveCurrentSprite();
+            if (s == null || s.isHeadless() || s.getWidth() == 0) return;
+            shadowFor = doing;
+            shadowFeet = person ? GroundShadow.feet(s, 0.1f) : GroundShadow.feet(s); // only the shoes of people, not what they hold
+            shadowAspect = s.getHeight() / (float) s.getWidth();
+        }
+        float size = dying && shrinksAway() ? dyingSize() : 1f;
+        if (size <= 0f) return;
+        float alpha = dying && !shrinksAway() ? Math.max(0f, 1f - dyingCounter / (float) Math.max(1, dyingBlinkTicks + dyingFadeTicks)) : phasing && invincible ? 0.3f : 1f;
+        if (shadowFeet.width() <= 0f || alpha <= 0f) return;
+        int px = Math.max(1, (int) Math.round(gp.scale)), w = (int) (gp.tileSize * poseScale()), h = Math.round(w * shadowAspect);
+        int x = worldX - gp.getCamWorldX() + gp.player.screenX, y = worldY - gp.getCamWorldY() + gp.player.screenY;
+        GroundShadow.oval(g2, x - (w - gp.tileSize) / 2 + poseX() + Math.round(shadowFeet.middle() * w / px) * px,
+            y - (h - gp.tileSize) + Math.round(shadowFeet.ground() * h / px) * px - px,
+            (person ? Math.max(17f, Math.min(24f, shadowFeet.width() * w / px + 7)) : Math.max(8f, shadowFeet.width() * w / px + 1)) * size, -poseY() / (float) px, px, alpha);
+    }
+    private GroundShadow.Feet shadowFeet;
+    private String shadowFor;
+    private float shadowAspect;
 
     /**
      * Draw this entity's silhouette into the shadow-occluder mask (Stage 2 lighting). The occluder pass
@@ -1312,46 +1348,41 @@ public class Entity {
     }
     
     public void dyingAnimation(GdxRenderer g2) {
-        dyingCounter++;
+        boolean steps = gp.ticks() != dyingTick; // drawn more often than that
+        dyingTick = gp.ticks();
+        if (steps) dyingCounter++;
 
-        // Phase 1 (first dyingBlinkTicks): arcade flicker + pulse
+        // Phase 1 (first dyingBlinkTicks): its pictures, or white and then smaller, see dyingSize()
         if (dyingCounter <= dyingBlinkTicks) {
-            int interval = 3;
-            int phase = (dyingCounter - 1) / interval;
-            changeAlpha(g2, playsDeath() ? 1f : (phase % 2 == 0) ? 0.25f : 0.95f);
-
-            if (dyingCounter % 6 == 0 && !playsDeath()) {
-                for (int i = 0; i < 4; i++) {
-                    Particle p = gp.particlePool.get();
-                    float angle = (float)(Math.random() * Math.PI * 2.0);
-                    int dx = (int)Math.round(Math.cos(angle) * 2);
-                    int dy = (int)Math.round(Math.sin(angle) * 2);
-                    p.setWithPosition(this, this, SPARK_COLOR_1, 4, 2, 14, dx, dy, Particle.STYLE_SPARK);
-                    gp.particleList.add(p);
-                }
-            }
+            changeAlpha(g2, 1f);
+            if (steps && dyingCounter == DYING_WHITE && !playsDeath()) Bits.burst(gp, this);
         }
         // Phase 2 (then dyingFadeTicks): fade out
         else if (dyingCounter <= dyingBlinkTicks + dyingFadeTicks) {
-            float alpha = 1f - ((dyingCounter - dyingBlinkTicks) / (float) dyingFadeTicks);
+            float alpha = shrinksAway() ? 1f : 1f - ((dyingCounter - dyingBlinkTicks) / (float) dyingFadeTicks);
             changeAlpha(g2, Math.max(0f, alpha));
         }
         // Phase 3: emit death burst particles and remove
         else {
             changeAlpha(g2, 0f); // it has faded out already
+            if (!alive) return; // still drawn while the world waits, for example during a memory
             grantQueuedDeathRewards();
 
-            // Burst of 12 spark particles on death
-            for (int i = 0; i < 12; i++) {
-                Particle p = gp.particlePool.get();
-                float angle = (float)(i * Math.PI * 2 / 12);
-                int dx = (int)(Math.cos(angle) * 3);
-                int dy = (int)(Math.sin(angle) * 3);
-                p.setWithPosition(this, this, SPARK_COLOR_2, 5, 3, 22, dx, dy, Particle.STYLE_SPARK);
-                gp.particleList.add(p);
-            }
+            Bits.experience(gp, this, deathRewardExp);
             alive = false;
         }
+    }
+
+    private static final int DYING_WHITE = 5;
+    private int dyingTick = -1;
+
+    private boolean shrinksAway() { return !playsDeath() && !(this instanceof Boss); }
+
+    /** One without pictures of its death gets smaller in four steps. */
+    private float dyingSize() {
+        if (dyingCounter <= DYING_WHITE) return 1f;
+        float t = (dyingCounter - DYING_WHITE) / (float) Math.max(1, dyingBlinkTicks + dyingFadeTicks - DYING_WHITE);
+        return Math.max(0f, 1f - (float) Math.ceil(t * 4f) / 4f + 0.12f * (1f - t));
     }
 
     public void applyCrowdControl(int frames) {
@@ -1443,28 +1474,7 @@ public class Entity {
      */
     private void spawnKnockbackBurst() {
         if (gp.particlePool == null) return;
-        int count = 3;
-        for (int i = 0; i < count; i++) {
-            Particle p = gp.particlePool.get();
-            p.image = Particle.getRandomBob(gp);
-            float scatterX = (float) ((Math.random() - 0.5) * gp.tileSize * 0.5);
-            float scatterY = (float) ((Math.random() - 0.5) * gp.tileSize * 0.3);
-            p.fx = getCenterX() - gp.tileSize / 2f + scatterX;
-            p.fy = getCenterY() - gp.tileSize / 2f + scatterY;
-            p.worldX = (int) p.fx;
-            p.worldY = (int) p.fy;
-            // Drift opposite the knockback direction, like kicked-up debris trailing behind the hit.
-            p.velocityX = -knockBackVelX * 0.05f + (float) ((Math.random() - 0.5) * 0.1);
-            p.velocityY = -knockBackVelY * 0.05f - 0.15f;
-            p.size = (int) (gp.tileSize * 0.4);
-            p.style = Particle.STYLE_BOB;
-            p.life = 16 + (int) (Math.random() * 6);
-            p.initialLife = p.life;
-            p.alive = true;
-            p.generator = this;
-            p.depthSortYOffset = -gp.tileSize * 2;
-            gp.particleList.add(p);
-        }
+        Bits.kick(gp, getCenterX(), worldY + gp.tileSize - 8, Math.atan2(-knockBackVelY, -knockBackVelX), 3);
     }
 
     public void beginDeath(int rewardExp, int rewardQuestKills, int rewardCoins) {
@@ -1483,6 +1493,14 @@ public class Entity {
         deathRewardQuestKills = Math.max(0, rewardQuestKills);
         deathRewardCoins = Math.max(0, rewardCoins);
         deathRewardsQueued = true;
+    }
+
+    private static final double GOLD_CHANCE = 0.6;
+
+    /** Not every monster has gold on it, but then there is more, so that it comes to the same in the end. */
+    static int goldToDrop(int worth, boolean always) {
+        if (always || worth <= 0) return worth;
+        return Math.random() < GOLD_CHANCE ? (int) (worth / GOLD_CHANCE + Math.random()) : 0;
     }
 
     private void grantQueuedDeathRewards() {
@@ -1506,9 +1524,11 @@ public class Entity {
                     gp.player.exp += deathRewardExp;
                     gp.player.checkLevelUp();
                 }
-                if (deathRewardCoins > 0) {
-                    gp.player.coin += deathRewardCoins;
-                    gp.ui.addMessage("+" + deathRewardCoins + " coins", COIN_MSG_COLOR);
+                if (main.Headless.isEnabled()) gp.player.coin += deathRewardCoins;
+                else {
+                    boolean boss = this instanceof Boss || this instanceof BossMonster || this instanceof BOSS_WitheredTree;
+                    GoldDrop.scatter(gp, goldToDrop(deathRewardCoins, boss), getCenterX(), worldY + gp.tileSize - 8);
+                    if (boss || Math.random() < nuggetChance) GoldDrop.nugget(gp, getCenterX(), worldY + gp.tileSize - 8);
                 }
             }
         }
@@ -1550,19 +1570,16 @@ public class Entity {
         return index;
     }
     
-    // -----------------------------------------------------------------
-    // FIXED SEARCH PATH (with per-entity result caching)
-    // -----------------------------------------------------------------
+    // ── Walking by itself ────────────────────────────────────────────────────
+
+    /** One tick on the way to a tile, or to the player if they stand there. */
     public void searchPath(int goalCol, int goalRow) {
-
-        int startCol = (worldX + solidArea.x) / gp.tileSize;
-        int startRow = (worldY + solidArea.y) / gp.tileSize;
-
-        // Already standing on the goal, nothing to do
-        if (startCol == goalCol && startRow == goalRow) {
+        if (goalCol == gp.player.getTileCol() && goalRow == gp.player.getTileRow() && type != TYPE_NPC && !(this instanceof NPC_Generic)) {
+            walker().go(gp.player.getCenterX(), gp.player.getCenterY(), true);
+            return;
+        }
+        if (getTileCol() == goalCol && getTileRow() == goalRow) {
             onPath = false;
-            waypointCount = 0;
-            waypointIdx = 0;
             if (walkToCol == goalCol && walkToRow == goalRow) {
                 guardMode = true;
                 walkToCol = -1;
@@ -1571,199 +1588,17 @@ public class Entity {
             }
             return;
         }
-
-        // Reuse cached path while the goal tile hasn't changed
-        if (goalCol == pathCacheGoalCol && goalRow == pathCacheGoalRow
-                && waypointIdx < waypointCount
-                && pathStallCounter < PATH_STALL_LIMIT) {
-            followWaypoints();
-            return;
-        }
-
-        // Goal changed or stalled too long, run A* and cache the result
-        pathStallCounter = 0;
-        pathCacheGoalCol = goalCol;
-        pathCacheGoalRow = goalRow;
-        waypointCount = 0;
-        waypointIdx = 0;
-
-        gp.pFinder.setNodes(startCol, startRow, goalCol, goalRow, this);
-        if (gp.pFinder.search()) {
-            int pathSize = gp.pFinder.pathList.size();
-            // Grow backing arrays if needed, rare (only when path is longer than previous max)
-            if (pathSize > waypointCols.length) {
-                int newCap = Math.max(pathSize, waypointCols.length * 2);
-                waypointCols = new int[newCap];
-                waypointRows = new int[newCap];
-            }
-            for (int i = 0; i < pathSize; i++) {
-                ai.Node nd = gp.pFinder.pathList.get(i);
-                waypointCols[i] = nd.col;
-                waypointRows[i] = nd.row;
-            }
-            waypointCount = pathSize;
-            if (waypointCount > 0) {
-                followWaypoints();
-            } else {
-                onPath = false;
-            }
-        } else {
-            // A* found no route at all (goal fully walled off), counts toward giving up exactly
-            // like a blocked directChase does, so a target that's unreachable via any route
-            // doesn't get chased forever.
-            unreachableCounter++;
-            if (giveUpIfUnreachable()) return;
-            directChase(goalCol, goalRow);
-        }
-    }
-
-    /**
-     * Once {@link #unreachableCounter} (bumped by a blocked {@link #directChase} or a failed A*
-     * search) crosses {@link #UNREACHABLE_GIVE_UP_LIMIT}, drops the chase back to idle/wander
-     * (clears onPath/everAggroed/path cache) instead of pushing against an obstacle forever.
-     * Returns true if the chase was just given up.
-     */
-    protected boolean giveUpIfUnreachable() {
-        if (unreachableCounter < UNREACHABLE_GIVE_UP_LIMIT) return false;
-
-        unreachableCounter = 0;
-        onPath = false;
-        everAggroed = false;
-        waypointCount = 0;
-        waypointIdx = 0;
-        pathCacheGoalCol = -1;
-        pathCacheGoalRow = -1;
-        return true;
-    }
-
-    private void followWaypoints() {
-        if (waypointIdx >= waypointCount) {
-            onPath = false;
-            waypointCount = 0;
-            waypointIdx = 0;
-            return;
-        }
-
-        int nextX = waypointCols[waypointIdx] * gp.tileSize;
-        int nextY = waypointRows[waypointIdx] * gp.tileSize;
-
-        int enLeftX   = worldX + solidArea.x;
-        int enTopY    = worldY + solidArea.y;
-        int enCenterX = enLeftX + solidArea.width  / 2;
-        int enCenterY = enTopY  + solidArea.height / 2;
-
-        int nextCenterX = nextX + gp.tileSize / 2;
-        int nextCenterY = nextY + gp.tileSize / 2;
-        int dx = Math.abs(nextCenterX - enCenterX);
-        int dy = Math.abs(nextCenterY - enCenterY);
-
-        // Reached current waypoint, advance to next
-        if (dx <= speed + 1 && dy <= speed + 1) {
-            waypointIdx++;
-            pathStallCounter = 0;
-            if (waypointIdx >= waypointCount) {
-                onPath = false;
-                waypointCount = 0;
-                waypointIdx = 0;
-                if (walkToCol == pathCacheGoalCol && walkToRow == pathCacheGoalRow) {
-                    guardMode = true;
-                    walkToCol = -1;
-                    walkToRow = -1;
-                    advanceNpcStep();
-                }
-            }
-            return;
-        }
-
-        // Move toward the current waypoint. Hysteresis on the axis choice (matching
-        // faceTowardPlayer/directChase) stops the entity flip-flopping its primary axis frame to
-        // frame when dx/dy are nearly equal, which otherwise looks like a diagonal-snapping stutter.
-        boolean currentlyVertical = direction == DIR_UP || direction == DIR_DOWN;
-        boolean verticalPrimary = currentlyVertical
-                ? dy >= dx / DIRECTION_HYSTERESIS
-                : dy > dx * DIRECTION_HYSTERESIS;
-        if (verticalPrimary) {
-            boolean moved = tryMoveVertical(enTopY, nextY);
-            if (!moved) tryMoveHorizontal(enLeftX, nextX);
-        } else {
-            boolean moved = tryMoveHorizontal(enLeftX, nextX);
-            if (!moved) tryMoveVertical(enTopY, nextY);
-        }
-
-        // Always count frames spent on this waypoint, triggers repath around obstacles
-        pathStallCounter++;
-    }
-
-    // Try to move vertically toward the target. Returns true if movement occurred.
-    private boolean tryMoveVertical(int enTopY, int nextY) {
-        if (enTopY > nextY) {
-            direction = DIR_UP;
-            checkCollision();
-            if (!collisionOn) { worldY -= speed; return true; }
-        } else if (enTopY < nextY) {
-            direction = DIR_DOWN;
-            checkCollision();
-            if (!collisionOn) { worldY += speed; return true; }
-        }
-        return false;
-    }
-
-    // Try to move horizontally toward the target. Returns true if movement occurred.
-    private boolean tryMoveHorizontal(int enLeftX, int nextX) {
-        if (enLeftX > nextX) {
-            direction = DIR_LEFT;
-            checkCollision();
-            if (!collisionOn) { worldX -= speed; return true; }
-        } else if (enLeftX < nextX) {
-            direction = DIR_RIGHT;
-            checkCollision();
-            if (!collisionOn) { worldX += speed; return true; }
-        }
-        return false;
-    }
-
-
-
-    /**
-     * Direct chase fallback: move toward the goal tile without A*. Returns true if either axis
- * actually moved this frame, false means both the primary and fallback axis were blocked,
-     * i.e. the entity is completely stuck trying to reach the goal this tick.
-     */
-    protected boolean directChase(int goalCol, int goalRow) {
-        int goalWorldX = goalCol * gp.tileSize;
-        int goalWorldY = goalRow * gp.tileSize;
-        int dx = goalWorldX - worldX;
-        int dy = goalWorldY - worldY;
-
-        boolean moved = false;
-        boolean currentlyVertical = direction == DIR_UP || direction == DIR_DOWN;
-        boolean verticalDominant = currentlyVertical
-                ? Math.abs(dy) >= Math.abs(dx) / DIRECTION_HYSTERESIS
-                : Math.abs(dy) > Math.abs(dx) * DIRECTION_HYSTERESIS;
-        if (verticalDominant) {
-            // Try vertical
-            if (dy < 0) { direction = DIR_UP; checkCollision(); if (!collisionOn) { worldY -= speed; moved = true; } }
-            else if (dy > 0) { direction = DIR_DOWN; checkCollision(); if (!collisionOn) { worldY += speed; moved = true; } }
-            if (!moved) {
-                if (dx < 0) { direction = DIR_LEFT; checkCollision(); if (!collisionOn) { worldX -= speed; moved = true; } }
-                else if (dx > 0) { direction = DIR_RIGHT; checkCollision(); if (!collisionOn) { worldX += speed; moved = true; } }
-            }
-        } else {
-            // Try horizontal
-            if (dx < 0) { direction = DIR_LEFT; checkCollision(); if (!collisionOn) { worldX -= speed; moved = true; } }
-            else if (dx > 0) { direction = DIR_RIGHT; checkCollision(); if (!collisionOn) { worldX += speed; moved = true; } }
-            if (!moved) {
-                if (dy < 0) { direction = DIR_UP; checkCollision(); if (!collisionOn) { worldY -= speed; moved = true; } }
-                else if (dy > 0) { direction = DIR_DOWN; checkCollision(); if (!collisionOn) { worldY += speed; moved = true; } }
-            }
-        }
-
-        if (moved) {
+        walker().go(goalCol * gp.tileSize + gp.tileSize / 2, goalRow * gp.tileSize + gp.tileSize / 2, false);
+        if (!walker().cannotGetThere()) unreachableCounter = 0;
+        else if (++unreachableCounter > UNREACHABLE_GIVE_UP_LIMIT) {
             unreachableCounter = 0;
-        } else {
-            unreachableCounter++;
+            onPath = false;
         }
-        return moved;
+    }
+
+    /** Straight at a tile, whatever is there. Returns whether it got any further. */
+    protected boolean directChase(int goalCol, int goalRow) {
+        return walker().step(goalCol * gp.tileSize + gp.tileSize / 2 - getCenterX(), goalRow * gp.tileSize + gp.tileSize / 2 - getCenterY());
     }
 
     public boolean isPlayerInRange(int range) {

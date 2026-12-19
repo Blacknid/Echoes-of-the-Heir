@@ -172,6 +172,13 @@ public class SkillTree {
         return reqIdx >= 0 && nodes[reqIdx].unlocked;
     }
 
+    /** Whether the points are enough for any of them. */
+    public boolean canUnlockAny(Player player) {
+        if (player.skillPoints <= 0) return false;
+        for (int i = 0; i < nodes.length; i++) if (canUnlock(player, i)) return true;
+        return false;
+    }
+
     public boolean unlockSelected(Player player) {
         return unlock(player, selectedIndex);
     }

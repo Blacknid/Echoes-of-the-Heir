@@ -265,7 +265,14 @@ public class NPCFactory {
         // spriteScale should widen/heighten the hitbox around that same base, not just leave a
         // tiny fixed box under a now much bigger sprite. Keeps the modest "near the feet"
         // proportions the box already has at scale 1.0, not a full head-to-toe hitbox.
-        if (spriteScaleVal != 1.0f) {
+        if (def.props.containsKey("solidArea.width")) {
+            int ts = gp.tileSize;
+            npc.solidArea.setBounds(intVal(def.props, "solidArea.x", 20) * ts / 64, intVal(def.props, "solidArea.y", 22) * ts / 64,
+                intVal(def.props, "solidArea.width", 24) * ts / 64, intVal(def.props, "solidArea.height", 22) * ts / 64);
+            npc.solidAreaDefaultX = npc.solidArea.x;
+            npc.solidAreaDefaultY = npc.solidArea.y;
+            if (!MonsterFactory.readHurtArea(npc, def.props, ts)) npc.setHurtBox(npc.solidArea.x, npc.solidArea.y, npc.solidArea.width, npc.solidArea.height);
+        } else if (spriteScaleVal != 1.0f) {
             int baseW = npc.solidArea.width, baseH = npc.solidArea.height;
             int scaledW = Math.round(baseW * spriteScaleVal);
             int scaledH = Math.round(baseH * spriteScaleVal);
@@ -288,6 +295,7 @@ public class NPCFactory {
         npc.interactRange = interactRangeVal > 0 ? interactRangeVal : gp.tileSize * 5 / 4;
         int depthSortYOffsetVal = intVal(def.props, "depthSortYOffset", 0);
         npc.depthSortYOffset = depthSortYOffsetVal;
+        npc.standsOnProp = boolVal(def.props, "standsOnProp", false);
         // Activity key to switch to while this NPC is being talked to (e.g. blacksmith stops
         // forging and just idles mid-conversation), restored automatically when dialogue ends.
         String dialogueActivityVal = def.props.get("dialogueActivity");
@@ -576,6 +584,9 @@ public class NPCFactory {
         // "framesPerRow"), since the generic parseKeyValues below can't handle array values.
         json = extractIntArrayProp(json, "walkFramesPerRow", def.props);
         json = extractIntArrayProp(json, "idleFramesPerRow", def.props);
+
+        json = MonsterFactory.flattenArea(json, "solidArea", def.props);
+        json = MonsterFactory.flattenArea(json, "hurtArea", def.props);
 
         // "reactions": { "night": [ "...", "..." ], "hurt": [ ... ] }, what is said in passing at such times
         int reIdx = json.indexOf("\"reactions\""), reStart = reIdx < 0 ? -1 : json.indexOf('{', reIdx);

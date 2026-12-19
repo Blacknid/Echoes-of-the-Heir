@@ -117,6 +117,12 @@ public class IT_Grass extends interactiveTile {
         }
     }
 
+    public void spawnDestroyBurst() {
+        Sprite blade = imgBlade1 != null ? imgBlade1 : imgBlade2;
+        entity.Bits.breakUp(gp, "blade", blade, entity.PieceArt.Kind.PLANT, worldX + gp.tileSize / 2, worldY + gp.tileSize - 4,
+            gp.tileSize / 2, gp.tileSize / 2, Math.max(1, (int) Math.round(gp.scale)));
+    }
+
     @Override
     public boolean isCorrectItem(Entity entity) {
         return entity.currentWeapon != null;

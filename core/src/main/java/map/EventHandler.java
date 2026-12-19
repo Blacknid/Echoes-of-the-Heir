@@ -349,6 +349,19 @@ public class EventHandler {
         return false;
     }
 
+    /** Within a tile of a way out, or of a door. Nothing may be pushed there. */
+    public boolean isByAnExit(Rect at) {
+        int ts = gp.tileSize;
+        Rect near = new Rect(at.x - ts / 2, at.y - ts / 2, at.width + ts, at.height + ts);
+        for (var e : mapTransitions) if (near.intersects(e.hitbox)) return true;
+        for (var e : memoryGates)    if (near.intersects(e.hitbox)) return true;
+        for (var e : levelGates)     if (near.intersects(e.hitbox)) return true;
+        for (entity.Entity o : gp.obj) {
+            if (o instanceof object.OBJ_Door && near.intersects(new Rect(o.worldX, o.worldY, ts, ts))) return true;
+        }
+        return false;
+    }
+
     public void registerMapTransition(int wx, int wy, int w, int h,
                                       String mapId, int spawnCol, int spawnRow, String spawnId) {
         mapTransitions.add(new PixelEvent<>(wx, wy, w, h,
@@ -1005,8 +1018,6 @@ public class EventHandler {
         if (frag != null && gp.memoryFlashback != null) {
             gp.memoryFlashback.trigger(frag);
         }
-        gp.ui.addMessage("A memory returns: " + (frag == null ? ft.fragmentId : frag.name),
-            new Color(180, 140, 255));
         if (ft.oneShot) ft.triggered = true;
         touchConsumed();
     }

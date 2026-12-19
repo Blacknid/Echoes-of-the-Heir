@@ -256,7 +256,7 @@ public class RenderPipeline {
         // Finish scene capture: blit the world back to screen and add the bloom glow (HIGH only). Must
         // run before the HUD (drawWorldOverlays) so UI text/panels stay crisp and un-bloomed.
         if (bloom) {
-            g2.setGradeGrey(gp.gameState == GamePanel.titleState ? 0f : gp.eHandler.grey);
+            g2.setGradeGrey(gp.gameState == GamePanel.titleState ? 0f : Math.max(gp.eHandler.grey, gp.memoryFlashback.grey()));
             g2.endSceneCaptureAndBloom(BLOOM_THRESHOLD, BLOOM_INTENSITY);
         }
     }
@@ -301,10 +301,14 @@ public class RenderPipeline {
     private void drawGroundShadows(GdxRenderer g2) {
         gp.drips.draw(g2);
         gp.eHandler.drawPuddles(g2);
-        if (gp.iTile == null) return;
-        for (entity.Entity it : gp.iTile) {
-            if (it != null) it.drawGroundShadowPass(g2);
-        }
+        if (gp.iTile != null) for (Entity e : gp.iTile) if (e != null) e.drawGroundShadowPass(g2);
+        for (Entity e : gp.npc) if (e != null) e.drawGroundShadowPass(g2);
+        if (gp.gameState == GamePanel.titleState) return;
+        for (Entity e : gp.monster) if (e != null) e.drawGroundShadowPass(g2);
+        for (Entity e : gp.particleList) if (e != null && gp.isEntityInViewport(e, gp.tileSize)) e.drawGroundShadowPass(g2);
+        gp.drawRemoteShadows(g2);
+        gp.player.drawGroundShadowPass(g2);
+        gp.player.drawOnGround(g2);
     }
 
     private void drawWorldOverlays(GdxRenderer g2) {
@@ -358,6 +362,44 @@ public class RenderPipeline {
     private static final float CONE_DEBUG_TICK_INNER = 0.30f;  // fraction of radius before the tick starts (gap at apex)
     private static final float CONE_DEBUG_TICK_WIDTH = 3.5f;   // px, across the ray
 
+    /** How the monsters find their way: the dots around the nearest one, red where it does not fit, and everybody's way. */
+    private void drawWays(GdxRenderer g2, int ox, int oy) {
+        Entity near = null;
+        double best = gp.tileSize * 10;
+        for (Entity m : gp.monster) {
+            if (m == null || !m.alive || m.dying) continue;
+            double far = Math.hypot(m.getCenterX() - gp.player.getCenterX(), m.getCenterY() - gp.player.getCenterY());
+            if (far >= best) continue;
+            best = far;
+            near = m;
+        }
+        if (near == null) return;
+        int dot = gp.pFinder.dot(), x0 = near.getCenterX(), y0 = near.getCenterY(), room = gp.tileSize * 5;
+        gp.pFinder.look(near, x0 - room - 64, y0 - room - 64, x0 + room + 64, y0 + room + 64);
+        for (int y = (y0 - room) / dot * dot; y <= y0 + room; y += dot) {
+            for (int x = (x0 - room) / dot * dot; x <= x0 + room; x += dot) {
+                boolean shut = gp.pFinder.isShut(x, y);
+                g2.setColor(shut ? DOT_SHUT : DOT_FREE);
+                g2.fillRect(x + ox - (shut ? 2 : 3), y + oy - (shut ? 2 : 3), shut ? 4 : 6, shut ? 4 : 6);
+            }
+        }
+        g2.setStroke(new Stroke(3f));
+        g2.setColor(WAY);
+        for (Entity m : gp.monster) {
+            if (m == null || !m.alive || m.dying || !m.walker().onTheWay()) continue;
+            int x = m.getCenterX(), y = m.getCenterY();
+            for (int i = 0; i < m.walker().wayLeft(); i++) {
+                int nx = m.walker().wayX(i), ny = m.walker().wayY(i);
+                g2.drawLine(x + ox, y + oy, nx + ox, ny + oy);
+                g2.fillRect(nx + ox - 4, ny + oy - 4, 8, 8);
+                x = nx;
+                y = ny;
+            }
+        }
+        g2.setStroke(new Stroke(1.5f));
+    }
+    private static final Color DOT_FREE = new Color(90, 225, 245, 200), DOT_SHUT = new Color(255, 80, 60, 170), WAY = new Color(240, 70, 210, 230);
+
     private void drawAttackConeDebug(GdxRenderer g2, gfx.geom.Cone cone) {
         double apexX = cone.apexX, apexY = cone.apexY;
         double radius = cone.radius;
@@ -400,7 +442,7 @@ public class RenderPipeline {
         g2.drawString("ATTACK", (int) apexX, (int) apexY - glowR - 6);
     }
 
-    /** Draw a filled+outlined octagon for entity e at its screen position. Uses hurtPolygon if set, else builds one from solidArea. */
+    /** Draw what counts of e: filled, where it can be hit; as a pink line, where it stands. One box if both are the same. */
     private void drawEntityOctagon(GdxRenderer g2, Entity e, int offX, int offY, Color fill, Color border, String label) {
         gfx.geom.IntPolygon poly = e.hurtPolygon;
         if (poly != null) {
@@ -412,19 +454,15 @@ public class RenderPipeline {
             poly.translate(-(e.worldX + offX), -(e.worldY + offY));
         } else {
             Rect r = e.solidArea;
-            int cx = e.worldX + offX + r.x + r.width  / 2;
-            int cy = e.worldY + offY + r.y + r.height / 2;
-            int rx = r.width  / 2;
-            int ry = r.height / 2;
-            int cutX = (int)(rx * 0.5);
-            int cutY = (int)(ry * 0.5);
-            int[] xs = { cx-rx+cutX, cx+rx-cutX, cx+rx,       cx+rx,       cx+rx-cutX, cx-rx+cutX, cx-rx,       cx-rx       };
-            int[] ys = { cy-ry,      cy-ry,      cy-ry+cutY,  cy+ry-cutY,  cy+ry,      cy+ry,      cy+ry-cutY,  cy-ry+cutY  };
-            gfx.geom.IntPolygon tmp = new gfx.geom.IntPolygon(xs, ys, 8);
             g2.setColor(fill);
-            g2.fill(tmp);
+            g2.fillRect(e.worldX + offX + r.x, e.worldY + offY + r.y, r.width, r.height);
             g2.setColor(border);
-            g2.draw(tmp);
+            g2.drawRect(e.worldX + offX + r.x, e.worldY + offY + r.y, r.width, r.height);
+        }
+        if (poly != null && e.collision) { // where it stands: what nobody can walk into
+            Rect r = e.solidArea;
+            g2.setColor(new Color(255, 20, 147));
+            g2.drawRect(e.worldX + offX + r.x, e.worldY + offY + r.y, r.width, r.height);
         }
         if (label != null) {
             Rect r = e.solidArea;
@@ -476,6 +514,20 @@ public class RenderPipeline {
                 g2.fillOval(cx + vx - 3, cy + vy - 3, 6, 6);
                 g2.setStroke(new Stroke(1.5f));
             }
+        }
+
+        drawWays(g2, -pwx + psx, -pwy + psy);
+
+        // The zone beyond its reach, from which a swing pulls the player to a monster or a crate.
+        if (gp.player.isSwinging()) {
+            float oldTX = g2.getTranslateX(), oldTY = g2.getTranslateY();
+            g2.translate(-pwx + psx, -pwy + psy);
+            gfx.geom.Cone zone = gp.player.pullZone();
+            g2.setColor(new Color(170, 170, 170, 70));
+            g2.fill(zone);
+            g2.setColor(new Color(210, 210, 210, 190));
+            g2.draw(zone);
+            g2.setTranslate(oldTX, oldTY);
         }
 
         if (gp.player.attacking && gp.player.attackCone != null) {
@@ -672,15 +724,14 @@ public class RenderPipeline {
         }
 
         for (int i = 0; i < gp.iTile.length; i++) {
-            // Wider margin: covers the tallest interactive tile sprite (IT_Prop, up to 5 tiles), so
-            // a tree/statue isn't culled based on just its 1-tile base position while its canopy is
-            // still visible on screen.
-            if (gp.iTile[i] != null) addToRenderList(gp.iTile[i], gp.tileSize * 4);
+            // Wide margin: a tree stands on one tile and reaches five further. It looks itself whether
+            // some of it can be seen.
+            if (gp.iTile[i] != null) addToRenderList(gp.iTile[i], gp.tileSize * 6);
         }
     }
 
     private void addToRenderList(Entity entity) {
-        addToRenderList(entity, gp.tileSize);
+        addToRenderList(entity, gp.tileSize * 2);
     }
 
     private void addToRenderList(Entity entity, int margin) {

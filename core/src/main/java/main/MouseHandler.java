@@ -54,6 +54,12 @@ public class MouseHandler implements InputProcessor {
         if (button == Input.Buttons.LEFT)  { leftPressed = true;  leftClicked = true; gp.actions.setPhysical("mouse:left_click", true); }
         if (button == Input.Buttons.RIGHT) { rightPressed = true; rightClicked = true; gp.actions.setPhysical("mouse:right_click", true); }
         if (button == Input.Buttons.MIDDLE) middleClicked = true;
+        if (gp.memoryFlashback != null && gp.memoryFlashback.isActive()) {
+            leftClicked = rightClicked = middleClicked = false;
+            gp.actions.clearAllPending();
+            gp.memoryFlashback.key();
+            return false;
+        }
         if (mapOpen()) {
             leftClicked = rightClicked = middleClicked = false; // nothing behind the map reacts
             if (button == Input.Buttons.LEFT) gp.minimap.press(gameX, gameY);
@@ -797,34 +803,11 @@ public class MouseHandler implements InputProcessor {
 
     // ════════════════════════════════════════════════════════════════════════
     // JOURNAL SCREEN
-    // Left panel: x=tileSize, y=100, w=screenWidth/3, h=screenHeight-140
-    // List: listX=panelX+20, listY=panelY+30, lineH=28
     // ════════════════════════════════════════════════════════════════════════
 
     private void hoverJournal() {
-        if (gp.memoryJournal == null) return;
-        int panelX  = gp.tileSize;
-        int panelY  = 100;
-        int panelW  = gp.screenWidth / 3;
-        int panelH  = gp.screenHeight - 140;
-        // drawJournalScreen() draws each row's text with listY as the BASELINE (drawString's y is
-        // the baseline, not the top), so row i's glyphs sit ABOVE listY + i*lineH, not below it.
-        // The old hit-test treated that same value as the row's top edge, which put the clickable
-        // band a row-height too low, hovering a fragment visually selected the one below/above it.
-        // Center each row's hit band on its baseline instead, using half the font's ascent as the
-        // offset above the baseline (matches the 18F font drawJournalScreen uses for this list).
-        int baselineY = panelY + 30;
-        int lineH   = 28;
-        int aboveBaseline = 13; // ~ascent/2 for the 18pt list font, keeps the band centered on the glyphs
-        int maxVis  = (panelH - 40) / lineH;
-        int listTop = baselineY - aboveBaseline;
-        // only react if inside the left panel
-        if (gameX < panelX || gameX >= panelX + panelW) return;
-        if (gameY < listTop || gameY >= listTop + maxVis * lineH) return;
-        int row = (gameY - listTop) / lineH;
-        int idx = gp.ui.journalScroll + row;
-        int max = Math.max(0, gp.memoryJournal.getAllSorted().size() - 1);
-        gp.ui.journalSelectedIndex = Math.max(0, Math.min(max, idx));
+        int row = gp.ui.journalRowAt(gameX, gameY);
+        if (row >= 0) gp.ui.journalSelectedIndex = row;
     }
 
     // ════════════════════════════════════════════════════════════════════════

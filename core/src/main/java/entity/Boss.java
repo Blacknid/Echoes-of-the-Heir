@@ -213,16 +213,7 @@ public abstract class Boss extends Entity {
             if (attackCooldownTimer <= 0) startAttack();
         } else {
             onPath = true;
-            if (dx < aggroRange && dy < aggroRange) {
-                // Free movement handles walls/corners itself (per-axis collision = slides along
-                // walls instead of stopping dead), so it covers everything A* used to be needed for
-                // except genuinely large obstacles the boss can't just slide around.
-                if (!moveFreelyToward(gp.player.getCenterX(), gp.player.getCenterY())) {
-                    searchPath(gp.player.getTileCol(), gp.player.getTileRow());
-                }
-            } else {
-                searchPath(gp.player.getTileCol(), gp.player.getTileRow());
-            }
+            searchPath(gp.player.getTileCol(), gp.player.getTileRow());
         }
     }
 

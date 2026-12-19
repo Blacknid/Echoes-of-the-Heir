@@ -659,13 +659,13 @@ public class MapObjectLoader {
 
     private void applyMapMusic(String value) {
         try {
-            gp.audio.playMusic(Integer.parseInt(value));
+            gp.audio.keepMusic(gp.mapManager.song = Integer.parseInt(value));
             System.out.println("MapObjectLoader: music track " + value);
             return;
         } catch (NumberFormatException ignored) {}
         Integer idx = MUSIC_MAP.get(value.toLowerCase());
         if (idx != null) {
-            gp.audio.playMusic(idx);
+            gp.audio.keepMusic(gp.mapManager.song = idx);
             System.out.println("MapObjectLoader: music '" + value + "' -> track " + idx);
         } else {
             System.out.println("MapObjectLoader: Unknown music '" + value + "'. Add to MUSIC_MAP.");

@@ -106,11 +106,15 @@ public final class KeyHints {
         px.text(h.text, at + 1, y + 7, T.text());
     }
 
-    private int width(String cap) { return cap.equals("+") || cap.equals("/") ? 6 : cap.equals("mouse") ? 10 : Math.max(13, px.textWidth(cap) + 7); }
+    private int width(String cap) { return width(px, cap); }
+
+    static int width(PixelUi px, String cap) { return cap.equals("+") || cap.equals("/") ? 6 : cap.equals("mouse") ? 10 : Math.max(13, px.textWidth(cap) + 7); }
 
     private static final Color KEY = new Color(226, 214, 190), KEY_SIDE = new Color(150, 130, 108), KEY_TEXT = new Color(48, 32, 34), LIT = new Color(255, 200, 90);
 
-    private void cap(String cap, int x, int y, boolean down) {
+    private void cap(String cap, int x, int y, boolean down) { cap(px, cap, x, y, down); }
+
+    static void cap(PixelUi px, String cap, int x, int y, boolean down) {
         if (cap.equals("+") || cap.equals("/")) { px.text(cap, x, y + 3, T.dim()); return; }
         if (cap.equals("mouse")) {
             px.rect(x + 1, y, 8, 12, T.ink());
@@ -121,14 +125,14 @@ public final class KeyHints {
             px.rect(x + 1, y + 5, 8, 1, T.ink());
             return;
         }
-        int w = width(cap), sink = down ? 2 : 0;
+        int w = width(px, cap), sink = down ? 2 : 0;
         px.rect(x, y + sink, w, CAP_H - sink, T.ink());
         px.rect(x + 1, y + 1 + sink, w - 2, CAP_H - 2 - sink, KEY_SIDE);
         px.rect(x + 1, y + 1 + sink, w - 2, CAP_H - 4, down ? LIT : KEY);
         px.textCentered(cap, x + 1, y + 2 + sink, w - 1, KEY_TEXT);
     }
 
-    private boolean touch() { return Gdx.app.getType() == Application.ApplicationType.Android && !gp.keyH.onController; }
+    public boolean touch() { return Gdx.app.getType() == Application.ApplicationType.Android && !gp.keyH.onController; }
 
     private List<String> caps(String action) {
         List<String> hit = new ArrayList<>(List.of(key(InputBindings.ATTACK)));
@@ -146,7 +150,7 @@ public final class KeyHints {
     }
 
     /** What is written on the first key, or button, for something. */
-    private String key(String action) {
+    public String key(String action) {
         String from = gp.keyH.onController ? "controller:" : "key:";
         for (String token : InputBindings.tokensFor(action)) {
             if (!token.startsWith(from)) continue;

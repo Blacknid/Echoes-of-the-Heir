@@ -47,6 +47,7 @@ public class MichiGame extends ApplicationAdapter {
         // previous, now-dead GL context, see ResourceCache.resetImages() for why that corrupts
         // rendering (wrong texture bound to a recycled GL id) if not cleared before anything loads.
         util.ResourceCache.resetImages();
+        entity.PieceArt.forget();
 
         // Online license activation/login, same call on every backend (desktop, Android).
         // First run on this install: ACTIVATE issues a fresh license and persists only an
@@ -201,9 +202,6 @@ public class MichiGame extends ApplicationAdapter {
         // Use the LOGICAL resolution (not device px), the camera/viewport magnify it by pixelScale.
         renderer.begin(gp.screenWidth, gp.screenHeight);
         gp.draw(renderer);
-        if (gp.memoryFlashback != null && gp.memoryFlashback.isActive()) {
-            gp.memoryFlashback.draw(renderer);
-        }
         renderer.end();
 
         if (touchOverlay != null) touchOverlay.draw();

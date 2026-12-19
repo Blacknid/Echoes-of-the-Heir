@@ -192,7 +192,7 @@ public class MonsterFactory {
         int hcx = m.solidArea.x + m.solidArea.width  / 2;
         int hcy = m.solidArea.y + m.solidArea.height / 2;
         int hr  = Math.min(m.solidArea.width, m.solidArea.height) / 2;
-        m.setOctagonHurt(hcx, hcy, hr);
+        if (!readHurtArea(m, def, ts)) m.setOctagonHurt(hcx, hcy, hr);
 
         // Sprites
         String sheet = def.get("spriteSheet");
@@ -215,6 +215,7 @@ public class MonsterFactory {
         // New combat properties
         m.frontalArmor = boolVal(def, "frontalArmor", false);
         m.rootOnContactDuration = intVal(def, "rootDuration", 0);
+        m.nuggetChance = floatVal(def, "nuggetChance", 0f);
         int phasingCycle = intVal(def, "phasingCycleDuration", 0);
         if (phasingCycle > 0) {
             m.phasing = true;
@@ -277,19 +278,26 @@ public class MonsterFactory {
         }
     }
 
+    /** Takes "name": { "x": 1, ... } out of the text and puts it into the map as name.x and so on. */
+    static String flattenArea(String obj, String name, Map<String, String> map) {
+        int start = obj.indexOf('"' + name + '"'), open = start < 0 ? -1 : obj.indexOf('{', start), close = open < 0 ? -1 : obj.indexOf('}', open);
+        if (close < 0) return obj;
+        parseKeyValues(obj.substring(open + 1, close), name + ".", map);
+        return obj.substring(0, start) + obj.substring(close + 1);
+    }
+
+    /** Where somebody can be hit, from "hurtArea" (for tiles of 64). False if it is not given. */
+    static boolean readHurtArea(Entity e, Map<String, String> def, int ts) {
+        if (!def.containsKey("hurtArea.width")) return false;
+        e.setHurtBox(intVal(def, "hurtArea.x", 0) * ts / 64, intVal(def, "hurtArea.y", 0) * ts / 64,
+            intVal(def, "hurtArea.width", 40) * ts / 64, intVal(def, "hurtArea.height", 48) * ts / 64);
+        return true;
+    }
+
     private static void parseObject(String obj) {
         Map<String, String> map = new HashMap<>();
-        // Handle nested solidArea object by flattening
-        int saStart = obj.indexOf("\"solidArea\"");
-        if (saStart >= 0) {
-            int braceStart = obj.indexOf('{', saStart);
-            int braceEnd = obj.indexOf('}', braceStart);
-            if (braceStart >= 0 && braceEnd >= 0) {
-                String inner = obj.substring(braceStart + 1, braceEnd);
-                parseKeyValues(inner, "solidArea.", map);
-                obj = obj.substring(0, saStart) + obj.substring(braceEnd + 1);
-            }
-        }
+        obj = flattenArea(obj, "solidArea", map);
+        obj = flattenArea(obj, "hurtArea", map);
         // Handle framesPerRow array by joining as comma string
         int fpStart = obj.indexOf("\"framesPerRow\"");
         if (fpStart >= 0) {

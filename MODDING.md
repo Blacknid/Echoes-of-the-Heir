@@ -80,6 +80,8 @@ For items of type `sword`, all optional: `swingSpeed`, `swingReach` and `swingWa
 swinging) in percent; `piercing` (heavy hits ignore armour), `staggers` (every hit stops an attack),
 `burning` (sets monsters on fire) and `shadowStrike` (a shadow repeats the third hit, the dash attack and the spin),
 each `true` or left out. The weapon's picture is 32x32 and points to the upper right.
+`dashAttack` is what an attack out of a dash does: `cut` (through everybody, the usual one), `stab` (two quick stabs),
+`slam` (a jump that hits all around), `fire` (leaves burning ground) or `shadowStep` (appears behind the nearest monster).
 
 #### People
 
@@ -289,13 +291,27 @@ be seen (4), `over` = true lets it float above the player. `after` and `until` a
 ### Smaller things
 
 - A `Breakable` with `needs` = `charge` breaks only under a charged hit.
+- `Breakable` kinds: `small_` or `big_` with `crate_dark`, `crate_light`, `barrel_dark`, `barrel_light`, `blue_vase` or `brown_vase`. The player pushes them by walking (not with `needs`, and not in multiplayer). They stand in their old place when the map is entered again.
 - The map property `drips` = true lets drops fall on the `WaterZone`s.
 - A `MemoryGate` with `requiredFragment` opens with that one memory. Who has been behind it before may always pass.
 - An NPC on a map can have `afterQuest` and `untilQuest`: the person is only there after the first quest and until the second is done.
+- `solidArea` and `hurtArea` (`x`, `y`, `width`, `height`, for tiles of 64) for monsters and NPCs: where they stand, which nobody can walk into, and where they can be hit. Without `hurtArea` a box around the middle of `solidArea` is used. Press H in the game to see both (pink line and filled).
+- `nuggetChance` (0 to 1) for monsters: how often one leaves a gold nugget, worth 100 coins, besides its coins. Bosses always leave one.
+- `standsOnProp: true` for an NPC who stands on a table or a carpet: the shadow is drawn on that, not hidden below it.
 - A state of an NPC in `npcs.json` can have `requiredFragmentId` (needs that memory) and `once` (a mark; the state is over when it was heard).
 - A quest step can have smaller goals in `before`: `"map#mark=Text|fragments:3=Text"`. The first one that is not reached yet is shown.
 
 **Light.** Put a `Lighting` object just below the foot of what glows, not inside it, or the foot throws a hard shadow.
+
+### Pictures you can draw yourself
+
+The game makes these itself, and uses your file as soon as it exists.
+
+- `res/memories/<fragment id>.png`, 96x56: the painting of a memory. Without one, `unfinished.png` is shown.
+- `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow.
+- `res/Interactive/gold_nugget.png`: gold on the ground.
+
+Do not paint a shadow under people, monsters, crates or vases: the game draws it.
 
 ### Building the big cave again
 

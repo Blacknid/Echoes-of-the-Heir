@@ -4,7 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 import entity.Entity;
-import entity.Particle;
+import entity.Bits;
+import entity.PieceArt;
 import gfx.Color;
 import gfx.GdxRenderer;
 import gfx.Sprite;
@@ -120,21 +121,11 @@ public class IT_GrassPatch extends interactiveTile {
     @Override
     public gfx.geom.Rect artBounds() { return new gfx.geom.Rect(worldX, worldY, drawWidth, drawHeight); }
 
-    /** Small burst of the grass's own sprite, cut into a few tumbling/fading debris particles. */
+    /** A few leaves and stalks in its own colours. */
     public void spawnDestroyBurst() {
-        if (image == null || gp.particlePool == null) return;
-        int count = 4;
-        int debrisSize = Math.max(6, Math.min(drawWidth, drawHeight) / 2);
-        int cx = getCenterX(), cy = getCenterY();
-        for (int i = 0; i < count; i++) {
-            Particle p = gp.particlePool.get();
-            float angle = (float) (Math.random() * Math.PI * 2);
-            float burstSpeed = 0.6f + (float) Math.random() * 0.8f;
-            int lifeTicks = 16 + (int) (Math.random() * 8);
-            p.setAsImageDebris(this, image, cx, cy, debrisSize, angle, burstSpeed, lifeTicks);
-            p.depthSortYOffset = -gp.tileSize * 2;
-            gp.particleList.add(p);
-        }
+        if (image == null) return;
+        Bits.breakUp(gp, "patch:" + System.identityHashCode(image), image, PieceArt.Kind.PLANT,
+            worldX + drawWidth / 2, worldY + drawHeight - 4, drawWidth, drawHeight, Math.max(1, (int) Math.round(gp.scale)));
     }
 
     @Override public Color getParticleColor()  { return new Color(90, 150, 70); }

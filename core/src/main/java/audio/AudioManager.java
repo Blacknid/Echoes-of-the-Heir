@@ -19,7 +19,15 @@ public class AudioManager {
     private final Sound dialogueTyping = new Sound();
     private boolean dialogueTypingActive = false;
 
+    private int playing = -1;
+
+    /** Play it, but let it go on if it is the one that plays already. */
+    public void keepMusic(int index) {
+        if (index != playing) playMusic(index);
+    }
+
     public void playMusic(int index) {
+        playing = index;
         music.stop();
         music.setFile(index);
         music.play();
@@ -27,6 +35,7 @@ public class AudioManager {
     }
 
     public void stopMusic() {
+        playing = -1;
         music.stop();
     }
 

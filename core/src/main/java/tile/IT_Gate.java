@@ -91,7 +91,7 @@ public class IT_Gate extends interactiveTile {
         super.update();
         if (!after.isEmpty() && frameIndex == 0 && !opening && gp.eHandler.isMarked(after)) {
             open();
-            if (gp.player.spawnFadeAlpha >= 1f) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+            if (gp.player.sinceArrival > 40) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
         }
         if (opening) {
             frameTicks++;

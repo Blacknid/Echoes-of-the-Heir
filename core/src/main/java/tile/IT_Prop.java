@@ -45,27 +45,27 @@ public class IT_Prop extends interactiveTile {
     static {
         VARIANTS.put(DEFAULT_VARIANT, new Variant(
                 "/res/Interactive/Tree.png",
-                3, 4, 2f, 1.5f, 1f));
+                3, 4, 2f, 1.25f, 0.5f, 0.06f, 0.375f));
         VARIANTS.put("Fruit", new Variant(
                 "/res/Interactive/Fruits_Tree.png",
-                3, 4, 1f, 1.5f, 1f));
+                3, 4, 1f, 1.25f, 0.5f, -0.06f, 0.19f));
         VARIANTS.put("Yellow", new Variant(
                 "/res/Interactive/Yellow_Tree.png",
-                5, 5, 1f, 1.5f, 1f));
+                5, 5, 1f, 1.4f, 0.5f, 0.09f, 0.19f));
         VARIANTS.put("Pin", new Variant(
                 "/res/Interactive/Pin_Tree.png",
-                3, 5, 1f, 1.5f, 0.5f));
+                3, 5, 1f, 1f, 0.4f, 0.03f, -0.6f));
         VARIANTS.put("Statue", new Variant(
                 "/res/Interactive/Statue.png",
-                3, 3, 1f, 1.5f, 0.5f,
-                0f, -0.75f
+                3, 3, 1f, 1.5f, 0.6f,
+                -0.06f, -0.56f
             ));
         VARIANTS.put("Glow", new Variant(
                 "/res/Interactive/Glow_Tree.png",
-                5, 5, 1f, 1.5f, 1f));
+                5, 5, 1f, 1.6f, 0.5f, 0.19f, 0.31f));
         VARIANTS.put("Glow2", new Variant(
                 "/res/Interactive/Glow2_Tree.png",
-                4, 5, 1f, 1.5f, 1f));
+                4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
 
     }
 
@@ -334,10 +334,12 @@ public class IT_Prop extends interactiveTile {
 
     private boolean offscreen(int drawSize) {
         int ax = anchorX(drawSize), ay = anchorY(drawSize);
-        return ax + drawSize <= gp.getCamWorldX() - gp.player.screenX ||
-               ax >= gp.getCamWorldX() + (gp.screenWidth - gp.player.screenX) ||
-               ay + drawSize <= gp.getCamWorldY() - gp.player.screenY ||
-               ay >= gp.getCamWorldY() + (gp.screenHeight - gp.player.screenY);
+        int room = gp.tileSize / 2; // for the wind, a shaking screen and the zoom while talking
+        int height = assets.shadow == null ? drawSize : Math.max(drawSize, assets.shadow.getHeight()); // often taller than wide
+        return ax + drawSize + room <= gp.getCamWorldX() - gp.player.screenX ||
+               ax - room >= gp.getCamWorldX() + (gp.screenWidth - gp.player.screenX) ||
+               ay + height + room <= gp.getCamWorldY() - gp.player.screenY ||
+               ay - room >= gp.getCamWorldY() + (gp.screenHeight - gp.player.screenY);
     }
 
     @Override

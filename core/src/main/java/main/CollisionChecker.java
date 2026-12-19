@@ -47,6 +47,9 @@ public class CollisionChecker {
         gridRows = (gp.worldHeight / GRID_CELL_SIZE) + 2;
         int totalCells = gridCols * gridRows;
         spatialGrid = new ArrayList[totalCells];
+        fineCols = gp.worldWidth / FINE + 1;
+        fineRows = gp.worldHeight / FINE + 1;
+        fine = new byte[fineCols * fineRows];
         
         for (int i = 0; i < shapeCount; i++) {
             Rect r = gp.tileM.collisionBounds.get(i);
@@ -99,6 +102,68 @@ public class CollisionChecker {
             if (r.intersects(rects.get(i))) return true;
         }
         return false;
+    }
+
+    /** A wall: a shape of the map, or a tile that blocks as a whole. */
+    public boolean hitsWall(Rect r) {
+        if (!gp.tileM.collisionTileLayers.isEmpty()) {
+            int ts = gp.tileSize;
+            for (int row = r.y / ts; row <= (r.y + r.height) / ts; row++)
+                for (int col = r.x / ts; col <= (r.x + r.width) / ts; col++) if (gp.tileM.isTileBlocking(col, row)) return true;
+        }
+        if (fine == null || r.x < 0 || r.y < 0 || (r.x + r.width) / FINE >= fineCols || (r.y + r.height) / FINE >= fineRows) return rectHitsCollision(r);
+        boolean near = false;
+        for (int y = r.y / FINE; y <= (r.y + r.height) / FINE; y++) {
+            for (int x = r.x / FINE; x <= (r.x + r.width) / FINE; x++) {
+                int n = y * fineCols + x;
+                if (fine[n] == 0) {
+                    cell.setBounds(x * FINE, y * FINE, FINE, FINE);
+                    if (!rectHitsCollision(cell)) fine[n] = 1;
+                    else {
+                        cell.setBounds(x * FINE + FINE / 2, y * FINE + FINE / 2, 1, 1);
+                        fine[n] = (byte) (rectHitsCollision(cell) ? 3 : 2);
+                    }
+                }
+                if (fine[n] == 3 && r.x <= x * FINE + FINE / 2 && r.x + r.width > x * FINE + FINE / 2
+                    && r.y <= y * FINE + FINE / 2 && r.y + r.height > y * FINE + FINE / 2) return true;
+                near |= fine[n] > 1;
+            }
+        }
+        return near && rectHitsCollision(r);
+    }
+
+    // What is known of the walls in small squares, found out when somebody asks: 1 = none, 2 = some, 3 = in the middle of it too.
+    // Most places are far from a wall or deep in one, and need no look at the shapes themselves.
+    private static final int FINE = 8;
+    private byte[] fine;
+    private int fineCols, fineRows;
+    private final Rect cell = new Rect();
+
+    private final Rect stepTo = new Rect();
+
+    /** Whether somebody can move by this much. Out of somebody they already stand in is always possible. */
+    public boolean mayStep(Entity me, int dx, int dy) {
+        Rect b = me.solidArea;
+        stepTo.setBounds(me.worldX + b.x + dx, me.worldY + b.y + dy, b.width, b.height);
+        return !hitsWall(stepTo) && !runsInto(me, gp.obj, dx, dy) && !runsInto(me, gp.iTile, dx, dy) && !runsInto(me, gp.npc, dx, dy)
+            && !runsInto(me, gp.monster, dx, dy) && !runsInto(me, gp.player, dx, dy);
+    }
+
+    private boolean runsInto(Entity me, Entity[] those, int dx, int dy) {
+        for (Entity e : those) {
+            if (e == null || e == me || !e.collision || e.type == Entity.TYPE_MONSTER && (e.dying || !e.alive) || those == gp.obj && e.lightSource) continue;
+            if (runsInto(me, e, dx, dy)) return true;
+        }
+        return false;
+    }
+
+    private static boolean runsInto(Entity me, Entity e, int dx, int dy) {
+        Rect b = me.solidArea, o = e.solidArea;
+        int x = me.worldX + b.x, y = me.worldY + b.y, ox = e.worldX + o.x, oy = e.worldY + o.y;
+        if (x + dx >= ox + o.width || x + dx + b.width <= ox || y + dy >= oy + o.height || y + dy + b.height <= oy) return false;
+        if (x >= ox + o.width || x + b.width <= ox || y >= oy + o.height || y + b.height <= oy) return true;
+        int cx = 2 * x + b.width - 2 * ox - o.width, cy = 2 * y + b.height - 2 * oy - o.height;
+        return cx * dx + cy * dy <= 0; // already in it: only away from its middle
     }
 
     /**
@@ -427,9 +492,9 @@ public class CollisionChecker {
                     case Entity.DIR_RIGHT -> entityX += entity.speed;
                 }
 
-                // Check intersection, use hurtPolygon on the target if present, else fall back to AABB
+                // Something that flies hits the body; walking is about where they stand
                 boolean hit;
-                if (target[i].hurtPolygon != null) {
+                if (entity instanceof entity.Projectile && target[i].hurtPolygon != null) {
                     // Translate the local-space polygon to world space for this check
                     IntPolygon wp = target[i].hurtPolygon;
                     Rect attackRect = new Rect(
@@ -456,168 +521,70 @@ public class CollisionChecker {
         return index;
     }
 
-    /**
-     * Cone-vs-entity overlap for the free-aim melee attack hitbox (replaces the old cardinal
-     * {@code Rect} attack box). Broad-phase distance pre-filter, then narrow-phase: samples the
-     * target's hurtPolygon vertices (or solidArea corners/center as a fallback) against
-     * {@link gfx.geom.Cone#contains}, mirroring the vertex-sampling pattern {@code checkEntity}
-     * already uses for polygon targets. Returns the first hit index, or 999 if none.
-     */
-    public int checkEntityCone(gfx.geom.Cone cone, Entity[] target) {
-        int index = 999;
-
-        for (int i = 0; i < target.length; i++) {
-            if (target[i] == null) continue;
-            if (target[i].type == Entity.TYPE_MONSTER &&
-                (target[i].dying || !target[i].alive)) {
-                continue;
-            }
-
-            double dx = cone.apexX - target[i].worldX;
-            double dy = cone.apexY - target[i].worldY;
-            double reach = cone.radius + Math.max(target[i].solidArea.width, target[i].solidArea.height);
-            if (dx * dx + dy * dy > reach * reach) continue;
-
-            boolean hit;
-            if (target[i].hurtPolygon != null) {
-                IntPolygon wp = target[i].hurtPolygon;
-                wp.translate(target[i].worldX, target[i].worldY);
-                hit = false;
-                for (int v = 0; v < wp.npoints; v++) {
-                    if (cone.contains(wp.xpoints[v], wp.ypoints[v])) { hit = true; break; }
-                }
-                if (!hit) {
-                    // Cone apex/rim sample falling inside a target that's small relative to the cone.
-                    Rect b = wp.getBounds();
-                    hit = wp.contains(cone.apexX, cone.apexY) ||
-                          cone.intersects(b.x, b.y, b.width, b.height) && wp.contains((b.x + b.width / 2.0), (b.y + b.height / 2.0));
-                }
-                wp.translate(-target[i].worldX, -target[i].worldY);
-            } else {
-                Rect r = target[i].solidArea;
-                int tx = target[i].worldX + r.x;
-                int ty = target[i].worldY + r.y;
-                hit = cone.contains(tx, ty) || cone.contains(tx + r.width, ty) ||
-                      cone.contains(tx, ty + r.height) || cone.contains(tx + r.width, ty + r.height) ||
-                      cone.contains(tx + r.width / 2.0, ty + r.height / 2.0);
-            }
-
-            if (hit) {
-                index = i;
-                break;
-            }
-        }
-
-        return index;
+    /** Whether an attack touches somebody or something: its body if it has one, else the box it stands with. */
+    public static boolean touches(gfx.geom.Cone cone, Entity e) {
+        if (e.hurtPolygon != null) return cone.touches(e.hurtPolygon, e.worldX, e.worldY);
+        Rect r = e.solidArea;
+        return cone.intersects(e.worldX + r.x, e.worldY + r.y, r.width, r.height);
     }
 
-    /**
-     * Same hit test as {@link #checkEntityCone}, but collects every matching index instead of
- * stopping at the first, used for the melee attack cone so a single swing can hit all
-     * monsters caught in it, not just the nearest one in array order.
-     */
+    private static boolean canBeHit(Entity e) {
+        return e != null && (e.type != Entity.TYPE_MONSTER || e.alive && !e.dying);
+    }
+
+    /** The first one an attack touches, or 999. */
+    public int checkEntityCone(gfx.geom.Cone cone, Entity[] target) {
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i])) return i;
+        return 999;
+    }
+
+    /** Everyone an attack touches. */
     public java.util.List<Integer> checkEntityConeAll(gfx.geom.Cone cone, Entity[] target) {
         java.util.List<Integer> hits = new java.util.ArrayList<>();
-
-        for (int i = 0; i < target.length; i++) {
-            if (target[i] == null) continue;
-            if (target[i].type == Entity.TYPE_MONSTER &&
-                (target[i].dying || !target[i].alive)) {
-                continue;
-            }
-
-            double dx = cone.apexX - target[i].worldX;
-            double dy = cone.apexY - target[i].worldY;
-            double reach = cone.radius + Math.max(target[i].solidArea.width, target[i].solidArea.height);
-            if (dx * dx + dy * dy > reach * reach) continue;
-
-            boolean hit;
-            if (target[i].hurtPolygon != null) {
-                IntPolygon wp = target[i].hurtPolygon;
-                wp.translate(target[i].worldX, target[i].worldY);
-                hit = false;
-                for (int v = 0; v < wp.npoints; v++) {
-                    if (cone.contains(wp.xpoints[v], wp.ypoints[v])) { hit = true; break; }
-                }
-                if (!hit) {
-                    Rect b = wp.getBounds();
-                    hit = wp.contains(cone.apexX, cone.apexY) ||
-                          cone.intersects(b.x, b.y, b.width, b.height) && wp.contains((b.x + b.width / 2.0), (b.y + b.height / 2.0));
-                }
-                wp.translate(-target[i].worldX, -target[i].worldY);
-            } else {
-                Rect r = target[i].solidArea;
-                int tx = target[i].worldX + r.x;
-                int ty = target[i].worldY + r.y;
-                hit = cone.contains(tx, ty) || cone.contains(tx + r.width, ty) ||
-                      cone.contains(tx, ty + r.height) || cone.contains(tx + r.width, ty + r.height) ||
-                      cone.contains(tx + r.width / 2.0, ty + r.height / 2.0);
-            }
-
-            if (hit) hits.add(i);
-        }
-
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i])) hits.add(i);
         return hits;
     }
 
     /**
- * Where (if anywhere) does the attack cone touch a solid, non-monster collision, a Tiled
-     * collision shape/blocking tile, or a solid obj/iTile/npc? Monsters are deliberately excluded:
-     * they already get their own knockback from a hit (see Player.damageMonster), this is only for
-     * the "swing into a wall/object and bounce off it" case. Returns the cone's apex (attacker
-     * position) if nothing hit, so callers should check the boolean return, not just the point.
- * Deliberately approximate (bounding-box tests, not exact polygon overlap), this only drives a
-     * cosmetic push-back + impact VFX, not real physics, so precision isn't worth the complexity.
+     * Whether a swing ends on something solid that does not give way: a wall, a chest, somebody to talk to.
+     * Monsters, and what breaks from this swing, do not count. The point where it does goes into {@code at}.
      */
-    public boolean checkAttackEnvironmentHit(gfx.geom.Cone cone, gfx.geom.Rect outContactPoint) {
+    public boolean checkAttackEnvironmentHit(gfx.geom.Cone cone, Rect at) {
         Rect cb = cone.getBounds();
-
-        // Blocking map tiles under the cone's bounding box.
         int ts = gp.tileSize;
-        int leftCol = cb.x / ts, rightCol = (cb.x + cb.width) / ts;
-        int topRow = cb.y / ts, bottomRow = (cb.y + cb.height) / ts;
         if (!gp.tileM.collisionTileLayers.isEmpty()) {
-            for (int row = topRow; row <= bottomRow; row++) {
-                for (int col = leftCol; col <= rightCol; col++) {
-                    if (gp.tileM.isTileBlocking(col, row)) {
-                        outContactPoint.x = (int) cone.apexX + (int) (Math.cos(cone.centerAngle) * cone.radius);
-                        outContactPoint.y = (int) cone.apexY + (int) (Math.sin(cone.centerAngle) * cone.radius);
-                        return true;
-                    }
+            for (int row = cb.y / ts; row <= (cb.y + cb.height) / ts; row++) {
+                for (int col = cb.x / ts; col <= (cb.x + cb.width) / ts; col++) {
+                    if (!gp.tileM.isTileBlocking(col, row)) continue;
+                    Rect tile = new Rect(col * ts, row * ts, ts, ts);
+                    if (cone.touches(tile)) return meets(cone, tile, 0, 0, at);
                 }
             }
         }
-
-        // Tiled collision shapes (rects/polygons/ellipses from objectgroup layers).
-        ArrayList<Shape> shapes = gp.tileM.collisionShapes;
-        for (int i = 0; i < shapes.size(); i++) {
-            if (shapes.get(i).intersects(cb)) {
-                outContactPoint.x = (int) cone.apexX + (int) (Math.cos(cone.centerAngle) * cone.radius);
-                outContactPoint.y = (int) cone.apexY + (int) (Math.sin(cone.centerAngle) * cone.radius);
-                return true;
-            }
+        for (Shape shape : gp.tileM.collisionShapes) {
+            if (shape.intersects(cb) && cone.touches(shape)) return meets(cone, shape, 0, 0, at);
         }
+        return hitsSolid(cone, gp.obj, at) || hitsSolid(cone, gp.iTile, at) || hitsSolid(cone, gp.npc, at);
+    }
 
-        // Solid obj/iTile/npc (monsters excluded on purpose, see method doc).
-        if (coneHitsSolidArray(cone, gp.obj, outContactPoint)) return true;
-        if (coneHitsSolidArray(cone, gp.iTile, outContactPoint)) return true;
-        if (coneHitsSolidArray(cone, gp.npc, outContactPoint)) return true;
+    private boolean hitsSolid(gfx.geom.Cone cone, Entity[] arr, Rect at) {
+        if (arr == null) return false;
+        for (Entity e : arr) {
+            if (e == null || !e.collision || !touches(cone, e)) continue;
+            if (e instanceof tile.interactiveTile t && t.destructible && t.isCorrectItem(gp.player)) continue;
+            return e.hurtPolygon != null ? meets(cone, e.hurtPolygon, e.worldX, e.worldY, at)
+                                         : meets(cone, e.solidArea, e.worldX, e.worldY, at);
+        }
         return false;
     }
 
-    private boolean coneHitsSolidArray(gfx.geom.Cone cone, Entity[] arr, gfx.geom.Rect outContactPoint) {
-        if (arr == null) return false;
-        for (Entity e : arr) {
-            if (e == null || !e.collision) continue;
-            Rect r = e.solidArea;
-            int ex = e.worldX + r.x, ey = e.worldY + r.y;
-            if (cone.intersects(ex, ey, r.width, r.height)) {
-                outContactPoint.x = ex + r.width / 2;
-                outContactPoint.y = ey + r.height / 2;
-                return true;
-            }
-        }
-        return false;
+    /** Where the middle of the swing meets a shape that lies at dx, dy; its tip if it goes past. Always true. */
+    private static boolean meets(gfx.geom.Cone cone, Shape s, int dx, int dy, Rect at) {
+        double cos = Math.cos(cone.centerAngle), sin = Math.sin(cone.centerAngle), d = 8;
+        while (d < cone.radius && !s.contains(cone.apexX + cos * d - dx, cone.apexY + sin * d - dy)) d += 3;
+        at.x = (int) (cone.apexX + cos * d);
+        at.y = (int) (cone.apexY + sin * d);
+        return true;
     }
 
     // OPTIMIZATION: Reduce redundant coordinate modifications

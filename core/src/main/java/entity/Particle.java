@@ -27,10 +27,6 @@ public class Particle extends Entity implements Poolable {
     public static final int STYLE_SPARK = 4;
     public static final int STYLE_TRAIL = 5;
     public static final int STYLE_BOB = 6;
-    // Image-based debris burst (e.g. destroyed grass): tumbles outward, shrinks, and fades. Unlike
-    // STYLE_BOB it uses whatever Sprite the generator supplies via getParticleImage(), no fixed
-    // asset set, so any destructible tile can reuse this just by returning its own sprite.
-    public static final int STYLE_IMAGE_DEBRIS = 7;
     // Static one-shot stamp at a fixed world point (e.g. Strike_impact.png where a swing hit a wall/
     // object), no movement, no tumble. Plays through `frames` (if set) as a simple flipbook over its
     // lifetime, else just shows `image` and fades.
@@ -39,31 +35,26 @@ public class Particle extends Entity implements Poolable {
     // gentle rise), used for swim dashes instead of the dust bob burst.
     public static final int STYLE_SPLASH = 9;
 
+    /** A piece of something broken: {@link #frames} holds its angles. See {@link Bits}. */
+    static final int STYLE_PIECE = 10;
+    /** What a drop leaves on the ground. */
+    static final int STYLE_SPOT = 11;
+    /** Light that flies to the player. */
+    static final int STYLE_EXP = 12;
+    static final int STYLE_RING = 13, STYLE_FOAM = 14;         // on the water
+    static final int STYLE_FLASH = 15;
+
+    int px;              // size of one art pixel
+    float z, vz;         // height above the ground, and how fast it rises
+    float turn, spin;
+    int waits;           // STYLE_EXP: ticks before it sets off
+    int wide, tall;      // STYLE_FLASH: size of the picture
+    boolean big, light;
+
     public Sprite image;
     public Sprite[] frames; // STYLE_IMPACT: optional flipbook, played once over the particle's life
-    public float rotationDeg; // STYLE_IMAGE_DEBRIS: current tumble rotation
 
-    private static Sprite[] BOB_IMAGES = null;
-    static Sprite getRandomBob(GamePanel gp) {
-        if (BOB_IMAGES == null) {
-            int sz = gp.tileSize;
-            BOB_IMAGES = new Sprite[] {
-                util.ResourceCache.loadScaledImageIfPresent("/res/effects/bob1.png", sz, sz),
-                util.ResourceCache.loadScaledImageIfPresent("/res/effects/bob2.png", sz, sz),
-                util.ResourceCache.loadScaledImageIfPresent("/res/effects/bob3.png", sz, sz)
-            };
-        }
-        return BOB_IMAGES[(int)(Math.random() * 3)];
-    }
-
-    private static final Color BLOOD_OUTER = new Color(120, 15, 20);
-    private static final Color HIT_GLOW = new Color(255, 220, 120);
-    private static final Color HIT_CROSS = new Color(255, 255, 235);
-    private static final Color SPARK_CORE = new Color(255, 255, 220);
-    private static final Color SPARK_OUTER = new Color(255, 180, 60);
-    private static final Color TRAIL_COLOR = new Color(200, 190, 170, 160);
-    private static final Color SPLASH_CORE = new Color(210, 235, 255);
-    private static final Color SPLASH_OUTER = new Color(90, 150, 210);
+    private static final Color WHITE = new Color(255, 255, 255), BLACK = new Color(0, 0, 0), DUST = new Color(206, 190, 160);
 
     public Particle(GamePanel gp, Entity generator, Color color, int size, int speed, int maxLife, int xd, int yd) {
 
@@ -90,166 +81,264 @@ public class Particle extends Entity implements Poolable {
         }
     }
 
-    public void update() {
-        fx += velocityX;
-        fy += velocityY;
-
-        switch (style) {
-            case STYLE_BLOOD:
-                velocityX *= 0.90f;
-                velocityY = velocityY * 0.93f + 0.11f;
-                break;
-            case STYLE_HIT:
-                velocityX *= 0.88f;
-                velocityY = velocityY * 0.90f + 0.08f;
-                break;
-            case STYLE_DUST:
-                velocityX *= 0.94f;
-                velocityY = velocityY * 0.94f + 0.05f;
-                break;
-            case STYLE_SPARK:
-                velocityX *= 0.85f;
-                velocityY *= 0.85f;
-                break;
-            case STYLE_TRAIL:
-                velocityX *= 0.92f;
-                velocityY = velocityY * 0.92f - 0.04f; // rises slightly
-                break;
-            case STYLE_BOB:
-                velocityX *= 0.88f;
-                velocityY = velocityY * 0.90f - 0.06f; // gentle rise
-                break;
-            case STYLE_IMAGE_DEBRIS:
-                velocityX *= 0.90f;
-                velocityY = velocityY * 0.92f + 0.10f; // falls back down like a flicked-off chunk
-                rotationDeg += xd * 14f; // tumble; direction/speed come from the burst's xd sign
-                break;
-            case STYLE_IMPACT:
-                break; // static, no velocity, just ages out (fade handled in draw())
-            case STYLE_SPLASH:
-                velocityX *= 0.92f;
-                velocityY += 0.16f; // stronger gravity than dust, falls back to the water fast
-                break;
-            default:
-                velocityY += 0.09f;
-                break;
-        }
-
+    /**
+     * Throw it from a point on the ground, z above it. From then on fx, fy is the point on the ground below it.
+     * Speeds are world pixels a tick; px is the size of one art pixel.
+     */
+    void launch(int style, Color color, double x, double y, double z, double vx, double vy, double vz, int lifeTicks, int px) {
+        generator = null;
+        this.style = style;
+        this.color = color;
+        this.px = px;
+        this.z = (float) z;
+        this.vz = (float) vz;
+        size = 0;
+        fx = (float) x;
+        fy = (float) y;
+        velocityX = (float) vx;
+        velocityY = (float) vy;
+        life = initialLife = lifeTicks;
+        alive = true;
         worldX = (int) fx;
         worldY = (int) fy;
-
-        life--;
-
-        if (life <= 0) {
-            alive = false;
-        }
-
+        solidArea.x = solidArea.width = solidArea.height = 0;   // sorted by the point on the ground
+        solidArea.y = gp.tileSize;
+        depthSortYOffset = -gp.tileSize;
     }
 
-    public void draw(GdxRenderer g2) {
+    /** Falls to the ground, with a shadow below it. */
+    private boolean falls() {
+        return style == STYLE_PIECE || style == STYLE_BLOOD || style == STYLE_SPLASH || style == STYLE_EXP || style == STYLE_HIT || style == STYLE_DEFAULT;
+    }
 
-        int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;
-        int screenY = worldY - gp.getCamWorldY() + gp.player.screenY;
+    private boolean onTheGround() { return style == STYLE_SPOT || style == STYLE_RING || style == STYLE_FOAM; }
 
-        float alpha = 1.0f;
-        if (initialLife > 0) {
-            alpha = Math.max(0f, Math.min(1f, (float) life / initialLife));
+    public void update() {
+        if (falls()) {
+            fall();
+        } else {
+            fx += velocityX;
+            fy += velocityY;
+            switch (style) {
+                case STYLE_SPARK -> { velocityX *= 0.85f; velocityY *= 0.85f; }
+                case STYLE_TRAIL -> { velocityX *= 0.92f; velocityY = velocityY * 0.92f - 0.04f; }
+                case STYLE_BOB   -> { velocityX *= 0.88f; velocityY = velocityY * 0.90f - 0.06f; }
+                case STYLE_DUST  -> { velocityX *= 0.92f; velocityY *= 0.92f; z += 0.12f; }
+                default -> { }
+            }
         }
+        worldX = (int) fx;
+        worldY = (int) fy;
+        if (--life <= 0) alive = false;
+    }
 
-        changeAlpha(g2, alpha);
+    private void fall() {
+        if (style == STYLE_EXP && --waits <= 0) {               // to the player, faster and faster
+            float dx = gp.player.getCenterX() - fx, dy = gp.player.getCenterY() + 10 - fy, far = (float) Math.hypot(dx, dy);
+            float pace = Math.min(11f, 1.5f - waits * 0.28f);
+            z += (10 - z) * 0.1f;
+            if (far <= pace + 6) {
+                alive = false;
+                gp.player.gotExperience();
+                return;
+            }
+            fx += dx / far * pace;
+            fy += dy / far * pace;
+            return;
+        }
+        boolean moves = velocityX != 0f || velocityY != 0f;
+        if (moves) {
+            if (style == STYLE_PIECE) {                         // off the walls
+                if (blocked(gp, fx + velocityX, fy)) velocityX *= -0.5f;
+                if (blocked(gp, fx, fy + velocityY)) velocityY *= -0.5f;
+            }
+            fx += velocityX;
+            fy += velocityY;
+        }
+        if (z > 0f || vz > 0f) {
+            z += vz;
+            vz -= light ? 0.07f : 0.26f;
+            if (light) {                                        // a leaf sails from side to side
+                vz = Math.max(vz, -0.55f);
+                velocityX = velocityX * 0.96f + (float) Math.sin(life * 0.14) * 0.05f;
+                velocityY *= 0.94f;
+            }
+            turn += spin;
+            if (z > 0f) return;
+            z = 0f;
+            land();
+        } else if (moves) {
+            velocityX *= 0.8f;
+            velocityY *= 0.8f;
+            if (Math.hypot(velocityX, velocityY) < 0.08) velocityX = velocityY = 0f;
+        }
+    }
 
+    private void land() {
         switch (style) {
-            case STYLE_BLOOD:
-                g2.setColor(BLOOD_OUTER);
-                g2.fillOval(screenX, screenY, size, size);
-                g2.setColor(color);
-                int bloodCore = Math.max(2, size - 3);
-                g2.fillOval(screenX + 1, screenY + 1, bloodCore, bloodCore);
-                break;
-            case STYLE_HIT:
-                int glow = size + 3;
-                g2.setColor(HIT_GLOW);
-                g2.fillOval(screenX - 1, screenY - 1, glow, glow);
-                g2.setColor(color);
-                g2.fillOval(screenX, screenY, size, size);
-                g2.setColor(HIT_CROSS);
-                g2.fillRect(screenX + size / 2, screenY - 1, 1, size + 2);
-                g2.fillRect(screenX - 1, screenY + size / 2, size + 2, 1);
-                break;
-            case STYLE_SPARK:
-                g2.setColor(SPARK_OUTER);
-                g2.fillOval(screenX - 1, screenY - 1, size + 2, size + 2);
-                g2.setColor(SPARK_CORE);
-                g2.fillOval(screenX, screenY, size, size);
-                break;
-            case STYLE_SPLASH:
-                g2.setColor(SPLASH_OUTER);
-                g2.fillOval(screenX - 1, screenY - 1, size + 2, size + 2);
-                g2.setColor(SPLASH_CORE);
-                int splashCore = Math.max(1, size - 2);
-                g2.fillOval(screenX + 1, screenY + 1, splashCore, splashCore);
-                break;
-            case STYLE_TRAIL:
-                g2.setColor(TRAIL_COLOR);
-                g2.fillOval(screenX, screenY, size, size);
-                break;
-            case STYLE_BOB:
-                if (image != null) {
-                    // progress 1→0 as particle ages
-                    float progress = (float) life / initialLife;
-                    // size: grows from 0.35 to 1.0 in the first 40% of life, then holds at 1.0
-                    float sizeScale = progress > 0.6f
-                        ? 0.35f + (1.0f - progress) / 0.4f * 0.65f
-                        : 1.0f;
-                    // opacity: full for first 30%, then linear fade to 0
-                    float bobAlpha = progress > 0.7f ? 0.55f : (progress / 0.7f) * 0.55f;
-                    int drawSize = Math.max(1, (int)(size * sizeScale));
-                    int cx = screenX + size / 2 - drawSize / 2;
-                    int cy = screenY + size / 2 - drawSize / 2;
-                    changeAlpha(g2, bobAlpha);
-                    g2.drawImage(image, cx, cy, drawSize, drawSize);
+            case STYLE_BLOOD -> {
+                alive = false;
+                Bits.spot(gp, this);
+            }
+            case STYLE_SPLASH -> {
+                alive = false;
+                if (big) Bits.ring(gp, (int) fx, (int) fy, 10);
+            }
+            default -> {
+                float hit = -vz;
+                if (light || hit < 1.3f) {
+                    vz = spin = 0f;
+                    velocityX *= 0.5f;
+                    velocityY *= 0.5f;
+                    if (!light) turn = Math.round(turn / 8f) * 8 + (big ? 1 : 0); // nothing comes to rest on its edge
+                } else {
+                    vz = hit * 0.42f;
+                    spin *= -0.6f;
+                    velocityX *= 0.6f;
+                    velocityY *= 0.6f;
                 }
-                break;
-            case STYLE_IMAGE_DEBRIS:
-                if (image != null) {
-                    float progress = (float) life / initialLife; // 1 -> 0 as it ages
-                    changeAlpha(g2, Math.max(0f, progress));
-                    g2.drawImageRotated(image, screenX, screenY, size, size,
-                            size / 2f, size / 2f, rotationDeg);
-                }
-                break;
-            case STYLE_IMPACT:
-                Sprite frame = image;
-                float age = 1f - (float) life / initialLife; // 0 -> 1 as it ages
-                if (frames != null && frames.length > 0) {
-                    int idx = Math.min(frames.length - 1, (int) (age * frames.length));
-                    frame = frames[idx];
-                }
-                if (frame != null) {
-                    // Punchy pop-in: scales up from 60% to 100% over the first fifth of its life,
-                    // then holds at full size, reads as an impact rather than a static stamp.
-                    float growT = Math.min(1f, age / 0.2f);
-                    float scale = 0.6f + 0.4f * growT;
-                    int drawSize = Math.max(1, Math.round(size * scale));
-                    int cx = screenX + (size - drawSize) / 2;
-                    int cy = screenY + (size - drawSize) / 2;
-
-                    // Quick fade only on the last stretch of life, so the animation reads at full
-                    // strength and just tapers out at the very end instead of fading the whole time.
-                    float progress = (float) life / initialLife; // 1 -> 0 as it ages
-                    float fadeAlpha = Math.min(1f, progress / 0.25f);
-                    changeAlpha(g2, Math.max(0f, fadeAlpha));
-                    g2.drawImage(frame, cx, cy, drawSize, drawSize);
-                }
-                break;
-            default:
-                g2.setColor(color);
-                g2.fillRect(screenX, screenY, size, size);
-                break;
+            }
         }
+    }
 
-        changeAlpha(g2, 1f);
+    private static final gfx.geom.Rect POINT = new gfx.geom.Rect(0, 0, 4, 4);
 
+    static boolean blocked(GamePanel gp, float x, float y) {
+        POINT.x = (int) x - 2;
+        POINT.y = (int) y - 2;
+        return gp.cChecker.rectHitsCollision(POINT);
+    }
+
+    /** Shadows, and what lies flat on the ground: under everybody. */
+    @Override
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        if (onTheGround()) paint(g2);
+        else if (falls() && px > 0 && !light && style != STYLE_SPLASH) {
+            float width = style == STYLE_PIECE ? (frames[0].getWidth() - 3) * 0.75f * PieceArt.SIZE[shrunk()] : style == STYLE_EXP ? 4 : 2;
+            GroundShadow.oval(g2, left(fx), top(fy), width, z / px, px, 1f);
+        }
+    }
+
+    @Override
+    public void draw(GdxRenderer g2) {
+        if (!onTheGround()) paint(g2);
+    }
+
+    /** On screen, on the same raster as the rest of the world. */
+    private int left(float x) { return Math.floorDiv((int) x, px) * px - gp.getCamWorldX() + gp.player.screenX; }
+    private int top(float y)  { return Math.floorDiv((int) y, px) * px - gp.getCamWorldY() + gp.player.screenY; }
+
+    /** At the end it gets smaller in steps: 0 = full size ... PieceArt.SIZES - 1 = the smallest. */
+    private int shrunk() { return life >= SHRINKS ? 0 : Math.min(PieceArt.SIZES - 1, (SHRINKS - Math.max(1, life)) * PieceArt.SIZES / SHRINKS); }
+    private static final int SHRINKS = 32;
+
+    private int x0, y0;
+    private void dots(GdxRenderer g2, int x, int y, int w, int h, Color c) {
+        g2.setColor(c);
+        g2.fillRect(x0 + x * px, y0 + y * px, w * px, h * px);
+    }
+
+    private static Color mix(Color a, Color b, float t) {
+        return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t), Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+            Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    private void paint(GdxRenderer g2) {
+        if (px <= 0) px = Bits.pixel(gp);
+        x0 = left(fx + size / 2f);
+        y0 = top(fy + size / 2f - z);
+        float t = initialLife > 0 ? Math.max(0f, Math.min(1f, life / (float) initialLife)) : 1f; // 1 -> 0
+        float steps = (float) Math.ceil(t * 4f) / 4f;
+        Color c = color == null ? DUST : color;
+        g2.setAlpha(1f);
+        switch (style) {
+            case STYLE_PIECE -> {
+                if (frames == null) break;
+                Sprite s = frames[shrunk() * PieceArt.TURNS + Math.floorMod(Math.round(turn), PieceArt.TURNS)];
+                g2.drawImage(s, x0 - s.getWidth() / 2 * px, y0 - (s.getHeight() / 2 + 1) * px, s.getWidth() * px, s.getHeight() * px);
+            }
+            case STYLE_FLASH -> {
+                if (life > 2) g2.drawImage(image, x0 - wide / 2, y0 - tall, wide, tall);
+                g2.drawImageFlash(image, x0 - wide / 2, y0 - tall, wide, tall, life > 2 ? 1f : 0.5f);
+            }
+            case STYLE_BLOOD -> {
+                int n = big ? 3 : 2, tail = Math.min(2, Math.round(Math.abs(vz) / 1.6f)), up = vz < 0 ? tail : 0;
+                dots(g2, -1, -1 - up, n, n + tail, mix(c, BLACK, 0.45f));
+                dots(g2, -1, -1 - up, n - 1, n - 1 + tail, c);
+                if (big) dots(g2, -1, -1, 1, 1, mix(c, WHITE, 0.45f));
+            }
+            case STYLE_SPOT -> {
+                g2.setAlpha(Math.min(1f, (float) Math.ceil(t * 6f) / 3f) * 0.75f);
+                Color dark = mix(c, BLACK, 0.4f);
+                dots(g2, -1, 0, big ? 5 : 3, big ? 2 : 1, dark);
+                if (big) {
+                    dots(g2, 0, -1, 2, 1, dark);
+                    dots(g2, 0, 0, 2, 1, mix(c, BLACK, 0.15f));
+                }
+                dots(g2, big ? 6 : 3, big ? 1 : -1, 1, 1, dark);
+            }
+            case STYLE_HIT -> {                                  // a little star
+                int arm = t > 0.66f ? 2 : t > 0.33f ? 1 : 0;
+                dots(g2, -arm, 0, 2 * arm + 1, 1, c);
+                dots(g2, 0, -arm, 1, 2 * arm + 1, c);
+                dots(g2, 0, 0, 1, 1, WHITE);
+            }
+            case STYLE_SPARK -> {                                // a stroke along its way
+                int len = Math.max(1, Math.round((size > 5 ? 5 : 3) * t));
+                double v = Math.hypot(velocityX, velocityY), ux = v == 0 ? 1 : velocityX / v, uy = v == 0 ? 0 : velocityY / v;
+                for (int i = len; i >= 0; i--) {
+                    dots(g2, (int) Math.round(-ux * i), (int) Math.round(-uy * i), 1, 1, i == 0 ? WHITE : i == 1 ? mix(c, WHITE, 0.4f) : mix(c, BLACK, i * 0.1f));
+                }
+            }
+            case STYLE_SPLASH -> {
+                int tall = Math.abs(vz) > 1.2f ? 3 : 2;
+                dots(g2, -1, -1, big ? 3 : 2, tall, c);
+                dots(g2, -1, -1, 1, tall - 1, WHITE);
+            }
+            case STYLE_RING -> {
+                int r = Math.round((initialLife > 12 ? 13 : 4) * (1f - t)) + 1, parts = 4 * r + 8;
+                g2.setAlpha(steps * 0.8f);
+                for (int i = 0; i < parts; i++) {
+                    double a = 2 * Math.PI * i / parts;
+                    if (t >= 0.5f || i % 3 != 0) dots(g2, (int) Math.round(Math.cos(a) * r), (int) Math.round(Math.sin(a) * r * 0.45), 1, 1, c);
+                }
+            }
+            case STYLE_FOAM -> {
+                g2.setAlpha(steps * 0.8f);
+                dots(g2, 0, 0, t > 0.5f ? big ? 4 : 2 : 1, 1, c);
+                if (big && t > 0.6f) dots(g2, 1, -1, 2, 1, WHITE);
+            }
+            case STYLE_EXP -> {
+                if (life / 5 % 3 == 0) {
+                    dots(g2, -2, 0, 6, 2, mix(c, BLACK, 0.2f));
+                    dots(g2, 0, -2, 2, 6, mix(c, BLACK, 0.2f));
+                }
+                dots(g2, -1, 0, 4, 2, c);
+                dots(g2, 0, -1, 2, 4, c);
+                dots(g2, 0, 0, 2, 2, WHITE);
+            }
+            case STYLE_DUST, STYLE_TRAIL, STYLE_BOB -> {         // a puff: grows, shrinks, is gone
+                int r = t > 0.8f ? 1 : t > 0.3f ? big || style == STYLE_BOB ? 3 : 2 : 1;
+                if (style == STYLE_TRAIL) r = t > 0.5f ? 1 : 0;
+                g2.setAlpha(t > 0.5f ? 0.8f : 0.5f);
+                for (int y = -r; y <= r; y++) {                  // row by row, as it can be seen through
+                    int half = Math.abs(y) == r && r > 0 ? r - 1 : r;
+                    dots(g2, -half, y, 2 * half + 1, 1, y == r ? mix(c, BLACK, 0.22f) : y == -r ? mix(c, WHITE, 0.4f) : c);
+                }
+            }
+            case STYLE_IMPACT -> {
+                Sprite frame = frames != null && frames.length > 0 ? frames[Math.min(frames.length - 1, (int) ((1f - t) * frames.length))] : image;
+                if (frame == null) break;
+                g2.setAlpha(Math.min(1f, (float) Math.ceil(t * 12f) / 3f));
+                g2.drawImage(frame, worldX - gp.getCamWorldX() + gp.player.screenX, worldY - gp.getCamWorldY() + gp.player.screenY, size, size);
+            }
+            default -> {
+                int n = shrunk() < 2 ? 2 : 1;
+                dots(g2, 0, 2 - n, n, n, c);
+                dots(g2, 0, 1, n, 1, mix(c, BLACK, 0.3f));
+            }
+        }
+        g2.setAlpha(1f);
     }
 
     public void set(Entity generator, Color color, int size, int speed, int maxLife, int xd, int yd) {
@@ -284,32 +373,15 @@ public class Particle extends Entity implements Poolable {
         float randomY = (float) ((Math.random() - 0.5) * 0.6);
         this.velocityX = xd * speed + randomX;
         this.velocityY = yd * speed + randomY;
-    }
-
-    /**
-     * Configures this (pooled) particle as an image-debris chunk flying outward at {@code angleRad}
-     * from {@code centerX/centerY}, tumbling as it goes. Used for destructible-tile "burst" effects
-     * (e.g. cut grass) that want a scattered radial pop rather than the fixed 4-direction burst from
-     * {@link Entity#generateParticle}.
-     */
-    public void setAsImageDebris(Entity generator, Sprite sprite, int centerX, int centerY, int size,
-                                  float angleRad, float burstSpeed, int lifeTicks) {
-        this.generator = generator;
-        this.image = sprite;
-        this.color = null;
-        this.size = size;
-        this.style = STYLE_IMAGE_DEBRIS;
-        this.rotationDeg = (float) (Math.random() * 360);
-        this.xd = (Math.random() < 0.5) ? -1 : 1; // tumble direction
-        this.life = lifeTicks;
-        this.initialLife = lifeTicks;
-        this.alive = true;
-        this.fx = centerX - size / 2f;
-        this.fy = centerY - size / 2f;
-        this.worldX = (int) this.fx;
-        this.worldY = (int) this.fy;
-        this.velocityX = (float) Math.cos(angleRad) * burstSpeed;
-        this.velocityY = (float) Math.sin(angleRad) * burstSpeed - 0.6f; // slight upward pop
+        if (!falls() && style != STYLE_DUST) return;
+        if (style == STYLE_BLOOD || color == null) {            // everybody bleeds in their own colour
+            Sprite s = positionEntity.type == TYPE_MONSTER ? positionEntity.portraitSprite() : null;
+            if (s != null && !s.isHeadless()) color = PieceArt.palette(s)[2];
+        }
+        launch(style, color, positionEntity.worldX + gp.tileSize / 2 + randomX * 20, positionEntity.worldY + gp.tileSize - 8 + randomY * 10,
+            gp.tileSize * 0.4, xd * speed * 0.55 + randomX * 2, yd * speed * 0.3 + randomY, style == STYLE_DUST ? 0 : 1.2 + Math.random() * 1.8,
+            Math.max(30, maxLife * 2), Bits.pixel(gp));
+        big = Math.random() < 0.4;
     }
 
     /** Static one-shot image stamp at a fixed world point (centered), fading out over lifeTicks. */
@@ -368,7 +440,10 @@ public class Particle extends Entity implements Poolable {
         worldY = 0;
         image = null;
         frames = null;
-        rotationDeg = 0;
+        z = vz = turn = spin = 0;
+        px = waits = 0;
+        big = light = false;
+        depthSortYOffset = 0;
         // setAsImpact() customizes solidArea for correct Y-sorting; restore the class default so a
         // pooled reuse for any other style (which never touches solidArea) isn't left with it.
         solidArea.x = 0;

@@ -118,6 +118,8 @@ public class GamePanel {
     public int maxFPS = 0;
     int monitorRefreshRate = 60; // Detected at startup
     private int tickCounter = 0;
+    /** Ticks since the start; what is animated while drawing goes by this, not by the frames. */
+    public int ticks() { return tickCounter; }
 
     public TileManager tileM = new TileManager(this);
     public KeyHandler keyH = new KeyHandler(this);
@@ -492,7 +494,7 @@ public class GamePanel {
         new String[]{"The water remembered everything.", "He had stood here before.", "So had she.", "Never together."},
         5, "shatter_lake");
     memoryJournal.registerFragment("echo", "Echo, the Unseen",
-        new String[]{"Echo is one of the most feared Phantoms of this Realm," , "due to his teleportation moves and aggrive bites.", "He is the weakest brother.", "To this day, it's still unknown how many of his type are there.", "Also known as 'Echo, the Unseen'."},
+        new String[]{"Echo is one of the most feared Phantoms of this Realm," , "due to his teleportation moves and aggressive bites.", "He is the weakest brother.", "To this day, it's still unknown how many of his type are there.", "Also known as 'Echo, the Unseen'."},
         6, "Unknown", 5f);
 
     if (!Headless.isEnabled()) {
@@ -545,6 +547,7 @@ public class GamePanel {
         bootsUnlocked = false;
 
         if (memoryJournal != null) memoryJournal.reset();
+        if (memoryFlashback != null) memoryFlashback.finish();
         if (questManager != null) questManager.clearQuests();
         if (eManager != null) eManager.reset();
         ui.clearMessages();
@@ -724,7 +727,8 @@ public class GamePanel {
                 playMusic(SFX.MAIN_THEME);
                 if (!Headless.isEnabled()) ui.titleOpened();
             } else if (previousGameState == titleState) {
-                stopMusic();
+                if (gameState == playState && mapManager.song >= 0) audio.keepMusic(mapManager.song); // already chosen by the map
+                else stopMusic();
                 titleScene.stop();
             }
             // Whatever key/click closed the previous screen may have left a bound action's
@@ -742,12 +746,9 @@ public class GamePanel {
         if (pendingReloadMonsters) { pendingReloadMonsters = false; doReloadMonsters(); }
         if (pendingReloadObjects)  { pendingReloadObjects  = false; doReloadObjects(); }
 
-        if (memoryFlashback != null && memoryFlashback.isActive()) {
+        if (memoryFlashback != null) {
             memoryFlashback.update();
-            if (memoryFlashback.getState() == environment.MemoryFlashback.DONE) {
-                memoryFlashback.finish();
-            }
-            return; // freeze everything else during flashback
+            if (memoryFlashback.isActive()) return; // the world waits until it has been read
         }
 
         // THOUGHT BUBBLE: ticks during play and cutscene states
@@ -769,6 +770,7 @@ public class GamePanel {
             ui.startJoinGameFromNfcLaunch();
         }
         if (gameState == titleState) titleScene.update();
+        if (gameState == transitionState && ui.subState > 0 && !Headless.isEnabled()) tickArrival();
 
         // Player keeps idling (breathing/blinking sprite animation) instead of freezing on a single
         // frame while dialogue or the inventory/character screen has their input. Player uses its own
@@ -942,7 +944,7 @@ public class GamePanel {
                 if ( iTile[i] != null ) {
                     // Margin covers the tallest interactive tile sprite (IT_Prop, up to 5 tiles) so
                     // it isn't updated/culled based on just its 1-tile base position.
-                    if (iTile[i].invincible || isEntityInViewport(iTile[i], tileSize * 4)) {
+                    if (iTile[i].invincible || isEntityInViewport(iTile[i], tileSize * 6)) {
                         iTile[i].update();
                     }
                 }
@@ -968,23 +970,7 @@ public class GamePanel {
             tileM.update();
             syncRemotePlayerEntities();
 
-            if (eManager.lightning != null) {
-                eManager.lightning.clearLights();
-                eManager.lightning.addLight(
-                    player.worldX + tileSize / 2, player.worldY + tileSize / 2,
-                    tileSize * 4, PLAYER_GLOW_COLOR, 0.25f);
-                float flickerBase = System.nanoTime() * 0.000000003f;
-                addColoredGlows(obj, flickerBase, 0f);
-                // NPC lights (e.g. a glowing figure beckoning in a dark cave) get a colored glow too.
-                addColoredGlows(npc, flickerBase, 100f);
-                addColoredGlows(monster, flickerBase, 200f);
-                player.addSwingLight(eManager.lightning);
-                // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
-                // broadcast the same warm glow as the local player's own torch light, see
-                // RemotePlayerEntity and syncRemotePlayerEntities().
-                addRemotePlayerGlows();
-                fireflyLayer.addLights(eManager.lightning);
-            }
+            collectLights();
 
             if (mapShader != null) {
                 mapShader.update();
@@ -1055,6 +1041,25 @@ public class GamePanel {
                     }
                 }
             }
+    }
+
+    private void collectLights() {
+        if (eManager.lightning == null) return;
+        eManager.lightning.clearLights();
+        eManager.lightning.addLight(
+            player.worldX + tileSize / 2, player.worldY + tileSize / 2,
+            tileSize * 4, PLAYER_GLOW_COLOR, 0.25f);
+        float flickerBase = System.nanoTime() * 0.000000003f;
+        addColoredGlows(obj, flickerBase, 0f);
+        // NPC lights (e.g. a glowing figure beckoning in a dark cave) get a colored glow too.
+        addColoredGlows(npc, flickerBase, 100f);
+        addColoredGlows(monster, flickerBase, 200f);
+        player.addSwingLight(eManager.lightning);
+        // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
+        // broadcast the same warm glow as the local player's own torch light, see
+        // RemotePlayerEntity and syncRemotePlayerEntities().
+        addRemotePlayerGlows();
+        fireflyLayer.addLights(eManager.lightning);
     }
 
     /**
@@ -1132,7 +1137,7 @@ public class GamePanel {
         vpCacheValid = false;
         updateViewportCache();
         for (Entity e : npc) if (e != null && isEntityInViewport(e, tileSize * 2)) e.tickAnimations();
-        for (tile.interactiveTile t : iTile) if (t != null && isEntityInViewport(t, tileSize * 4)) t.update();
+        for (tile.interactiveTile t : iTile) if (t != null && isEntityInViewport(t, tileSize * 6)) t.update();
         eManager.update();
         windField.update();
         cloudLayer.update();
@@ -1147,6 +1152,30 @@ public class GamePanel {
             addColoredGlows(npc, flicker, 100f);
             fireflyLayer.addLights(eManager.lightning);
         }
+        if (mapShader != null) mapShader.update();
+        if (tileParticleEmitter != null) tileParticleEmitter.update();
+    }
+
+    /** The camera jumped, or the map is another one. */
+    public void viewChanged() { vpCacheValid = false; }
+
+    /** While the picture comes back after a door: the new place is already alive, and lit. */
+    private void tickArrival() {
+        vpCacheValid = false;
+        for (Entity e : npc) {
+            if (e instanceof entity.NPC_Generic n) n.evaluateActivityState(); // what they are doing right now
+            if (e != null && isEntityInViewport(e, tileSize * 2)) e.tickAnimations();
+        }
+        player.tickIdleWhileMenuOpen();
+        eManager.update();
+        windField.update();
+        cloudLayer.update();
+        dustFogLayer.update();
+        fireflyLayer.update();
+        ambientParticles.update();
+        lightBeams.update();
+        tileM.update();
+        collectLights();
         if (mapShader != null) mapShader.update();
         if (tileParticleEmitter != null) tileParticleEmitter.update();
     }
@@ -1217,9 +1246,7 @@ public class GamePanel {
     renderPipeline.drawCurrentState(g2);
 
     // MEMORY FLASHBACK OVERLAY (drawn on top of everything)
-    if (memoryFlashback != null && memoryFlashback.isActive()) {
-        memoryFlashback.draw(g2);
-    }
+    if (memoryFlashback != null) memoryFlashback.draw(g2);
 
     // DEBUG TEXT, drawn in DEVICE-pixel space so it stays crisp and fixed-size in fullscreen
     // (logical-space text is magnified by pixelScale via Nearest filtering, which made it jaggy).
@@ -1664,6 +1691,7 @@ public class GamePanel {
      * Called from RenderPipeline during the world render pass.
      */
     public void drawLocalPlayerNametag(GdxRenderer g2) {
+        if ((mpClient == null || !mpClient.isConnected()) && (bleSession == null || !bleSession.isActive())) return; // alone
         String name = ui.playerUsername;
         if (name == null || name.isEmpty()) return;
         int centerX = player.screenX + tileSize / 2;
@@ -1680,6 +1708,20 @@ public class GamePanel {
         drawRemotePlayers(g2, mpClient.remotePlayers);
         if (bleSession != null && bleSession.isActive()) {
             drawRemotePlayers(g2, bleSession.remotePlayers);
+        }
+    }
+
+    public void drawRemoteShadows(GdxRenderer g2) {
+        if (mpClient != null && mpClient.isConnected()) drawRemoteShadows(g2, mpClient.remotePlayers);
+        if (bleSession != null && bleSession.isActive()) drawRemoteShadows(g2, bleSession.remotePlayers);
+    }
+
+    private void drawRemoteShadows(GdxRenderer g2, java.util.Map<Integer, MultiplayerClient.RemotePlayerState> players) {
+        int px = Math.max(1, (int) Math.round(scale));
+        for (MultiplayerClient.RemotePlayerState rp : players.values()) {
+            float[] at = rp.evalSpline(System.nanoTime());
+            entity.GroundShadow.oval(g2, Math.round(at[0]) - player.worldX + player.screenX + tileSize / 2,
+                Math.round(at[1]) - player.worldY + player.screenY + tileSize - 2 * px, 17, 0, px, 1f);
         }
     }
 

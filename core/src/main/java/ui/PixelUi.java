@@ -34,7 +34,7 @@ public final class PixelUi {
     public static final Color GOLD      = new Color(255, 223, 122);
     public static final Color RED       = new Color(238, 75, 75);
 
-    private static final String FACE = "m5x7"; // native size 16, so 16 * p keeps its pixels square
+    public static final String FACE = "m5x7"; // native size 16, so 16 * p keeps its pixels square
 
     /** One set of colours. edgeHi and edgeLo light a frame from above; leave them null for a flat line. */
     public record Theme(Color ink, Color edge, Color edgeHi, Color edgeLo, Color panel, Color panelLo, Color button,

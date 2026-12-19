@@ -28,9 +28,12 @@ final class CombatFx {
     private static final int SHEATHE_AFTER = 240;     // ticks after the last swing
     private static final int RING_TICKS = 14;
     private static final Color WARNING = new Color(255, 96, 84), FOCUS = new Color(140, 232, 255), FOCUS_SHADE = new Color(74, 132, 232),
-            SHADOW = new Color(150, 96, 240), SHADOW_DARK = new Color(58, 30, 110), SHADOW_LIGHT = new Color(226, 200, 255),
+            SHADOW_DARK = new Color(58, 30, 110), SHADOW_LIGHT = new Color(226, 200, 255),
             INK = new Color(52, 34, 30), READY = new Color(255, 206, 84),
             FLAME_TIP = new Color(214, 62, 38), FLAME = new Color(250, 140, 44), FLAME_CORE = new Color(255, 226, 120);
+    static final Color SHADOW = new Color(150, 96, 240);
+    private static final Color CRACK = new Color(48, 36, 40), QUAKE = new Color(226, 210, 180), SCORCH = new Color(44, 28, 30);
+    private static final int QUAKE_TICKS = 34;
     static final double HALF_ARC = Math.toRadians(70), HALF_ARC_HEAVY = Math.toRadians(85);
 
     private static final class Spark { boolean drawn;
@@ -61,6 +64,7 @@ final class CombatFx {
     }
     private final Canvas slash = new Canvas(SLASH_SIZE), shadowSlash = new Canvas(SLASH_SIZE), streak = new Canvas(STREAK_SIZE);
     private int tick;
+    private int quakeX, quakeY, quakeAge = QUAKE_TICKS;
 
     CombatFx(GamePanel gp, Player player) {
         this.gp = gp;
@@ -69,10 +73,72 @@ final class CombatFx {
 
     void update() {
         tick++;
+        if (quakeAge < QUAKE_TICKS) quakeAge++;
         sinceSwing = player.attacking || player.chargePosition() > 0f ? 0 : Math.min(SHEATHE_AFTER, sinceSwing + 1);
         for (int i = sparks.size() - 1; i >= 0; i--) {
             Spark s = sparks.get(i);
             if (++s.age > (s.ring ? RING_TICKS : s.heavy ? 9 : 6)) sparks.remove(i);
+        }
+    }
+
+    /** The ground gives way under a blow. */
+    void quake(int worldX, int worldY) {
+        quakeX = worldX;
+        quakeY = worldY;
+        quakeAge = 0;
+    }
+
+    /** Burning ground, and the cracks and the wave of a slam. */
+    void drawOnGround(GdxRenderer g2) {
+        int px = pixel(), camX = gp.getCamWorldX() - player.screenX, camY = gp.getCamWorldY() - player.screenY;
+        if (quakeAge < QUAKE_TICKS) {
+            int x = Math.floorDiv(quakeX - camX, px) * px, y = Math.floorDiv(quakeY - camY, px) * px;
+            int reach = quakeAge > QUAKE_TICKS - 14 ? (QUAKE_TICKS - quakeAge) * 2 : 28;
+            g2.setAlpha(1f);
+            g2.setColor(CRACK);
+            for (int i = 0; i < 7; i++) {                       // jagged, flat on the ground
+                double a = 2 * Math.PI * i / 7 + 0.3, len = reach * (0.7 + (i * 5 % 4) * 0.12);
+                for (int d = 3; d < len; d++) {
+                    double bend = a + ((d / 5 + i) % 2 == 0 ? 0.13 : -0.13);
+                    g2.fillRect(x + (int) Math.round(Math.cos(bend) * d) * px, y + (int) Math.round(Math.sin(bend) * d * 0.6) * px, d < len / 2 ? 2 * px : px, px);
+                }
+            }
+            if (quakeAge < 13) {
+                float t = quakeAge / 13f;
+                int r = Math.round(10 + 40 * (1 - (1 - t) * (1 - t)));
+                GroundMarks.ring(g2, x, y, r, t < 0.5f ? 3 : 2, t < 0.6f ? 0 : 2, px, t < 0.3f ? Color.WHITE : QUAKE);
+                GroundMarks.ring(g2, x, y, r - 5, 1, 3, px, QUAKE);
+            }
+        }
+        for (int[] f : player.flames) {
+            int left = Player.FLAME_LASTS - f[2], x = Math.floorDiv(f[0] - camX, px) * px, y = Math.floorDiv(f[1] - camY, px) * px, seed = f[0] * 31 + f[1];
+            int wide = Math.min(7, 2 + left / 8);
+            g2.setAlpha(1f);
+            g2.setColor(SCORCH);
+            g2.fillRect(x - wide * px, y - px, 2 * wide * px, 3 * px);
+            g2.fillRect(x - (wide - 2) * px, y - 2 * px, 2 * (wide - 2) * px, 5 * px);
+            int tall = f[2] < 5 ? 2 + f[2] : left < 30 ? -(30 - left) / 5 : 3; // shoots up, dies down
+            flame(g2, x - 3 * px, y + px, seed & 15, tall, px);
+            flame(g2, x + 3 * px, y + 2 * px, (seed >> 3) + 5 & 15, tall - 2, px);
+        }
+    }
+
+    /** One flame that flickers, so many art pixels taller than usual. */
+    private void flame(GdxRenderer g2, int x, int y, int i, int taller, int px) {
+        int beat = (tick + i * 3) / 4, roll = (i * 7919 + beat * 104729 + i * beat * 31) >>> 3 & 7;
+        drawFlame(g2, x, y, 6 + roll % 5 + taller, (beat + i) % 2 == 0, px);
+    }
+
+    private static void drawFlame(GdxRenderer g2, int x, int y, int height, boolean sways, int px) {
+        for (int h = 0; h < height; h++) {
+            int half = h > 0 && h < height / 3 ? 2 : h < height * 2 / 3 ? 1 : 0, sway = h > height / 2 && sways ? 1 : 0;
+            g2.setColor(h >= height - 2 ? FLAME_TIP : FLAME);
+            g2.fillRect(x + (sway - half) * px, y - h * px, (2 * half + 1) * px, px);
+            if (h < height / 2) {
+                g2.setColor(FLAME_CORE);
+                int core = h > 0 && h < height / 3 ? 1 : 0;
+                g2.fillRect(x - core * px, y - h * px, (2 * core + 1) * px, px);
+            }
         }
     }
 
@@ -98,8 +164,11 @@ final class CombatFx {
     }
 
     /** A dash at the last moment: a ring of pixels that runs outwards. */
-    void ring(int worldX, int worldY) {
+    void ring(int worldX, int worldY) { ring(worldX, worldY, FOCUS); }
+
+    void ring(int worldX, int worldY, Color color) {
         spark(worldX, worldY, true);
+        sparks.get(sparks.size() - 1).color = color;
         sparks.get(sparks.size() - 1).ring = true;
     }
 
@@ -180,7 +249,8 @@ final class CombatFx {
     /** Whether a thing covering this part of the world would cover some of the swing or of who swings. */
     boolean swingReaches(int x, int y, int w, int h) {
         int px = pixel(), cx = player.getCenterX(), cy = player.worldY + gp.tileSize / 2;
-        if (player.isCutting()) {
+        if (player.isHidden()) return false;
+        if (player.isThrusting()) {
             int fromX = player.cutFromX() + gp.tileSize / 2, fromY = player.cutFromY() + gp.tileSize / 2;
             int toX = cx + (int) (Math.cos(player.swingAngle()) * 30 * px), toY = cy + (int) (Math.sin(player.swingAngle()) * 30 * px);
             for (int i = 0; i <= 12; i++) if (inside(fromX + (toX - fromX) * i / 12, fromY + (toY - fromY) * i / 12, x, y, w, h)) return true;
@@ -213,7 +283,8 @@ final class CombatFx {
         int camX = gp.getCamWorldX() - player.screenX, camY = gp.getCamWorldY() - player.screenY;
         float t = player.swingPosition();
         if (player.chargePosition() > 0f) drawCharge(g2, player.getCenterX() - camX, player.getCenterY() - camY, px);
-        if (player.isCutting() && readPicture()) {
+        if (player.isHidden()) return;
+        if (player.isThrusting() && readPicture()) {
             drawCut(g2, camX, camY, t, px);
         } else if (player.attacking && t > -2f && readPicture()) {
             double aim = player.swingAngle();
@@ -254,19 +325,25 @@ final class CombatFx {
 
     /** The blade held out in front, and the streak it leaves from where the cut began. */
     private void drawCut(GdxRenderer g2, int camX, int camY, float t, int px) {
-        double aim = player.swingAngle();
+        double aim = player.bladeAngle();
         int half = gp.tileSize / 2, x = player.worldX - camX + half, y = player.worldY - camY + half;
         int fromX = player.cutFromX() - camX + half, fromY = player.cutFromY() - camY + half;
         boolean focused = player.swingIsFocused();
-        double length = Math.hypot(x - fromX, y - fromY) / px;
+        if (player.isStabbing()) {                              // each stab has its own, from the body
+            fromX = x - (int) Math.round(Math.cos(aim) * 4) * px;
+            fromY = y - (int) Math.round(Math.sin(aim) * 4) * px;
+        }
+        boolean fire = player.leavesFire();
+        double length = player.isStabbing() ? 22 : Math.hypot(x - fromX, y - fromY) / px;
         if (t < 1f && length > 1) {
-            paintStreak(aim, length + 26, t, Color.WHITE, focused ? FOCUS : light, focused ? FOCUS_SHADE : shade);
+            paintStreak(aim, length + 26, t, fire ? FLAME_CORE : Color.WHITE, focused ? FOCUS : fire ? FLAME : light, focused ? FOCUS_SHADE : fire ? FLAME_TIP : shade);
             double mid = (length + 26) / 2;
             int size = STREAK_SIZE * px;
             g2.setAlpha(1f);
             g2.drawImage(streak.sprite, fromX + (int) Math.round(Math.cos(aim) * mid) * px - size / 2, fromY + (int) Math.round(Math.sin(aim) * mid) * px - size / 2, size, size);
         }
-        drawSword(g2, x + (int) Math.round(Math.cos(aim) * 8) * px, y + (int) Math.round(Math.sin(aim) * 8 + 2) * px, aim, 0);
+        int out = player.bladeOut();
+        drawSword(g2, x + (int) Math.round(Math.cos(aim) * out) * px, y + (int) Math.round(Math.sin(aim) * out + 2) * px, aim, 0);
     }
 
     /** A long blade shape of so many art pixels: pointed in front, thin behind, eaten up from behind. */
@@ -346,16 +423,7 @@ final class CombatFx {
         for (int i = 0; i < count; i++) {
             int roll = (i * 7919 + beat * 104729 + i * beat * 31) >>> 3 & 7, height = 6 + roll % 5;
             int x = left + m.solidArea.width * (2 * i + 1) / (2 * count) / px * px, y = bottom - (i % 2) * 4 * px;
-            for (int h = 0; h < height; h++) {
-                int half = h > 0 && h < height / 3 ? 2 : h < height * 2 / 3 ? 1 : 0, sway = h > height / 2 && (beat + i) % 2 == 0 ? 1 : 0;
-                g2.setColor(h >= height - 2 ? FLAME_TIP : FLAME);
-                g2.fillRect(x + (sway - half) * px, y - h * px, (2 * half + 1) * px, px);
-                if (h < height / 2) {
-                    g2.setColor(FLAME_CORE);
-                    int core = h > 0 && h < height / 3 ? 1 : 0;
-                    g2.fillRect(x - core * px, y - h * px, (2 * core + 1) * px, px);
-                }
-            }
+            drawFlame(g2, x, y, height, (beat + i) % 2 == 0, px);
         }
     }
 
@@ -422,7 +490,7 @@ final class CombatFx {
             for (int i = 0; i < dots; i++) {
                 if (t > 0.45f && i % 3 != 0 || t > 0.75f && i % 2 != 0) continue; // falls apart into dots
                 double a = Math.PI * 2 * i / dots;
-                g2.setColor(t < 0.3f ? Color.WHITE : FOCUS);
+                g2.setColor(t < 0.3f ? Color.WHITE : s.color);
                 g2.fillRect(x + (int) Math.round(Math.cos(a) * r) * px, y + (int) Math.round(Math.sin(a) * r) * px, px, px);
             }
             return;

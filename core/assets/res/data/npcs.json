@@ -1,5 +1,7 @@
 {
   "alucard": {
+    "solidArea": { "x": 20, "y": 30, "width": 26, "height": 18 },
+    "hurtArea": { "x": 18, "y": 6, "width": 30, "height": 48 },
     "name": "Alucard",
     "greetings": ["The castle remembers you, spirit.", "Still searching?"],
     "reactions": {
@@ -60,6 +62,8 @@
   },
 
   "cobold": {
+    "solidArea": { "x": 6, "y": 20, "width": 34, "height": 18 },
+    "hurtArea": { "x": 12, "y": 2, "width": 30, "height": 42 },
     "name": "Cobold",
     "greetings": ["Grr! Look at my shark!", "Strongest cobold around, that's me!"],
     "reactions": {
@@ -113,6 +117,8 @@
   },
   
   "blacksmith": {
+    "solidArea": { "x": 17, "y": 5, "width": 30, "height": 24 },
+    "hurtArea": { "x": 16, "y": -41, "width": 38, "height": 76 },
     "name": "Blacksmith",
     "greetings": ["Mind the sparks.", "Good steel takes its time.", "Hot iron, coming through!"],
     "reactions": {
@@ -207,6 +213,8 @@
   },
 
   "sword_giver_npc": {
+    "solidArea": { "x": 14, "y": 32, "width": 30, "height": 18 },
+    "hurtArea": { "x": 20, "y": 10, "width": 22, "height": 46 },
     "name": "Soldier",
     "greetings": ["...Over here.", "Watch the road..."],
     "reactions": {
@@ -258,6 +266,8 @@
     ]
   },
   "soldier_home": {
+    "solidArea": { "x": 14, "y": 32, "width": 30, "height": 18 },
+    "hurtArea": { "x": 20, "y": 10, "width": 22, "height": 46 },
     "name": "Soldier",
     "greetings": ["You made it out!", "My arm is better. Look!"],
     "reactions": {
@@ -299,6 +309,8 @@
     ]
   },
   "fruit_trader": {
+    "solidArea": { "x": 8, "y": -6, "width": 48, "height": 22 },
+    "hurtArea": { "x": 6, "y": -46, "width": 52, "height": 68 },
     "name": "Fruit Trader",
     "greetings": ["Fresh fruit! Best in the castle!", "Apples, oranges, bananas!", "Careful, the peaches bruise!"],
     "reactions": {
@@ -363,6 +375,8 @@
   },
 
   "drink_trader": {
+    "solidArea": { "x": 18, "y": 32, "width": 32, "height": 18 },
+    "hurtArea": { "x": 18, "y": 8, "width": 28, "height": 48 },
     "name": "Drink Trader",
     "greetings": ["Thirsty, traveler?", "Cold drinks, warm company!"],
     "reactions": {
@@ -432,6 +446,8 @@
   },
 
   "archer": {
+    "solidArea": { "x": 20, "y": 28, "width": 26, "height": 18 },
+    "hurtArea": { "x": 20, "y": 10, "width": 24, "height": 42 },
     "name": "Archer",
     "greetings": ["Breathe in. Aim. Let go.", "Mind the targets!"],
     "reactions": {
@@ -478,6 +494,8 @@
     ]
   },
   "weapon_trader": {
+    "solidArea": { "x": 15, "y": 19, "width": 42, "height": 22 },
+    "hurtArea": { "x": 16, "y": -25, "width": 36, "height": 72 },
     "name": "Weapon Trader",
     "greetings": ["Sharp blades, fair prices!", "That sword has seen better days."],
     "reactions": {
@@ -541,6 +559,8 @@
     ]
   },
   "explorer": {
+    "solidArea": { "x": 12, "y": 24, "width": 42, "height": 20 },
+    "hurtArea": { "x": 12, "y": -14, "width": 36, "height": 64 },
     "name": "Explorer",
     "greetings": ["These walls have stories.", "So much left to map..."],
     "reactions": {
@@ -575,6 +595,8 @@
   },
 
   "fighter": {
+    "solidArea": { "x": 16, "y": 30, "width": 28, "height": 18 },
+    "hurtArea": { "x": 20, "y": 8, "width": 30, "height": 46 },
     "name": "Fighter",
     "greetings": ["Ninety-eight... ninety-nine...", "Don't stand in my swing."],
     "reactions": {
@@ -621,6 +643,8 @@
     ]
   },
   "bread_trader": {
+    "solidArea": { "x": 10, "y": 19, "width": 48, "height": 22 },
+    "hurtArea": { "x": 7, "y": -25, "width": 50, "height": 72 },
     "name": "Bread Trader",
     "greetings": ["Warm bread, just out of the oven!", "Smell that? Fresh loaves!"],
     "reactions": {
@@ -682,6 +706,8 @@
   },
 
   "fisher_trader": {
+    "solidArea": { "x": 6, "y": 20, "width": 46, "height": 18 },
+    "hurtArea": { "x": 10, "y": -16, "width": 40, "height": 60 },
     "name": "Fisher Trader",
     "greetings": ["They're biting today.", "Fresh fish! Still a bit wet!"],
     "reactions": {
@@ -779,6 +805,8 @@
     ]
   },
   "drunk": {
+    "solidArea": { "x": 12, "y": -1, "width": 48, "height": 18 },
+    "hurtArea": { "x": 10, "y": -25, "width": 56, "height": 48 },
     "name": "Drunk",
     "greetings": ["*hic*", "Who moved the floor?"],
     "reactions": {
@@ -816,6 +844,8 @@
   },
 
   "musician": {
+    "solidArea": { "x": 40, "y": 15, "width": 36, "height": 20 },
+    "hurtArea": { "x": 40, "y": -23, "width": 32, "height": 64 },
     "name": "Musician",
     "greetings": ["La, la... no, that's not it.", "How did that part go..."],
     "reactions": {
@@ -898,6 +928,8 @@
   },
 
   "flutist": {
+    "solidArea": { "x": 4, "y": 1, "width": 36, "height": 22 },
+    "hurtArea": { "x": -2, "y": -39, "width": 40, "height": 68 },
     "name": "Flutist",
     "greetings": ["~ ~ ~", "Sit, if you like. Listen."],
     "reactions": {
@@ -949,6 +981,8 @@
   },
 
   "eater": {
+    "solidArea": { "x": 24, "y": 11, "width": 36, "height": 18 },
+    "hurtArea": { "x": 19, "y": -25, "width": 38, "height": 60 },
     "name": "Eater",
     "greetings": ["Mmph. So good.", "Are you going to eat that?"],
     "reactions": {
@@ -984,6 +1018,8 @@
   },
 
   "dancer": {
+    "solidArea": { "x": 2, "y": 10, "width": 48, "height": 22 },
+    "hurtArea": { "x": 7, "y": -30, "width": 60, "height": 68 },
     "name": "Dancer",
     "greetings": ["Yohuuu! Watch this!", "Dance with me, little one!"],
     "reactions": {
@@ -992,6 +1028,7 @@
       "withered_tree": ["You beat the big tree? We dance tonight!"]
     },
     "idleSprite": "/res/NPC/Dancer_Tavern",
+    "standsOnProp": true,
     "idleFramesPerRow": [6],
     "interactRange": 96,
     "staticNPC": true,
@@ -1042,6 +1079,8 @@
   },
 
   "host": {
+    "solidArea": { "x": 10, "y": -12, "width": 48, "height": 24 },
+    "hurtArea": { "x": 6, "y": -58, "width": 56, "height": 76 },
     "name": "Host",
     "greetings": ["Welcome, welcome!", "Off the tables, please!"],
     "reactions": {
@@ -1106,6 +1145,8 @@
   },
 
   "magic_trader": {
+    "solidArea": { "x": 14, "y": -9, "width": 38, "height": 22 },
+    "hurtArea": { "x": 13, "y": -49, "width": 44, "height": 68 },
     "name": "Magic Trader",
     "greetings": ["Don't touch the green one.", "Something is bubbling..."],
     "reactions": {
@@ -1117,6 +1158,7 @@
     },
     "lightColor": "#C08CFF",
     "idleSprite": "/res/NPC/Magic_Trader",
+    "standsOnProp": true,
     "idleFramesPerRow": [8],
     "interactRange": 64,
     "staticNPC": true,
@@ -1166,6 +1208,8 @@
     ]
   },
   "knight": {
+    "solidArea": { "x": 17, "y": 33, "width": 48, "height": 20 },
+    "hurtArea": { "x": 20, "y": -3, "width": 52, "height": 62 },
     "name": "Knight",
     "greetings": ["Stay safe, traveler.", "I keep my watch."],
     "reactions": {
@@ -1245,6 +1289,8 @@
 
 
   "village_elder": {
+    "solidArea": { "x": 12, "y": 3, "width": 44, "height": 18 },
+    "hurtArea": { "x": 18, "y": -25, "width": 34, "height": 52 },
     "name": "Village Elder",
     "greetings": ["Ah... there you are.", "I almost remember..."],
     "reactions": {

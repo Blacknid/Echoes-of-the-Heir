@@ -71,6 +71,11 @@ public final class SFX {
     public static final int STEP_WOOD      = 64;
     public static final int STEP_WATER     = 67;
 
+    public static final int SCRAPE         = 70; // a crate that is pushed
+    public static final int BREAK_WOOD     = 71;
+    public static final int BREAK_CLAY     = 72;
+    public static final int MEMORY         = 73; // a memory returns
+
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {
         return switch (name == null ? "" : name.trim().toLowerCase()) {

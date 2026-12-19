@@ -848,7 +848,7 @@ public class Lightning {
         // Interactive tiles (trees, statues) opt in via castsShadow; wider margin covers tall canopies.
         if (gp.iTile != null) {
             for (entity.Entity it : gp.iTile) {
-                if (it != null && it.castsShadow()) drawOccluderIfVisible(g2, it, gp.tileSize * 4);
+                if (it != null && it.castsShadow()) drawOccluderIfVisible(g2, it, gp.tileSize * 6);
             }
         }
         gp.endDialogueCamera(g2);

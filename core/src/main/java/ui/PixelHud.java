@@ -51,7 +51,7 @@ final class PixelHud {
         px.bar(bx, y + 5, bw, 8, life, oldLife, gp.player.maxLife, flash ? Color.WHITE : lifeColor);
         px.origin(0, 0);
         px.bar(bx, y + 15, bw, 6, mana, mana, gp.player.maxMana, MANA);
-        px.bar(bx, y + 24, bw, 5, xp, xp, 0, XP);
+        px.bar(bx, y + 24, bw, 5, xp, xp, 0, gp.player.expGlow > 0 && gp.player.expGlow / 3 % 2 == 0 ? Color.WHITE : XP);
     }
 
     /** Top right: coins, plus bag space and skill points while a menu is open. */
@@ -69,6 +69,38 @@ final class PixelHud {
         px.box(x, y, w, 17, T.panel(), T.edge());
         px.icon(icon, x + 4, y + 4);
         px.text(value, x + w - 5 - px.textWidth(value), y + 5, c);
+    }
+
+    // ── A new level ──────────────────────────────────────────────────────────
+
+    /** The level and what it brought, rising over somebody's head. */
+    void levelUp(GdxRenderer g2, int centerX, int headY, int level, String gains, int age, int left) {
+        begin(g2);
+        if (left < 24 && left / 3 % 2 == 0) return;
+        px.origin(centerX, headY);
+        int y = -18 - Math.min(12, age / 2) - (gains.split("  ").length - 1) / 2 * 10;
+        outlined("Level " + level, y, age < 12 && age / 3 % 2 == 0 ? Color.WHITE : T.gold());
+        String[] each = gains.split("  ");
+        if (age > 14) for (int i = 0; i < each.length; i += 2) // two in a line; the lines grow downwards, the first level has one
+            outlined(i + 1 < each.length ? each[i] + "  " + each[i + 1] : each[i], y + 11 + i / 2 * 10, T.text());
+        px.origin(0, 0);
+    }
+
+    private void outlined(String s, int y, Color c) {
+        int x = -px.textWidth(s) / 2;
+        for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (dx != 0 || dy != 0) px.text(s, x + dx, y + dy, T.ink());
+        px.text(s, x, y, c);
+    }
+
+    /** Beside Blink: there is something to learn, and the key for it. key null = no keys here. */
+    void skillPoints(GdxRenderer g2, String key, int points, boolean besideBlink, boolean fresh) {
+        begin(g2);
+        String says = points + (points == 1 ? " skill point" : " skill points");
+        int x = MARGIN + (besideBlink ? SKILL_W + 2 : 0), y = MARGIN + LIFE_H + 2, cap = key == null ? 9 : KeyHints.width(px, key);
+        px.box(x, y, cap + px.textWidth(says) + 13, 19, T.panel(), fresh ? T.gold() : T.edge());
+        if (key == null) px.icon("hud/skill", x + 4, y + 5);
+        else KeyHints.cap(px, key, x + 4, y + 3, fresh);
+        px.text(says, x + cap + 8, y + 6, fresh ? T.gold() : T.text());
     }
 
     // ── Skills ───────────────────────────────────────────────────────────────

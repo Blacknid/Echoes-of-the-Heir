@@ -44,6 +44,8 @@ public class MapManager {
     /** True once a SpawnPoint with newGame=true has been registered for the current map load. */
     public boolean hasNewGameSpawn = false;
     public gfx.Color mapBackgroundColor = gfx.Color.BLACK;
+    /** The song of this map, or of the last one that had one. */
+    public int song = -1;
     /** Named spawn point to resolve after map loads. */
     public String nextSpawnId = "";
     /** Message to display once after the player spawns on this map (from dialogueTrigger TMX property). */
@@ -334,6 +336,7 @@ public class MapManager {
         if (gp.minimap != null) gp.minimap.mapChanged();
 
         saveMapEntities(previousMapId);
+        entity.GoldDrop.collectAll(gp);
 
         for (int i = 0; i < gp.obj.length; i++) gp.obj[i] = null;
         for (int i = 0; i < gp.npc.length; i++) gp.npc[i] = null;
@@ -406,7 +409,8 @@ public class MapManager {
         gp.player.worldX = spawnCol * gp.tileSize;
         gp.player.worldY = spawnRow * gp.tileSize;
         gp.player.snapCamera();
-        gp.player.spawnFadeAlpha = 0f;
+        gp.player.sinceArrival = 0;
+        gp.viewChanged();
 
         // Remember where the player entered so death-retry respawns here
         retrySpawnCol = spawnCol;
@@ -495,6 +499,7 @@ public class MapManager {
         if (npcCopy != null) System.arraycopy(npcCopy, 0, gp.npc, 0, gp.npc.length);
         if (monsterCopy != null) System.arraycopy(monsterCopy, 0, gp.monster, 0, gp.monster.length);
         if (iTileCopy != null) System.arraycopy(iTileCopy, 0, gp.iTile, 0, gp.iTile.length);
+        for (interactiveTile t : gp.iTile) if (t instanceof tile.Breakable b) b.goHome(); // nothing stays where it blocks the way
     }
 
     public void resetGame(boolean restart) {

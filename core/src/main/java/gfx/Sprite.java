@@ -143,7 +143,12 @@ public class Sprite {
             if (cached == null) {
                 com.badlogic.gdx.graphics.TextureData data = tex.getTextureData();
                 if (!data.isPrepared()) data.prepare();
-                cached = data.consumePixmap(); // batch owns it; disposed in endPixelBatch()
+                cached = data.consumePixmap();
+                if (!data.disposePixmap()) { // the texture keeps this one, so it is not ours to free
+                    ownsResult[0] = false;
+                    return cached;
+                }
+                // batch owns it; disposed in endPixelBatch()
                 pixmapBatch.put(tex, cached);
             }
             ownsResult[0] = false;

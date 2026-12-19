@@ -105,7 +105,7 @@ public class ItemFactory {
         entity.WeaponTraits plain = entity.WeaponTraits.PLAIN;
         item.traits = new entity.WeaponTraits(intVal(def, "swingSpeed", plain.speed()), intVal(def, "swingReach", plain.reach()),
                 intVal(def, "swingWalk", plain.walk()), "true".equals(def.get("piercing")), "true".equals(def.get("staggers")),
-                "true".equals(def.get("burning")), "true".equals(def.get("shadowStrike")));
+                "true".equals(def.get("burning")), "true".equals(def.get("shadowStrike")), entity.DashAttack.of(def.get("dashAttack")));
 
         int aw = intVal(def, "attackAreaW", 0);
         int ah = intVal(def, "attackAreaH", 0);
