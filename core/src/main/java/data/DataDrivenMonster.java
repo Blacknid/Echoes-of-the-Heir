@@ -24,6 +24,8 @@ public class DataDrivenMonster extends Entity {
 
     private static final int HURT_TICKS = 16;
     private MonsterAttack strike;               // null: it only hurts when touched
+    String calls;                               // at half its life it calls this many of these, once
+    int callsHowMany;
     private gfx.Sprite[][] hurtFrames, deathFrames;
     private int hurtTicks;
 
@@ -162,6 +164,7 @@ public class DataDrivenMonster extends Entity {
     public void damageReaction() {
         actionLockCounter = 0;
         hurtTicks = HURT_TICKS;
+        if (calls != null && life > 0 && life * 2 <= maxLife) callOthers();
         if (strike != null) strike.interrupt(gp.player.swingStaggers());
         switch (aiBehavior) {
             case "stationary_trap" -> { /* stationary, no flee reaction */ }
@@ -176,6 +179,29 @@ public class DataDrivenMonster extends Entity {
                 if (life <= maxLife * fleeThreshold) {
                     fleeing = true; onPath = false; fleeCounter = 0; speed = defaultSpeed + 1;
                 }
+            }
+        }
+    }
+
+    private void callOthers() {
+        String whom = calls;
+        calls = null;
+        gp.playSE(audio.SFX.CHARGED, 1f, 0.5f);
+        gp.screenShake.shake(5f, 16);
+        gp.ui.addMessage(name + " calls for help!", new gfx.Color(255, 160, 110));
+        int col = getCenterX() / gp.tileSize, row = getCenterY() / gp.tileSize, left = callsHowMany;
+        for (int r = 2; r <= 4 && left > 0; r++) for (int side = 0; side < 8 && left > 0; side++) {
+            int c = col + (int) Math.round(Math.cos(side * 2.4) * r), w = row + (int) Math.round(Math.sin(side * 2.4) * r);
+            if (!gp.mapManager.isSpawnTileClear(c, w)) continue;
+            for (int i = 0; i < gp.monster.length; i++) {
+                if (gp.monster[i] != null) continue;
+                Entity m = MonsterFactory.create(gp, whom, c, w);
+                if (m == null) return;
+                m.everAggroed = m.onPath = true;
+                gp.monster[i] = m;
+                m.generateParticle(m, m);
+                left--;
+                break;
             }
         }
     }

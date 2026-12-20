@@ -66,6 +66,18 @@
     "hurtArea": { "x": 12, "y": 2, "width": 30, "height": 42 },
     "name": "Cobold",
     "greetings": ["Grr! Look at my shark!", "Strongest cobold around, that's me!"],
+    "chat": [
+      { "say": ["My shark has a name. It is Bitey.", "Do not tell him I told you."] },
+      { "say": ["I am small, yes. But so is a tooth.", "And a tooth can hurt!"] },
+      { "say": ["The Fighter lets me count for him.", "Ninety-eight, ninety-nine... what comes after that?"] },
+      { "say": ["You swing like this: swoosh. I swing like this: SWOOSH.", "Hear the difference?"] },
+      { "say": ["Roll just before a blow lands. Then hit back!", "I found that out by accident. I fell over."] },
+      { "say": ["The crabs at the lake hold their claws in front.", "So I go behind them. Who is clever now? Me!"] },
+      { "say": ["The Dancer is a cobold too. We share a cousin. And a hat."] },
+      { "say": ["One day I will go to the woods. Alone!", "Well. Maybe with you."], "after": "defeat_hollow_king" },
+      { "say": ["Grey Fang is gone? Pfff. I was going to do that tomorrow."], "after": "grey_fang" },
+      { "say": ["Why is it so dark? Who did that?", "I am not holding your hand. You are holding mine."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Ha! Even the shark looks better than you!"],
       "swing": ["Hey! Mind the shark!"],
@@ -121,6 +133,18 @@
     "hurtArea": { "x": 16, "y": -41, "width": 38, "height": 76 },
     "name": "Blacksmith",
     "greetings": ["Mind the sparks.", "Good steel takes its time.", "Hot iron, coming through!"],
+    "chat": [
+      { "say": ["Every sword has its own move. Dash, then strike, and you will see it.", "A light blade stabs. A heavy one breaks the ground."] },
+      { "say": ["People think I hit the iron hard.", "No. I hit it at the right time. It is the same with fighting."] },
+      { "say": ["The Weapon Trader sells what others made.", "He is a good man. But he could not bend a spoon."] },
+      { "say": ["A wall with cracks does not mind a little knock.", "Come at it with a dash, or spin. Then it falls."] },
+      { "say": ["The old soldier had a castle sword once.", "I offered to sharpen it. He said it was sharp enough to be ashamed of."] },
+      { "say": ["My fire has not gone out in eleven years.", "I sleep badly, but my bread is always warm."] },
+      { "say": ["Iron hides in strange bellies. Stumps grow around it. Guards are painted with it.", "If you find ore, it is worth carrying."], "before": "iron_and_ink" },
+      { "say": ["You brought the first good ore in years.", "I could hear the hammer smile."], "after": "iron_and_ink" },
+      { "say": ["Ink that beats like a heart. I still think about it.", "Who paints something like that? And for whom?"], "after": "iron_and_ink" },
+      { "say": ["They say you cut down the Withered Tree.", "Show me the edge... Hm. Not one notch. I am proud, and I did not even make it."], "boss": "1" }
+    ],
     "reactions": {
       "hurt": ["You're hurt. Sit down before you fall."],
       "swing": ["Easy! That edge is sharp. I should know.", "Test it outside, will you?"],
@@ -137,7 +161,7 @@
     "dialogues": {
       "intro": [
         "A new face huh? Welcome to my shop!",
-        "The elder should have told me about your visit ", 
+        "The elder should have told me about your visit ",
         "But I don't mind. It's nice to have some company around here.",
         "If you find yourself lost, you can always bet on the Elder to point you in the right direction.",
         "He's a good guy, even if he's a bit... out of it.",
@@ -145,15 +169,35 @@
         "I can forge you something nice if you bring me the right materials."
       ],
       "greeting": [
-        "Welcome, wanderer.\nNeed a new weapon?",
-        "I can forge you something special if you bring me the right materials.",
-        "The Elder is a good guy, but he's not much help when it comes to finding materials.",
-        "You'll have to explore the world to find what you need."
+        "Welcome, wanderer. Mind the sparks."
       ],
       "waiting": [
-        "The blade can't be forged without the materials.",
-        "Check the cave rooms for iron ore and coal.",
-        "I can start forging once you bring them to me."
+        "Three pieces of iron ore. And one ink heart.",
+        "Hollow stumps grow around the ore. Painted guards and ink knights have it too.",
+        "The heart is in the biggest ink, and in the ghosts of portraits."
+      ],
+      "materials": [
+        "You have good hands. But your steel is from a shop.",
+        "I could make something better. Only I have no iron. Nobody goes out to get it any more.",
+        "Bring me three pieces of iron ore. Hollow stumps grow around it. Painted guards and ink knights carry it.",
+        "And one ink heart. The great inkblots have one, and the ghosts of portraits.",
+        "Then I light the big forge again. For you."
+      ],
+      "need_heart": [
+        "That is real ore. Look at it shine.",
+        "Now the ink heart. Without it, it is only a good sword. I want to make more than that."
+      ],
+      "heart_waiting": [
+        "The ore is clean and ready. Now I need one ink heart.",
+        "The great inkblots have one, and the ghosts of portraits."
+      ],
+      "forge_open": [
+        "It is still beating. Can you feel it?",
+        "Stand back. ...There! Hear that? The big forge is awake.",
+        "From now on, bring me ore and hearts, and I forge for you. Look at what I can make."
+      ],
+      "post_quest": [
+        "The fire is hot. Do you have something for me?"
       ]
     },
 
@@ -175,41 +219,18 @@
     },
 
     "states": [
-      {
-        "id": "idle_shop",
-        "direction": 0,
-        "animation": "forge",
-        "dialogueSet": "greeting",
-        "stationary": true
-      },
-      {
-        "id": "forging_sword",
-        "animation": "forge",
-        "direction": 3,
-        "offset": [2, 0],
-        "dialogueSet": "forging",
-        "stationary": true,
-        "requiredQuestComplete": "gather_iron"
-      },
-      {
-        "id": "sword_ready",
-        "animation": "forge",
-        "direction": 3,
-        "offset": [2, 0],
-        "dialogueSet": "sword_ready",
-        "stationary": true,
-        "requiredQuestComplete": "forge_sword"
-      },
-      {
-        "id": "post_quest",
-        "animation": "forge",
-        "direction": 3,
-        "offset": [2, 0],
-        "dialogueSet": "post_quest",
-        "stationary": true,
-        "requiredQuestComplete": "deliver_sword"
-      }
-    ]
+      {"id": "idle_shop", "direction": 0, "animation": "forge", "dialogue": "greeting", "stationary": true},
+      {"id": "forge_open", "direction": 0, "animation": "forge", "dialogue": "post_quest", "stationary": true, "requiredQuestComplete": "iron_and_ink"}
+    ],
+    "shop": {
+      "sellMultiplier": 0.4,
+      "afterQuest": "iron_and_ink",
+      "items": [
+        {"id": "tempered_sword", "price": 120, "needs": "iron_ore:3"},
+        {"id": "ink_shield", "price": 180, "needs": "iron_ore:2, ink_heart:2"},
+        {"id": "inkheart_blade", "price": 300, "needs": "iron_ore:4, ink_heart:3"}
+      ]
+    }
   },
 
   "sword_giver_npc": {
@@ -313,6 +334,17 @@
     "hurtArea": { "x": 6, "y": -46, "width": 52, "height": 68 },
     "name": "Fruit Trader",
     "greetings": ["Fresh fruit! Best in the castle!", "Apples, oranges, bananas!", "Careful, the peaches bruise!"],
+    "chat": [
+      { "say": ["Never hit a fruit tree in anger, dear.", "It feels it. And the pears get sour."] },
+      { "say": ["The Eater tests my fruit every morning. All of it.", "I gave him a discount so he would stop. It did not help."] },
+      { "say": ["Do you see the red ones? They fall by themselves when they like somebody."] },
+      { "say": ["The Bread Trader and I make a cake every autumn.", "She does the work. I do the talking."] },
+      { "say": ["The Elder buys one apple a day and never eats it.", "He puts it on the windowsill. As if somebody will come for it."] },
+      { "say": ["Fruit heals better than sleep, I say.", "The Magic Trader says otherwise. But look at his teeth!"] },
+      { "say": ["My grandmother found a chest under a bush once.", "Some things only show when something else is done first. That is what she said."] },
+      { "say": ["Since the tree fell, the wind from the lake smells clean.", "My melons grow twice as fast. Thank you, dear."], "boss": "1" },
+      { "say": ["I keep a lantern next to the peaches.", "They are afraid of the dark. Do not laugh."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Oh dear, you're bleeding! Eat something!"],
       "swing": ["Not near the melons!", "Eek! Put that away!"],
@@ -379,6 +411,17 @@
     "hurtArea": { "x": 18, "y": 8, "width": 28, "height": 48 },
     "name": "Drink Trader",
     "greetings": ["Thirsty, traveler?", "Cold drinks, warm company!"],
+    "chat": [
+      { "say": ["Blue for the tired, red for the brave, green for...", "Nobody came back to tell me about the green one."] },
+      { "say": ["The Host buys from me. The Drunk buys from the Host.", "So really, I work for the Drunk."] },
+      { "say": ["I once sold water as 'Essence of Cloud'.", "It was my best week."] },
+      { "say": ["If you go into the Cave, take something to drink.", "The air in there tastes like old paint."] },
+      { "say": ["The Magic Trader borrowed a bottle from me in spring.", "It came back with teeth. I do not ask any more."] },
+      { "say": ["People talk when they drink. I only listen.", "Somebody told me that walls with cracks have rooms behind them."] },
+      { "say": ["The Elder never drinks. He says he wants to keep the little he remembers."] },
+      { "say": ["To you! And to no more tree!", "I named a drink after you. It is strong and a little bitter."], "boss": "1" },
+      { "say": ["Rain again. The barrels fill themselves.", "I call that a good day."], "weather": "rain" }
+    ],
     "reactions": {
       "hurt": ["You need a strong drink. And a bandage."],
       "swing": ["Careful! Those are full bottles!"],
@@ -450,6 +493,18 @@
     "hurtArea": { "x": 20, "y": 10, "width": 24, "height": 42 },
     "name": "Archer",
     "greetings": ["Breathe in. Aim. Let go.", "Mind the targets!"],
+    "chat": [
+      { "say": ["An arrow flies straight. You do not have to.", "Step aside, then go in. Between two shots there is time."] },
+      { "say": ["I can hit an apple at sixty steps.", "The Fruit Trader counts her apples now when I walk by."] },
+      { "say": ["The Fighter says bows are for cowards.", "He says it from very far away."] },
+      { "say": ["Watch the shoulders, never the arrow.", "The shoulders tell you when."] },
+      { "say": ["The archers at the lake were painted with a bow in the hand.", "They never had to learn it. That makes me angry."] },
+      { "say": ["I cut a mark into a tree for each friend who left.", "The Withered Tree had older marks than mine."] },
+      { "say": ["My eyes are good. But I never saw who puts the flowers on the Chapel steps."] },
+      { "say": ["You walked between the arrows. I tell that story every evening.", "In my story it rains. It is better with rain."], "after": "between_the_arrows" },
+      { "say": ["The wind is calm at the lake now. I can shoot over the water again."], "boss": "1" },
+      { "say": ["At night I shoot by ear.", "Please walk loudly."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Keep your distance next time. Like me."],
       "swing": ["The range is for bows!"],
@@ -464,33 +519,28 @@
 
     "dialogues": {
       "training": [
-        "Welcome to the archery range!",
-        "I can teach you how to shoot arrows.",
-        "Practice makes perfect, so keep trying!"
+        "Stop. Stand still. ...You see? Now I could have hit you six times.",
+        "There are archers at the Shattered Lake. Painted ones. They never get tired.",
+        "Defeat four of them, and let nothing touch you. Not once.",
+        "Then you may say that you understand bows."
       ],
       "waiting": [
-        "Welcome back, traveler!",
-        "I have more arrows if you need them.",
-        "Did you find any new targets?\nI love trying new challenges!"
+        "Four archers at the lake. Not one hit on you.",
+        "Wait for the shot. Step aside. Then run in. They need time for the next arrow."
       ],
       "thanks": [
-        "No way, you hit the bullseye!\nThat's amazing!",
-        "Here, take this as a reward for your skill.",
-        "I hope it helps you on your adventure!"
+        "Four, and your coat has no holes. I looked twice.",
+        "I had these made for me. They are too big. You need them more.",
+        "Walk softly. Walk fast."
       ],
       "done": [
-        "In need of more arrows?\nI have plenty to share!",
-        "Feel free to come back anytime.\nI love teaching archery!"
+        "Breathe in. Aim. ...Oh, it is you. Good. I was hoping for company."
       ]
     },
 
     "states": [
-      {
-        "id": "post_quest",
-        "dialogue": "done",
-        "stationary": true,
-        "requiredQuestComplete": "archer_quest"
-      }
+      {"id": "waiting_between_the_arrows", "dialogue": "waiting", "stationary": true, "requiredQuestActive": "between_the_arrows"},
+      {"id": "post_quest", "dialogue": "done", "stationary": true, "requiredQuestComplete": "between_the_arrows"}
     ]
   },
   "weapon_trader": {
@@ -498,6 +548,17 @@
     "hurtArea": { "x": 16, "y": -25, "width": 36, "height": 72 },
     "name": "Weapon Trader",
     "greetings": ["Sharp blades, fair prices!", "That sword has seen better days."],
+    "chat": [
+      { "say": ["Buy a shield before a sword, I always say.", "Then I sell them the sword too."] },
+      { "say": ["The third blow is the strong one. One, two, and THREE.", "Most people stop at two. Those people buy bandages."] },
+      { "say": ["Hold the button, let go, spin! Everybody around you lies on the floor.", "Best thing I ever saw for free."] },
+      { "say": ["The Blacksmith looks at my swords and sighs.", "He does not say a word. He just sighs."] },
+      { "say": ["Old steel from the castle. No name on it, only a small crown.", "Nobody wants to buy it. I do not want to sell it."] },
+      { "say": ["Painted Guards only look to the front. Go around them.", "That advice costs five coins. Fine. Two."] },
+      { "say": ["The Knight pays with polite words. I have a whole drawer full."] },
+      { "say": ["Nobody swings like you. I sold three swords because you held one!", "You are my best sign."], "after": "the_right_edge" },
+      { "say": ["The tree slayer, in my shop! Touch anything you like.", "If it breaks, you bought it."], "boss": "1" }
+    ],
     "reactions": {
       "hurt": ["You should have bought the shield."],
       "swing": ["Nice swing! Want a better blade?"],
@@ -529,33 +590,29 @@
 
     "dialogues": {
       "training": [
-        "Welcome to the weapon shop!",
-        "I can teach you how to use different weapons.",
-        "Practice makes perfect, so keep trying!"
+        "Welcome, welcome! Sharp blades, fair prices!",
+        "Tell me, do you only swing left and right? A sword can do more than that!",
+        "Show me. Three monsters with a dash attack. Three with a spin. Three with the third blow of a row.",
+        "If people see you fight like that, they will all want a sword. So I will pay you for it."
       ],
       "waiting": [
-        "Welcome back, traveler!",
-        "I have more weapons if you need them.",
-        "Did you find any new challenges?\nI love trying new things!"
+        "Three with a dash attack, three with a spin, three with the third blow.",
+        "For the spin, hold the attack and let go.",
+        "You cannot dash yet? Look at your skill points. It is worth one."
       ],
       "thanks": [
-        "No way, you mastered that weapon!\nThat's amazing!",
-        "Here, take this as a reward for your skill.",
-        "I hope it helps you on your adventure!"
+        "I heard about it! The whole village heard about it! Well, the Cobold did.",
+        "Two people asked me what sword that was. TWO!",
+        "Here is your share. A deal is a deal."
       ],
       "done": [
-        "In need of more weapons?\nI have plenty to share!",
-        "Feel free to come back anytime.\nI love teaching weapon skills!"
+        "My favourite customer! Look around. The sharp things are on the left."
       ]
     },
 
     "states": [
-      {
-        "id": "post_quest",
-        "dialogue": "done",
-        "stationary": true,
-        "requiredQuestComplete": "weapon_trader_quest"
-      }
+      {"id": "waiting_the_right_edge", "dialogue": "waiting", "stationary": true, "requiredQuestActive": "the_right_edge"},
+      {"id": "post_quest", "dialogue": "done", "stationary": true, "requiredQuestComplete": "the_right_edge"}
     ]
   },
   "explorer": {
@@ -563,6 +620,18 @@
     "hurtArea": { "x": 12, "y": -14, "width": 36, "height": 64 },
     "name": "Explorer",
     "greetings": ["These walls have stories.", "So much left to map..."],
+    "chat": [
+      { "say": ["I draw every place I go. The woods are the hardest.", "They are never the same two mornings in a row."] },
+      { "say": ["A statue that looks at you wants something.", "Turn it. If nothing happens, turn the one beside it."] },
+      { "say": ["Heavy plates want heavy things. Do not jump on them. I tried.", "Push a crate."] },
+      { "say": ["I have a rule: read everything that is written on stone.", "People do not carve jokes."] },
+      { "say": ["I met the Fisher near the Cave once. He was looking for his hat.", "He said the walls hum. He was right."] },
+      { "say": ["I do not collect treasure. I collect doors.", "It is cheaper, and nobody steals a door."] },
+      { "say": ["Look at the edge of the map. There is always one more line."] },
+      { "say": ["My people called that place the Dungeon of Souls.", "You went in and you came out. That is rare."], "boss": "2" },
+      { "say": ["Three stones, one sentence. I wrote it on the first page of my book."], "after": "the_three_stones" },
+      { "say": ["On a clear night you can see the Cave breathe.", "Just a little. In, and out."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Rest first. The ruins can wait."],
       "swing": ["Careful, these walls are old!"],
@@ -578,20 +647,33 @@
 
     "dialogues": {
       "intro": [
-        "Hello there, I see you've completed the dungeon,",
-        "My people used to call it 'The Dungeon of Souls' because of the power that is corrupting it.",
-        "My name is ..., i'am an explorer and i think you might want to look at the sword waiting for you at the top.",
-        "I have no interest in such things."
+        "Oh, hello! Careful, the ink on this map is still wet.",
+        "I draw this land. Every path, every wall, every door.",
+        "It should take a year. I have been here for... hm. Longer."
       ],
-      "having_sword": [
-        "It suits you well, I hope you'll use it for good cases.",
-        "Hoping to see you again."
+      "stones": [
+        "You went out to the lake and came back. Then you can help me.",
+        "There are three old stones. One at the Shattered Lake, one in the Ashen Woods, one in the Cave.",
+        "Each has a part of one sentence. I have read none of them. My knees.",
+        "Read all three. I think they tell you how to open something deep in the Cave.",
+        "And look for cracks. Where a wall has cracks, there is a room behind it."
       ],
-      "not_having_sword": [
-        "What are you waiting for?",
-        "There's a new sword waiting for you up there."
+      "stones_wait": [
+        "Three stones: at the lake, in the woods, in the Cave.",
+        "Then the riddle in the Cave, and the room behind the cracks.",
+        "Take your time. The stones have waited longer than I have."
+      ],
+      "stones_done": [
+        "'He painted a soldier... to guard what he could not say.'",
+        "So that was the captain. And you beat him.",
+        "It is strange. A map is finished, and I am a little sad.",
+        "This was in the ruins when I came. I do not like swords. But this one likes you."
       ]
-    }
+    },
+    "states": [
+      {"id": "intro", "dialogue": "intro", "stationary": true},
+      {"id": "waiting_the_three_stones", "dialogue": "stones_wait", "stationary": true, "requiredQuestActive": "the_three_stones"}
+    ]
   },
 
   "fighter": {
@@ -599,6 +681,18 @@
     "hurtArea": { "x": 20, "y": 8, "width": 30, "height": 46 },
     "name": "Fighter",
     "greetings": ["Ninety-eight... ninety-nine...", "Don't stand in my swing."],
+    "chat": [
+      { "say": ["Hit. Step back. Breathe. Hit.", "It is not hard. It is only boring. Be bored."] },
+      { "say": ["You roll too early. Everybody does. Wait until it scares you."] },
+      { "say": ["The Archer is good. Do not repeat that."] },
+      { "say": ["I fought a Shade Wolf with a spoon once.", "I do not recommend it. I also do not regret it."] },
+      { "say": ["Wolves run when they are alone. In a pair they are brave.", "People are the same."] },
+      { "say": ["My teacher had one arm. I never won."] },
+      { "say": ["A big one raises its arm long before it hits. That is your time.", "Use it, or rest. Never just stand there."] },
+      { "say": ["Grey Fang. I had nightmares about those eyes.", "I slept well this week. ...Thank you."], "after": "grey_fang" },
+      { "say": ["You felled the tree. I hit that tree for a whole year.", "I like to think I made it soft."], "boss": "1" },
+      { "say": ["Night is good. Nobody watches you fall down."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Took a beating? Good. Learn from it."],
       "swing": ["Sloppy. Again.", "Hold it back, then spin. That is how."],
@@ -625,21 +719,30 @@
         "You look like you've seen some battles.",
         "Good. The weak don't last long out here.",
         "Stay sharp."
+      ],
+      "fang": [
+        "You. You felled the tree. Good. Then listen.",
+        "There is a wolf in the Ashen Woods. Grey, with one torn ear. Grey Fang.",
+        "I went there with four friends. I came back alone.",
+        "When he is hurt, he calls the others. So end it fast, or be ready for three.",
+        "I would go myself. I... would go myself."
+      ],
+      "fang_wait": [
+        "Grey Fang. Ashen Woods, around the old ruins.",
+        "When he is half dead, he howls. Then there are more. Keep your back free."
+      ],
+      "fang_done": [
+        "...It is done?",
+        "One hundred. I always stop at ninety-nine. I said I would finish when he is gone.",
+        "One hundred.",
+        "Take this. And stand up straight. You earned it."
       ]
     },
 
     "states": [
-      {
-        "id": "default",
-        "dialogue": "intro",
-        "stationary": true
-      },
-      {
-        "id": "worthy",
-        "dialogue": "ready",
-        "stationary": true,
-        "requiredLevel": 10
-       }
+      {"id": "default", "dialogue": "intro", "stationary": true},
+      {"id": "worthy", "dialogue": "ready", "stationary": true, "requiredLevel": 10},
+      {"id": "waiting_grey_fang", "dialogue": "fang_wait", "stationary": true, "requiredQuestActive": "grey_fang"}
     ]
   },
   "bread_trader": {
@@ -647,6 +750,17 @@
     "hurtArea": { "x": 7, "y": -25, "width": 50, "height": 72 },
     "name": "Bread Trader",
     "greetings": ["Warm bread, just out of the oven!", "Smell that? Fresh loaves!"],
+    "chat": [
+      { "say": ["Dough is like people. Leave it alone for an hour and it gets better."] },
+      { "say": ["The Eater cried when he tried my honey loaf.", "Then he ate two more. Still crying."] },
+      { "say": ["I bake one loaf too many every day. On purpose.", "By evening it is always gone. I think I know who it is for."] },
+      { "say": ["The old soldier comes before sunrise. He does not say much.", "He holds the warm bread for a while before he eats it."] },
+      { "say": ["Flour on the nose brings luck. Wait... there. Now you have it too."] },
+      { "say": ["My oven is from the Blacksmith. It bakes bread, and it could melt a sword."] },
+      { "say": ["When I was little, this village had a name.", "Is it not odd? Nobody remembers when we stopped saying it."] },
+      { "say": ["Since the tree is gone, I hear birds at four in the morning.", "So I am not the only one awake. That is nice."], "boss": "1" },
+      { "say": ["Rain makes the crust soft. But it makes people come inside.", "So I forgive it."], "weather": "rain" }
+    ],
     "reactions": {
       "hurt": ["You poor thing! Sit, have some bread!"],
       "swing": ["Waah! Not the bread!"],
@@ -710,6 +824,18 @@
     "hurtArea": { "x": 10, "y": -16, "width": 40, "height": 60 },
     "name": "Fisher Trader",
     "greetings": ["They're biting today.", "Fresh fish! Still a bit wet!"],
+    "chat": [
+      { "say": ["Quiet water, big fish. Loud water, big trouble."] },
+      { "say": ["I do not talk much. Fish do not either.", "We get along."] },
+      { "say": ["My boat knows the way to the lake. I only hold the oar."] },
+      { "say": ["The Elder and I shouted at each other once. I forgot what it was about.", "He forgot too. So it was very important, or not at all."] },
+      { "say": ["Bait? A bit of old bread. The Bread Trader must not know."] },
+      { "say": ["I pulled a picture frame out of the lake. Empty.", "I threw it back. It felt like somebody's window."] },
+      { "say": ["If you see a crab, walk around it. The shell is in front."] },
+      { "say": ["The line is calm now. Old Snapper used to cut it every week.", "I almost miss him. Almost."], "after": "old_snapper" },
+      { "say": ["The Cave is quiet. I can hear my own thoughts again.", "There are not many. But they are nice."], "after": "explore_the_cave" },
+      { "say": ["The tree drank from my lake for years.", "The water rose by a hand the night it fell."], "boss": "1" }
+    ],
     "reactions": {
       "hurt": ["The lake bites back, hm?"],
       "swing": ["You'll scare the fish!"],
@@ -717,6 +843,14 @@
       "withered_tree": ["The lake is calm again. Was that you?"]
     },
     "lightColor": "#A8D8FF",
+    "gift": "fishing_rod",
+    "shop": {
+      "sellMultiplier": 0.2,
+      "buys": "river_perch:3, moon_eel:6, golden_carp:25, mossback:4, inkfish:7, old_pike:25, leaf_trout:4, lantern_fish:8, ghost_koi:25, old_boot:1, fishing_rod:0",
+      "items": [
+        { "id": "fishing_rod", "price": 15, "stock": "infinite" }
+      ]
+    },
     "idleSprite": "/res/NPC/Fisher_Trader",
     "idleFramesPerRow": [12],
     "interactRange": 128,
@@ -726,26 +860,21 @@
     "depthSortYOffset": 64,
 
     "dialogues": {
+      "gift": [
+        "Wait. You look at the water like somebody who has never caught anything.",
+        "Take my old rod. Stand at the shore, look at the water, and throw.",
+        "When the float goes under, pull. Then be patient. Both of you get tired.",
+        "Bring me what you do not want to eat. I pay fair."
+      ],
       "intro": [
-        "Hello there, traveler!\nCare for some fresh fish?",
-        "I have a variety of fish, perfect for cooking or eating raw.",
-        "If you find some bait, I can teach you how to fish!"
-       ],
-      "waiting": [
-        "Welcome back, traveler!",
-        "I have more fish if you need them.",
-        "Did you find any bait?\nI love fishing and sharing my catch!"
-        ],
-      "thanks": [
-        "No way, you found bait!\nThat's amazing!",
-        "Here, take this as a reward for your find.",
-        "I hope it helps you on your adventure!"
-        ],
+        "Hello there, traveler! Care for some fresh fish?",
+        "I have all kinds. For the pan, or for a brave person, raw."
+      ],
       "elder_request": [
         "Oh... the Elder sent you? I see.",
         "He comes here sometimes to buy fish. He's a nice guy, but he's been acting strange lately.",
         "I've heard him muttering about a fight and losing something important. He seemed really upset about it.",
-        "Luckly for him, I has there to help him out. I found what he lost and I want you to give it back to him.", 
+        "Luckly for him, I has there to help him out. I found what he lost and I want you to give it back to him.",
         "I don't want to get involved in whatever drama he's going through, but I know he needs it.",
         "It's a weight, I think. It looks like it might be important to him. Please give it back to him."
       ],
@@ -757,8 +886,8 @@
         "I don't know what's causing all this, \nbut could you please take care of it?"
       ],
       "cave_waiting": [
-        "The cave is west from the Fishing Dock.",
-        "Please be careful in there — whatever it is, it doesn't feel right."
+        "The Cave is west from the Fishing Dock.",
+        "Please be careful in there. Whatever it is, it does not feel right."
       ],
       "cave_done": [
         "You found what was causing it? A Phantom... I knew something wasn't right.",
@@ -766,42 +895,32 @@
         "Here, take this as thanks for your help."
       ],
       "done": [
-        "In need of more fish?\nI have plenty to share!",
-        "Feel free to come back anytime.\nI love teaching fishing to travelers!"
+        "Still a bit of fish left. Sit down, the water is good today."
+      ],
+      "snapper": [
+        "You did well in the Cave. So I will tell you about something older.",
+        "There is a crab in the Shattered Lake. Not a small one. I call him Old Snapper.",
+        "He has my best net, two oars, and the tip of my finger.",
+        "He sits where the path ends at the water. Go, and take somebody's luck with you."
+      ],
+      "snapper_wait": [
+        "Old Snapper sits at the Shattered Lake, where the path ends at the water.",
+        "The front is all shell. Get behind him when he has missed."
+      ],
+      "snapper_done": [
+        "He is really gone? ...I had the line in the water all morning, and nobody cut it.",
+        "Forty years. You will laugh, but I will put a flower there.",
+        "Take this. I was saving it for a new boat. The old one is fine."
       ]
     },
 
     "states": [
-      {
-        "id": "default",
-        "dialogue": "intro",
-        "stationary": true
-      },
-      {
-        "id": "elder_request",
-        "dialogue": "elder_request",
-        "stationary": true,
-        "requiredQuestActive": "a_familiar_weight"
-      },
-      {
-        "id": "cave_request",
-        "dialogue": "cave_request",
-        "stationary": true,
-        "requiredQuestComplete": "a_familiar_weight",
-        "requiredQuestActive": "explore_the_cave"
-      },
-      {
-        "id": "cave_waiting",
-        "dialogue": "cave_waiting",
-        "stationary": true,
-        "requiredQuestActive": "explore_the_cave"
-      },
-      {
-        "id": "post_quest",
-        "dialogue": "done",
-        "stationary": true,
-        "requiredQuestComplete": "explore_the_cave"
-      }
+      {"id": "default", "dialogue": "intro", "stationary": true},
+      {"id": "elder_request", "dialogue": "elder_request", "stationary": true, "requiredQuestActive": "a_familiar_weight"},
+      {"id": "cave_request", "dialogue": "cave_request", "stationary": true, "requiredQuestComplete": "a_familiar_weight", "requiredQuestActive": "explore_the_cave"},
+      {"id": "cave_waiting", "dialogue": "cave_waiting", "stationary": true, "requiredQuestActive": "explore_the_cave"},
+      {"id": "post_quest", "dialogue": "done", "stationary": true, "requiredQuestComplete": "explore_the_cave"},
+      {"id": "waiting_old_snapper", "dialogue": "snapper_wait", "stationary": true, "requiredQuestActive": "old_snapper"}
     ]
   },
   "drunk": {
@@ -809,11 +928,25 @@
     "hurtArea": { "x": 10, "y": -25, "width": 56, "height": 48 },
     "name": "Drunk",
     "greetings": ["*hic*", "Who moved the floor?"],
+    "chat": [
+      { "say": ["Shhh. *hic* The floor is sleeping."] },
+      { "say": ["I had a name this morning. Did you see it?", "It was short. With an A. Or a hat."] },
+      { "say": ["The Boss is not a person. It's a chair. *hic* A very big chair.", "With a crown on it."] },
+      { "say": ["I saw two of you come in. I liked the left one."] },
+      { "say": ["They painted me! I told them, not the nose! *hic*", "And look. Look at the nose."] },
+      { "say": ["You know what's behind a wall? *hic* More room.", "Nobody believes me. Hit it! You'll see."] },
+      { "say": ["The Host waters the ale. I know. I said thank you."] },
+      { "say": ["They say you killed a tree. *hic* Did it... did it start it?"], "boss": "1" },
+      { "say": ["It's night? Then I'm early! *hic*"], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["You look how I feel."],
       "swing": ["Whoa! Both of you, stop that!"],
       "withered_tree": ["To the tree! *hic* To no more tree!"]
     },
+    "game": "dice",
+    "gameAsk": "I have a die. *hic* It has six sides, I counted. Shall we?",
+    "gameTired": "No more dice. *hic* The numbers are moving. Come back later.",
     "idleSprite": "/res/NPC/Drunk",
     "idleFramesPerRow": [4],
     "interactRange": 96,
@@ -826,20 +959,10 @@
       "intro": [
         "I am! I'm listenin'! The charm... it was an accident. Don' tell the Boss.",
         "Bhut... Where ham I? \nMy name is..., i don't even know."
-      ],
-      "sleeping": [
-        "Zzz..."
       ]
     },
     "states": [
-      {
-        "id": "intro",
-        "dialogueSet": 0
-      },
-      {
-        "id": "sleeping",
-        "dialogueSet": 1
-      }
+      {"id": "intro", "dialogue": "intro"}
     ]
   },
 
@@ -932,6 +1055,18 @@
     "hurtArea": { "x": -2, "y": -39, "width": 40, "height": 68 },
     "name": "Flutist",
     "greetings": ["~ ~ ~", "Sit, if you like. Listen."],
+    "chat": [
+      { "say": ["Between two notes there is a small silence.", "Most people rush through it. I live there."] },
+      { "say": ["The wind in the woods plays in the wrong key.", "Or we do. I have never been sure."] },
+      { "say": ["I do not remember learning this. My hands do."] },
+      { "say": ["The old soldier stops when I play the slow one.", "He stands very straight then. As if at a door."] },
+      { "say": ["If you find levers, listen to them. They do not sound the same.", "Things that belong together have an order."] },
+      { "say": ["I walk from place to place. But I always wake up here."] },
+      { "say": ["The Dancer asked me for something fast. I played it. I was tired for a week."] },
+      { "say": ["He plays our tune at sunset. I answer from here.", "Nobody has noticed yet. Only you."], "after": "the_forgotten_tune" },
+      { "say": ["~ ... ~", "It is easier at night. Fewer ears."], "time": "night" },
+      { "say": ["The sad voice from the Cave had a melody.", "I wrote it down. Somebody should remember it."], "boss": "2" }
+    ],
     "reactions": {
       "hurt": ["Breathe slowly. In... and out."],
       "swing": ["...You were out of rhythm."],
@@ -985,6 +1120,17 @@
     "hurtArea": { "x": 19, "y": -25, "width": 38, "height": 60 },
     "name": "Eater",
     "greetings": ["Mmph. So good.", "Are you going to eat that?"],
+    "chat": [
+      { "say": ["You would not believe the bread at the corner stall.", "Life-changing. Truly."] },
+      { "say": ["You ever eat something so good you forget what you were doing?", "Happens to me all the ti... What was I saying?"] },
+      { "say": ["The Fruit Trader gives me a discount, so I stop testing her stock.", "I call it a business deal."] },
+      { "say": ["Fish is best when it is fried right at the dock.", "I went there for lunch. I stayed until Thursday."] },
+      { "say": ["I tried a cave mushroom raw once. I could hear colours.", "Purple is very loud."] },
+      { "say": ["A mushroom from the Cave, bread from the stall, a bit of fish...", "I have a dream, my friend. I call it 'the sandwich'."] },
+      { "say": ["Somebody told me crabs are people too. Painted people.", "I have not eaten crab since. Well. Only once."] },
+      { "say": ["The stew at the tavern is thick again! The spoon stands by itself!", "I heard that was you. I love you."], "after": "tavern_supplies" },
+      { "say": ["They say you fought a giant tree. Did you stop for lunch?", "You have to stop for lunch."], "boss": "1" }
+    ],
     "reactions": {
       "hurt": ["You need food. Not mine, though."],
       "swing": ["Hey! I'm eating here!"],
@@ -1000,21 +1146,12 @@
 
     "dialogues": {
       "0": [
-        "Mmph -- gimme a second. Mmph. Okay. Okay, I'm listening now.",
-        "You wouldn't believe the bread they make at the corner stall. Life-changing. Truly."
-      ],
-      "1": [
-        "You ever eat something so good you forget what you were doing right before?",
-        "Happens to me constantly. I've forgotten entire conversations mid-bite."
-      ],
-      "2": [
-        "The fruit trader keeps giving me discounts just so I'll stop taste-testing her whole stock.",
-        "I consider it a professional relationship."
-      ],
-      "3": [
-        "Someone told me the fisher's catch was best fried fresh. I have not left the dock since."
+        "Mmph. Give me a second. Mmph. Okay. Okay, I am listening now."
       ]
-    }
+    },
+    "states": [
+      {"id": "intro", "dialogueSet": 0}
+    ]
   },
 
   "dancer": {
@@ -1022,6 +1159,17 @@
     "hurtArea": { "x": 7, "y": -30, "width": 60, "height": 68 },
     "name": "Dancer",
     "greetings": ["Yohuuu! Watch this!", "Dance with me, little one!"],
+    "chat": [
+      { "say": ["One, two, hop! One, two, hop!", "That is all of it. The rest is a good hat."] },
+      { "say": ["Fighting is dancing with somebody who does not like you!"] },
+      { "say": ["You dash, I twirl! You spin, I spin!", "Who had it first? Me. Obviously."] },
+      { "say": ["The Cobold outside says we share a hat.", "We do NOT. It is MY hat. He may look at it."] },
+      { "say": ["I tried to dance with the Knight. It was like dancing with a cupboard."] },
+      { "say": ["Life is short, little one. And I am shorter!", "So jump!"] },
+      { "say": ["Every table has its own sound. This one says 'bonk'.", "The Host's favourite says 'crack'."] },
+      { "say": ["You beat the big tree? YOHUUUU!", "I have a new dance. I fall over very slowly. It is called The Tree."], "boss": "1" },
+      { "say": ["Night! The best time! All the feet wake up!"], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["Ouch, little one! Dance it off!"],
       "swing": ["Ooh, a sword dance! Again!"],
@@ -1083,6 +1231,21 @@
     "hurtArea": { "x": 6, "y": -58, "width": 56, "height": 76 },
     "name": "Host",
     "greetings": ["Welcome, welcome!", "Off the tables, please!"],
+    "game": "board",
+    "gameAsk": "People leave their wishes with me, pinned on a board. Want to read them?",
+    "gameYes": "Show me",
+    "chat": [
+      { "say": ["Rooms upstairs, stew downstairs, trouble outside.", "That is the rule."] },
+      { "say": ["The Drunk pays his bill every month. To the coin.", "Nobody knows where he gets it. I do not ask."] },
+      { "say": ["This house is older than the village. Strange, is it not?", "Somebody built a tavern first and waited for people."] },
+      { "say": ["The Knight drinks milk. If you laugh, you leave."] },
+      { "say": ["Travelers forget things here. Gloves, maps, names.", "I keep it all in a box. Nobody ever comes back for the names."] },
+      { "say": ["I had a picture behind the bar once. A family, four people.", "One face was scratched out. It was like that when I came."] },
+      { "say": ["One loose board in the cellar sounds hollow. I have never looked.", "Some things can stay under the floor."] },
+      { "say": ["Best night in years, that dance. I have fixed the chair.", "I left one boot print on the table. For luck."], "after": "a_floor_to_dance_on" },
+      { "say": ["The tree slayer eats for free!", "Today. Not tomorrow. I have a business."], "boss": "1" },
+      { "say": ["Rain fills my tavern better than any sign."], "weather": "rain" }
+    ],
     "reactions": {
       "hurt": ["You look terrible. Take a bed upstairs."],
       "swing": ["No swords in my tavern!", "You break it, you pay it!"],
@@ -1149,6 +1312,19 @@
     "hurtArea": { "x": 13, "y": -49, "width": 44, "height": 68 },
     "name": "Magic Trader",
     "greetings": ["Don't touch the green one.", "Something is bubbling..."],
+    "chat": [
+      { "say": ["A potion is soup that had ambitions."] },
+      { "say": ["Do not drink anything that looks back at you.", "Simple rule. You would be surprised."] },
+      { "say": ["The Drink Trader still wants his bottle back.", "It lives on its own now. I visit on Sundays."] },
+      { "say": ["Ink and blood dry in the same colour. Interesting, no?", "No? Only me, then."] },
+      { "say": ["Everything in this land smells a little of linseed oil.", "Only painters know that smell. And me."] },
+      { "say": ["Ice slows you, fire spreads. Remember who stands next to whom."] },
+      { "say": ["If somebody blinks in and out, wait. They must come back to hit you."] },
+      { "say": ["My pot survived your mushrooms. The table did not.", "A great success!"], "after": "potion_brewer_quest" },
+      { "say": ["Sixty seconds! I have told everyone. Nobody believes the number.", "I have the clock here. It is still a bit afraid."], "after": "one_minute" },
+      { "say": ["The moon is up. Quickly, give me something silver!", "...Too late. Tomorrow, then."], "time": "night" },
+      { "say": ["An Echo is what is left when a voice has gone.", "I would not keep one in a bottle. I tried."], "boss": "2" }
+    ],
     "reactions": {
       "hurt": ["I have a potion for that. Probably."],
       "swing": ["Watch the bottles! That one explodes!"],
@@ -1167,44 +1343,43 @@
 
     "dialogues": {
       "training": [
-        "Welcome to the potion shop!",
-        "I can teach you how to brew different potions.",
-        "But first, you need to gather some ingredients for me.",
-        "Check the cave rooms for herbs and mushrooms."
+        "Do not touch that. Or that. Welcome!",
+        "I want to brew something special, but my shelf is empty.",
+        "Bring me three cave mushrooms. They grow low on the walls of the Awakening Cave.",
+        "The pale ones. If one talks to you, leave it there."
       ],
       "waiting": [
-        "Welcome back, traveler!",
-        "I have more potions if you need them.",
-        "Did you find the ingredients I asked for?\nI love brewing new potions!"
+        "Three cave mushrooms, please. The pale ones.",
+        "My pot is already warm. It gets moody if it has to wait."
       ],
       "thanks": [
-        "No way, you brewed a great potion!\nThat's amazing!",
-        "Here, take this as a reward for your skill.",
-        "I hope it helps you on your adventure!"
+        "Pale, damp, and not one of them is talking. Perfect!",
+        "In they go. ...Stand a little further back. A little further.",
+        "Wonderful! It only exploded inside. Here, this is for you."
       ],
       "done": [
-        "In need of more potions?\nI have plenty to share!",
-        "Feel free to come back anytime.\nI love teaching potion brewing!"
+        "Ah, my favourite pair of legs! Something to brew?"
+      ],
+      "minute": [
+        "You are quick. I have a question, and only somebody quick can answer it.",
+        "How fast can two great inkblots disappear, one right after the other?",
+        "Two of them in one minute. Sixty seconds, from your first blow.",
+        "It is for science. And for a bet with the Drink Trader."
+      ],
+      "minute_wait": [
+        "Two great inkblots in sixty seconds.",
+        "The clock starts when you hit the first one. Bring them close together before you start!"
+      ],
+      "minute_done": [
+        "Fifty-nine... sixty... You did it!",
+        "I won! He owes me a bottle. A normal one this time.",
+        "Here, coins, and something to drink. I am almost sure about the colour."
       ]
     },
     "states": [
-      {
-        "id": "post_quest",
-        "dialogue": "done",
-        "stationary": true,
-        "requiredQuestComplete": "potion_brewer_quest"
-      },
-      {
-        "id": "waiting",
-        "dialogue": "waiting",
-        "stationary": true,
-        "requiredQuestActive": "potion_brewer_quest"
-       },
-      {
-        "id": "training",
-        "dialogue": "training",
-        "stationary": true
-      }
+      {"id": "post_quest", "dialogue": "done", "stationary": true, "requiredQuestComplete": "potion_brewer_quest"},
+      {"id": "waiting", "dialogue": "waiting", "stationary": true, "requiredQuestActive": "potion_brewer_quest"},
+      {"id": "waiting_one_minute", "dialogue": "minute_wait", "stationary": true, "requiredQuestActive": "one_minute"}
     ]
   },
   "knight": {
@@ -1212,6 +1387,18 @@
     "hurtArea": { "x": 20, "y": -3, "width": 52, "height": 62 },
     "name": "Knight",
     "greetings": ["Stay safe, traveler.", "I keep my watch."],
+    "chat": [
+      { "say": ["A good guard is bored. A bad guard has stories."] },
+      { "say": ["I swore an oath. I know every word of it.", "I only forgot to whom."] },
+      { "say": ["The old soldier in the village served at the castle, like me.", "We greet each other. We have never spoken about it."] },
+      { "say": ["A shield is not for hiding. It is for going forward."] },
+      { "say": ["When many come at once, keep one between you and the rest.", "That is all they teach you in three years."] },
+      { "say": ["I wear the armour also when I sleep.", "There was a night when I did not."] },
+      { "say": ["The Host puts honey in my milk. He thinks I do not notice."] },
+      { "say": ["Not one scratch. I have told the new guards about it.", "We have no new guards. But I practised the speech."], "after": "stand_your_ground" },
+      { "say": ["The lake is free. I went there and stood at the water for an hour.", "It was the first hour off in my life."], "boss": "1" },
+      { "say": ["The night watch is mine. Sleep, if you can."], "time": "night" }
+    ],
     "reactions": {
       "hurt": ["You are wounded. I can stand guard while you rest."],
       "swing": ["Sheathe your sword. You are among friends."],
@@ -1230,58 +1417,30 @@
 
     "dialogues": {
       "intro": [
-        "Greetings, traveler!",
-        "I am a knight of this realm, sworn to protect the innocent and uphold justice.",
-        "Looking for someone? I can help you with that.",
-        "In the center of the village, there is this elder. He's been here for as long as I can remember, and he's always been useful for finding things. He might have an answer for you if you're looking for one."
+        "Greetings, traveler! I am a knight of this realm.",
+        "If you look for somebody, go to the Elder. He stands in the center of the village.",
+        "He forgets his own name. But he never forgets a face."
       ],
       "after_elder": [
-        "I see you spoke with the Elder. He's a good guy.",
-        "He thinks you are worthy of this quest, so I won't question it.",
-        "I have a training quest for you. If you complete it, I'll give you a reward that might help you on your journey.",
-        "The training is simple. Kill 5 of the weak monsters from the Lake. They won't put up much of a fight, but it's a good way to practice your combat skills.",
-        "Come back to me once you've completed the training, and I'll have your reward ready for you!"
+        "The Elder trusts you. Then I will not question it.",
+        "But trust does not stop a claw. I want to see how you stand.",
+        "Go to the Shattered Lake and defeat five monsters. Any of them.",
+        "After that comes the real test. Three more, and not one of them may touch you."
       ],
       "waiting": [
-        "Welcome back, traveler!",
-        "Have you completed the quest I gave you?",
-        "I am eager to see your progress and help you grow stronger!"
+        "Five at the lake. Then three without a scratch.",
+        "If you are hit, you count from one again. That is not a punishment. That is training."
       ],
       "thanks": [
-        "Didn't expect anything else, you completed the quest!\nThat's incredible!",
-        "Here, take this as a reward for your dedication.",
-        "I hope it helps you on your adventure!"
-      ],
-      "done": [
-        "In need of more training?\nI have plenty to share!",
-        "Feel free to come back anytime.\nI love helping travelers become stronger!"
+        "Three, and not a mark on you. I can see it in how you walk.",
+        "I know men who served ten years and cannot do that.",
+        "Take this. And stand next to me any time."
       ]
     },
 
     "states": [
-      {
-        "id": "intro",
-        "dialogue": "intro",
-        "stationary": true
-      },
-      {
-        "id": "after_elder",
-        "dialogue": "after_elder",
-        "stationary": true,
-        "requiredQuestComplete": "a_familiar_weight"
-      },
-      {
-        "id": "waiting",
-        "dialogue": "waiting",
-        "stationary": true,
-        "requiredQuestActive": "knight_training_quest"
-      },
-      {
-        "id": "post_quest",
-        "dialogue": "thanks",
-        "stationary": true,
-        "requiredQuestComplete": "knight_training_quest"
-      }
+      {"id": "intro", "dialogue": "intro", "stationary": true},
+      {"id": "waiting_stand_your_ground", "dialogue": "waiting", "stationary": true, "requiredQuestActive": "stand_your_ground"}
     ]
 
   },

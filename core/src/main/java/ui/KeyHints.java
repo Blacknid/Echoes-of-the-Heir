@@ -108,13 +108,13 @@ public final class KeyHints {
 
     private int width(String cap) { return width(px, cap); }
 
-    static int width(PixelUi px, String cap) { return cap.equals("+") || cap.equals("/") ? 6 : cap.equals("mouse") ? 10 : Math.max(13, px.textWidth(cap) + 7); }
+    public static int width(PixelUi px, String cap) { return cap.equals("+") || cap.equals("/") ? 6 : cap.equals("mouse") ? 10 : Math.max(13, px.textWidth(cap) + 7); }
 
     private static final Color KEY = new Color(226, 214, 190), KEY_SIDE = new Color(150, 130, 108), KEY_TEXT = new Color(48, 32, 34), LIT = new Color(255, 200, 90);
 
     private void cap(String cap, int x, int y, boolean down) { cap(px, cap, x, y, down); }
 
-    static void cap(PixelUi px, String cap, int x, int y, boolean down) {
+    public static void cap(PixelUi px, String cap, int x, int y, boolean down) {
         if (cap.equals("+") || cap.equals("/")) { px.text(cap, x, y + 3, T.dim()); return; }
         if (cap.equals("mouse")) {
             px.rect(x + 1, y, 8, 12, T.ink());

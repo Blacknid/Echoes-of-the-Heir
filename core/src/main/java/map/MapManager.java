@@ -276,7 +276,7 @@ public class MapManager {
     }
 
     /** True if the player's solidArea would not overlap map collision when spawned at (col, row). */
-    boolean isSpawnTileClear(int col, int row) {
+    public boolean isSpawnTileClear(int col, int row) {
         if (col < 0 || row < 0
             || col >= gp.tileM.currentMapCols || row >= gp.tileM.currentMapRows) {
             return false;
@@ -472,6 +472,10 @@ public class MapManager {
         }
     }
 
+    private final Map<String, java.util.List<tile.Breakable>> broken = new HashMap<>(); // a puzzle may need them again
+
+    public void broke(tile.Breakable b) { broken.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(b); }
+
     private void saveMapEntities(String mapId) {
         Entity[] objCopy = new Entity[gp.obj.length];
         Entity[] npcCopy = new Entity[gp.npc.length];
@@ -500,6 +504,7 @@ public class MapManager {
         if (monsterCopy != null) System.arraycopy(monsterCopy, 0, gp.monster, 0, gp.monster.length);
         if (iTileCopy != null) System.arraycopy(iTileCopy, 0, gp.iTile, 0, gp.iTile.length);
         for (interactiveTile t : gp.iTile) if (t instanceof tile.Breakable b) b.goHome(); // nothing stays where it blocks the way
+        gp.eHandler.secrets.comeBack(broken.getOrDefault(mapId, new java.util.ArrayList<>()));
     }
 
     public void resetGame(boolean restart) {
@@ -521,6 +526,7 @@ public class MapManager {
             savedNPCs.clear();
             savedMonsters.clear();
             savedITiles.clear();
+            broken.clear();
 
             for (int i = 0; i < gp.obj.length; i++) gp.obj[i] = null;
             for (int i = 0; i < gp.npc.length; i++) gp.npc[i] = null;
@@ -587,5 +593,6 @@ public class MapManager {
         savedNPCs.remove(mapId);
         savedMonsters.remove(mapId);
         savedITiles.remove(mapId);
+        broken.remove(mapId);
     }
 }

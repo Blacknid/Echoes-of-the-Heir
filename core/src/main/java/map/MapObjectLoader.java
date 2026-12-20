@@ -451,6 +451,7 @@ public class MapObjectLoader {
                                     System.out.println("MapObjectLoader WARNING: monster[] full, skipping " + type);
                                     continue;
                                 }
+                                if (MonsterFactory.isQuestOnly(monsterId(type)) && !gp.mapEditor.isActive() && !gp.questManager.wants(monsterId(type))) continue;
                                 Entity monster = createMonster(type, col, row, obj);
                                 if (monster != null) {
                                     applyCommonProperties(monster, obj);
@@ -712,6 +713,7 @@ public class MapObjectLoader {
                     chest.consumeItem = getBoolProperty(obj, "consumeItem", false);
                     chest.setDialogue(); // refresh dialogue with requirement name
                 }
+                chest.after = getStringProperty(obj, "after", "");
                 String animSheet = getStringProperty(obj, "openAnimation", "");
                 int animFrames = getIntProperty(obj, "openFrames", 0);
                 if (!animSheet.isEmpty() && animFrames > 1) {
@@ -739,6 +741,12 @@ public class MapObjectLoader {
                 String prompt = getStringProperty(obj, "promptText", "");
                 if (!prompt.isEmpty()) door.promptText = prompt;
                 return door;
+            }
+            case "Board" -> { return new object.OBJ_Board(gp); }
+            case "Note" -> {
+                object.OBJ_Note note = new object.OBJ_Note(gp, getStringProperty(obj, "look", "paper"), getStringProperty(obj, "text", "").replace("\\n", "\n"));
+                note.signal = getStringProperty(obj, "signal", "");
+                return note;
             }
             case "Torch" -> {
                 OBJ_Torch torch = new OBJ_Torch(gp);
@@ -1109,8 +1117,9 @@ public class MapObjectLoader {
         double px = Double.parseDouble(obj.getAttribute("x"));
         double py = Double.parseDouble(obj.getAttribute("y"));
         int worldX = (int) (px * sf), worldY = (int) (py * sf);
+        Area a = areaOf(obj, sf);
         tile.interactiveTile t = createInteractiveTile(type, (int) (px / mapTileSize), (int) (py / mapTileSize),
-                obj, worldX, worldY, 0, 0);
+                obj, worldX, worldY, a.w(), a.h());
         if (t != null) {
             applyFreePlacement(t, obj, worldX, worldY);
             applyCommonProperties(t, obj);
@@ -1168,6 +1177,32 @@ public class MapObjectLoader {
         }
     }
 
+    /** Put the monsters of this map back that a quest wants and that are gone. False if one cannot yet, because the player is close. */
+    public boolean bringBack(java.util.function.Predicate<String> wanted, int cols, int rows) {
+        boolean all = true;
+        try {
+            Document doc = parseXmlResource(gp.mapManager.mapRegistry.get(gp.mapManager.currentMapId));
+            NodeList list = doc == null ? null : doc.getElementsByTagName("object");
+            next:
+            for (int i = 0; list != null && i < list.getLength(); i++) {
+                Element o = (Element) list.item(i);
+                String type = o.getAttribute("class").isEmpty() ? o.getAttribute("type") : o.getAttribute("class");
+                if (!"Monsters".equals(groupName(((Element) o.getParentNode()).getAttribute("name"))) || "MonsterArea".equals(type)
+                    || !wanted.test(monsterId(type)) || getIntProperty(o, "bossId", 0) > 0) continue;
+                int id = Integer.parseInt(o.getAttribute("id"));
+                for (Entity m : gp.monster) if (m != null && m.tmxId == id) continue next;
+                int slot = firstFreeSlot(gp.monster);
+                if (slot < 0 || slot >= gp.monster.length) return true;
+                Area a = areaOf(o, mapScale());
+                if (Math.abs(a.x() - gp.player.worldX) < cols * gp.tileSize && Math.abs(a.y() - gp.player.worldY) < rows * gp.tileSize) { all = false; continue; }
+                gp.monster[slot] = buildEntity("Monsters", o);
+            }
+        } catch (Exception e) {
+            System.out.println("MapObjectLoader: cannot bring monsters back (" + e.getMessage() + ")");
+        }
+        return all;
+    }
+
     /** The world area an event object covers, one tile if it has no size of its own. */
     public gfx.geom.Rect eventArea(Element obj) {
         Area a = areaOf(obj, mapScale());
@@ -1215,6 +1250,7 @@ public class MapObjectLoader {
                 int gh = areaH > 0 ? areaH : gp.tileSize * 3;
                 IT_Gate gate = new IT_Gate(gp, worldX, worldY, gw, gh, getStringProperty(obj, "gateId", ""));
                 gate.after = getStringProperty(obj, "after", "");
+                if (getBoolProperty(obj, "startsOpen", false)) gate.startOpen();
                 return gate;
             }
             case "IT_InkWall" -> { return new IT_InkWall(gp, col, row, getStringProperty(obj, "after", "")); }
@@ -1222,6 +1258,21 @@ public class MapObjectLoader {
                 return new IT_Lever(gp, col, row, getStringProperty(obj, "targetId", ""),
                         getStringProperty(obj, "puzzle", ""), getIntProperty(obj, "order", 0));
             }
+            case "IT_Plate" -> { return new tile.IT_Plate(gp, col, row, getStringProperty(obj, "signal", ""), getBoolProperty(obj, "heavy", false)); }
+            case "IT_Statue" -> {
+                return new tile.IT_Statue(gp, col, row, getStringProperty(obj, "signal", ""),
+                        parseDirection(getStringProperty(obj, "faces", "down")), parseDirection(getStringProperty(obj, "goal", "left")));
+            }
+            case "IT_Bridge", "IT_CrackedWall", "IT_FightArea" -> {
+                int ts = gp.tileSize, aw = areaW > 0 ? areaW : ts, ah = areaH > 0 ? areaH : ts;
+                if ("IT_FightArea".equals(type)) return new tile.IT_FightArea(gp, worldX, worldY, aw, ah, getStringProperty(obj, "signal", ""));
+                int x = Math.round(worldX / (float) ts) * ts, y = Math.round(worldY / (float) ts) * ts; // these lie on whole tiles
+                aw = Math.max(1, Math.round(aw / (float) ts)) * ts;
+                ah = Math.max(1, Math.round(ah / (float) ts)) * ts;
+                if ("IT_Bridge".equals(type)) return new tile.IT_Bridge(gp, x, y, aw, ah, getStringProperty(obj, "after", ""));
+                return new tile.IT_CrackedWall(gp, x, y, aw, ah, "rock".equals(getStringProperty(obj, "look", "")), getStringProperty(obj, "signal", ""));
+            }
+            case "IT_PaintingPiece" -> { return new tile.IT_PaintingPiece(gp, col, row, getIntProperty(obj, "piece", 1)); }
             case "IT_Coins" -> {
                 IT_Coins ic = new IT_Coins(gp, col, row);
                 ic.coinValue = getIntProperty(obj, "amount", 1);
@@ -1242,6 +1293,8 @@ public class MapObjectLoader {
         String id = getStringProperty(obj, "id", null);
         if (id != null && !id.isBlank()) entity.objectId = id;
         if (getBoolProperty(obj, "invisible", false)) entity.invisible = true;
+        if (entity instanceof tile.interactiveTile t) t.style = getStringProperty(obj, "style", "");
+        if (entity instanceof object.OBJ_Note note) note.style = getStringProperty(obj, "style", "");
         entity.removeOnPickup = getBoolProperty(obj, "removeOnPickup", entity.removeOnPickup);
     }
 

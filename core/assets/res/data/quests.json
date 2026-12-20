@@ -470,5 +470,150 @@
       { "action": "talk", "npc": "drink_trader", "dialogue": "thanks",
         "description": "Let the drink trader know you spoke with him." }
     ]
+  },
+  {
+    "id": "stand_your_ground",
+    "name": "Stand Your Ground",
+    "description": "The Knight wants to see how you stand. Five monsters, then three without being hit.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "a_familiar_weight",
+    "steps": [
+      {"action": "talk", "npc": "knight", "dialogue": "after_elder", "description": "Talk to the Knight."},
+      {"action": "kill", "map": "shattered_lake", "count": 5, "description": "Defeat monsters at the Shattered Lake."},
+      {"action": "kill", "map": "shattered_lake", "count": 3, "unhurt": true, "description": "Defeat 3 more there without being hit."},
+      {"action": "talk", "npc": "knight", "dialogue": "thanks", "description": "Tell the Knight in the tavern."}
+    ],
+    "rewardCoins": 100,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": "",
+    "rewardSkillPoints": 1
+  },
+  {
+    "id": "between_the_arrows",
+    "name": "Between the Arrows",
+    "description": "Four archers at the lake, and nothing may touch you.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "a_familiar_weight",
+    "steps": [
+      {"action": "talk", "npc": "archer", "dialogue": "training", "description": "Talk to the Archer."},
+      {"action": "kill", "enemy": "archer", "map": "shattered_lake", "count": 4, "unhurt": true, "description": "Defeat 4 Archers at the lake unhurt."},
+      {"action": "talk", "npc": "archer", "dialogue": "thanks", "description": "Go back to the Archer."}
+    ],
+    "rewardCoins": 120,
+    "rewardItemId": "boots",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
+  },
+  {
+    "id": "the_right_edge",
+    "name": "The Right Edge",
+    "description": "A sword can do more than swing left and right. Show the Weapon Trader.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "a_familiar_weight",
+    "steps": [
+      {"action": "talk", "npc": "weapon_trader", "dialogue": "training", "description": "Talk to the Weapon Trader."},
+      {"action": "kill", "with": "dash", "count": 3, "description": "Defeat 3 monsters with a dash attack."},
+      {"action": "kill", "with": "spin", "count": 3, "description": "Defeat 3 monsters with a spin. Hold the attack."},
+      {"action": "kill", "with": "finish", "count": 3, "description": "Defeat 3 monsters with the third blow in a row."},
+      {"action": "talk", "npc": "weapon_trader", "dialogue": "thanks", "description": "Tell the Weapon Trader."}
+    ],
+    "rewardCoins": 150,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
+  },
+  {
+    "id": "iron_and_ink",
+    "name": "Iron and Ink",
+    "description": "The Blacksmith can light the big forge again, with ore and an ink heart.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "a_familiar_weight",
+    "steps": [
+      {"action": "talk", "npc": "blacksmith", "dialogue": "materials", "description": "Talk to the Blacksmith."},
+      {"action": "deliver", "npc": "blacksmith", "item": "iron_ore", "consume": true, "count": 3, "dialogue": "need_heart", "failDialogue": "waiting", "description": "Bring 3 Iron Ore from stumps or guards."},
+      {"action": "deliver", "npc": "blacksmith", "item": "ink_heart", "consume": true, "count": 1, "dialogue": "forge_open", "failDialogue": "heart_waiting", "description": "Bring an Ink Heart from a Great Inkblot."}
+    ],
+    "rewardCoins": 0,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
+  },
+  {
+    "id": "old_snapper",
+    "name": "Old Snapper",
+    "description": "A giant crab has the Fisher's net, two oars and the tip of a finger.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "explore_the_cave",
+    "steps": [
+      {"action": "talk", "npc": "fisher_trader", "dialogue": "snapper", "description": "Talk to the Fisher."},
+      {"action": "kill", "enemy": "old_snapper", "map": "shattered_lake", "description": "Find Old Snapper at the Shattered Lake."},
+      {"action": "talk", "npc": "fisher_trader", "dialogue": "snapper_done", "description": "Tell the Fisher."}
+    ],
+    "rewardCoins": 200,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
+  },
+  {
+    "id": "grey_fang",
+    "name": "Grey Fang",
+    "description": "The Fighter lost four friends to a grey wolf in the woods.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "defeat_hollow_king",
+    "steps": [
+      {"action": "talk", "npc": "fighter", "dialogue": "fang", "description": "Talk to the Fighter."},
+      {"action": "kill", "enemy": "grey_fang", "map": "ashen_woods", "description": "Find Grey Fang in the Ashen Woods."},
+      {"action": "talk", "npc": "fighter", "dialogue": "fang_done", "description": "Tell the Fighter."}
+    ],
+    "rewardCoins": 250,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": "",
+    "rewardSkillPoints": 1
+  },
+  {
+    "id": "one_minute",
+    "name": "One Minute",
+    "description": "Two great inkblots in sixty seconds. For science.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "potion_brewer_quest",
+    "steps": [
+      {"action": "talk", "npc": "magic_trader", "dialogue": "minute", "description": "Talk to the Magic Trader."},
+      {"action": "kill", "enemy": "big_inkblot", "count": 2, "seconds": 60, "description": "Defeat 2 Great Inkblots within 60 seconds."},
+      {"action": "talk", "npc": "magic_trader", "dialogue": "minute_done", "description": "Tell the Magic Trader."}
+    ],
+    "rewardCoins": 150,
+    "rewardItemId": "potion,potion",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
+  },
+  {
+    "id": "the_three_stones",
+    "name": "The Three Stones",
+    "description": "Three old stones hold one sentence. It opens something deep in the Cave.",
+    "target": 1,
+    "autoStart": false,
+    "prerequisite": "defeat_hollow_king",
+    "steps": [
+      {"action": "talk", "npc": "explorer", "dialogue": "stones", "description": "Talk to the Explorer."},
+      {"action": "mark", "mark": "shattered_lake#stone_lake", "description": "Read the old stone at the Shattered Lake."},
+      {"action": "mark", "mark": "ashen_woods#stone_woods", "description": "Read the old stone in the Ashen Woods."},
+      {"action": "mark", "mark": "cave#stone_cave", "description": "Read the old stone in the Cave."},
+      {"action": "mark", "mark": "cave#three_stones", "description": "Solve the riddle in the Cave."},
+      {"action": "kill", "enemy": "ink_captain", "map": "cave", "description": "Beat the Ink Captain behind the cracked wall."},
+      {"action": "talk", "npc": "explorer", "dialogue": "stones_done", "description": "Tell the Explorer."}
+    ],
+    "rewardCoins": 300,
+    "rewardItemId": "inkheart_blade",
+    "rewardFragmentId": "",
+    "chainQuestId": ""
   }
 ]

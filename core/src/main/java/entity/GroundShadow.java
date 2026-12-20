@@ -29,12 +29,12 @@ public final class GroundShadow {
      */
     public static void oval(GdxRenderer g2, int x, int y, float width, float height, int px, float alpha) {
         float near = 1f - Math.min(0.55f, Math.max(0f, height) / 60f);
-        int half = Math.max(1, Math.round(width * near / 2f)), rows = Math.max(1, Math.round(half * 0.64f));
-        int steps = rows >= 5 ? 2 : rows >= 3 ? 1 : 0, top = y - rows / 2 * px;
+        int half = Math.max(1, Math.round(width * near / 2f)), rows = Math.max(1, Math.round(half <= 10 ? half * 0.64f : 6.4f + (half - 10) * 0.3f)); // wide ones stay flat
+        int steps = half > 14 ? 3 : rows >= 5 ? 2 : rows >= 3 ? 1 : 0, top = y - rows / 2 * px;
         g2.setAlpha(STRENGTH * alpha * (0.5f + near / 2f));
         g2.setColor(COLOR);
         for (int r = 0; r < rows; r++) {
-            int w = half - Math.max(0, steps - Math.min(r, rows - 1 - r));
+            int in = Math.max(0, steps - Math.min(r, rows - 1 - r)), w = half - (steps == 3 ? in * (in + 1) / 2 : in);
             if (w > 0) g2.fillRect(x - w * px, top + r * px, 2 * w * px, px);
         }
         g2.setAlpha(1f);
@@ -47,6 +47,13 @@ public final class GroundShadow {
         g2.fillRect(x - px, y - 5 * px, w + 2 * px, 6 * px);
         g2.fillRect(x, y + px, w, px);
         g2.setAlpha(1f);
+    }
+
+    /** For something small that lies there: below what one sees of its picture. x, y is its upper left corner. */
+    static void lying(GdxRenderer g2, Sprite s, int x, int y, int size) {
+        Feet f = feet(s, 1f);
+        int px = 2;
+        if (f.width() > 0f) oval(g2, x + Math.round(f.middle() * size / px) * px, y + Math.round(f.ground() * size / px) * px - px, f.width() * size / px * 0.72f, 0, px, 0.9f);
     }
 
     static void forget() { FEET.clear(); }

@@ -165,6 +165,12 @@ public class KeyHandler implements InputProcessor {
         else if (gp.gameState == GamePanel.shopState) {
             handleShopState(code);
         }
+        else if (gp.gameState == GamePanel.minigameState) {
+            boolean go = gp.actions.consumePressed(InputBindings.MENU_CONFIRM) | gp.actions.consumePressed(InputBindings.INTERACT)
+                    | gp.actions.consumePressed(InputBindings.FISH);
+            if (gp.actions.consumePressed(InputBindings.MENU_CANCEL)) gp.games.cancel();
+            else if (go) gp.games.confirm();
+        }
     }
 
     /** Sentinel passed as the "key code" for controller-sourced dispatch, matches no real
@@ -262,6 +268,10 @@ public class KeyHandler implements InputProcessor {
 
     @Override
     public boolean keyTyped(char c) {
+        if (gp.mapEditor.isTyping()) {
+            gp.mapEditor.type(c);
+            return true;
+        }
         if (gp.gameState == GamePanel.titleState && gp.ui.usernameFieldFocused
                 && gp.ui.titleScreenState == 0) {
             if (c != ' ' && c != '\b' && c != '\n' && c != '\r' && c != '\t') {
@@ -954,6 +964,11 @@ public class KeyHandler implements InputProcessor {
         // never left unconsumed/stale.
         boolean attackPressed = gp.actions.consumePressed(InputBindings.ATTACK);
         boolean interactPressed = gp.actions.consumePressed(InputBindings.INTERACT);
+        boolean fishPressed = gp.actions.consumePressed(InputBindings.FISH) || onController && interactPressed && gp.nearbyInteractable == null;
+        if (fishPressed && gp.games.fishing.canStart() && !isOverlayOpen()) {
+            gp.games.fishing.start();
+            return;
+        }
         if (attackPressed || interactPressed) { enterPressed = true; }
         // shotKeyPressed is read (but never cleared) by Player.fireProjectileIfRequested(), so
         // it must be true for exactly one tick per press, same as TouchControlsOverlay's
@@ -1029,7 +1044,7 @@ public class KeyHandler implements InputProcessor {
         }
         if (gp.actions.consumePressed(InputBindings.MENU_DOWN)) {
             if (gp.memoryJournal != null) {
-                int max = gp.memoryJournal.getAllSorted().size() - 1;
+                int max = gp.ui.journalSize() - 1;
                 gp.ui.journalSelectedIndex++;
                 if (gp.ui.journalSelectedIndex > max) gp.ui.journalSelectedIndex = max;
             }
@@ -1264,8 +1279,11 @@ public class KeyHandler implements InputProcessor {
                s == GamePanel.skillTreeState || s == GamePanel.optionsState ||
                s == GamePanel.journalState   || s == GamePanel.gameOverState ||
                s == GamePanel.pauseState     || s == GamePanel.shopState ||
+               s == GamePanel.minigameState  || s == GamePanel.dialogueState && hasAnswers() ||
                gp.debugMenuOpen;
     }
+
+    private boolean hasAnswers() { return gp.ui.npc != null && gp.ui.npc.dialogueChoices != null && gp.ui.npc.dialogueChoices.length > 0; }
 
     private void fireMenuNavigation() {
         if (gp.debugMenuOpen) {
@@ -1278,7 +1296,16 @@ public class KeyHandler implements InputProcessor {
 
         int state = gp.gameState;
 
-        if (state == GamePanel.titleState) {
+        if (state == GamePanel.minigameState) {
+            gp.games.move((menuRight ? 1 : 0) - (menuLeft ? 1 : 0), (menuDown ? 1 : 0) - (menuUp ? 1 : 0));
+        }
+        else if (state == GamePanel.dialogueState && hasAnswers()) {
+            Entity npc = gp.ui.npc;
+            int n = npc.dialogueChoices.length, step = (menuDown ? 1 : 0) - (menuUp ? 1 : 0);
+            if (step != 0) gp.playSE(SFX.MENU_CURSOR);
+            npc.selectedChoice = (npc.selectedChoice + step + n) % n;
+        }
+        else if (state == GamePanel.titleState) {
             if (gp.ui.titleScreenState == 0) {
                 repeatMenu(gp.ui.titleMenu());
             }
@@ -1334,7 +1361,7 @@ public class KeyHandler implements InputProcessor {
                 if (gp.ui.journalSelectedIndex < 0) gp.ui.journalSelectedIndex = 0;
             }
             if (menuDown && gp.memoryJournal != null) {
-                int max = gp.memoryJournal.getAllSorted().size() - 1;
+                int max = gp.ui.journalSize() - 1;
                 gp.ui.journalSelectedIndex++;
                 if (gp.ui.journalSelectedIndex > max) gp.ui.journalSelectedIndex = max;
             }

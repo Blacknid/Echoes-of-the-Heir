@@ -87,6 +87,9 @@ public class Config {
     public static final int GRAPHICS_HIGH   = 2;
     public int graphicsQuality = GRAPHICS_HIGH;
 
+    /** Off: the dice and cup games are played without coins. Some stores rate a game higher for betting, even with coins of the game. */
+    public boolean betting = true;
+
     /**
      * Display name last used on the title screen, persisted so it survives a restart.
      *
@@ -114,6 +117,7 @@ public class Config {
             bw.write("vsync=" + (gp.vSyncOn ? "On" : "Off"));           bw.newLine();
             bw.write("fpsTarget=" + fpsTarget);                           bw.newLine();
             bw.write("graphicsQuality=" + graphicsQuality);                bw.newLine();
+            if (!betting) { bw.write("betting=Off"); bw.newLine(); }
             bw.write("stretchToFill=" + (Config.stretchToFill ? "On" : "Off")); bw.newLine();
             // Written last of the plain settings and always on one line: loadConfig splits on the
             // FIRST '=', so a name containing '=' round-trips intact. Newlines can't occur, both
@@ -154,6 +158,7 @@ public class Config {
             gp.vSyncOn = "On".equals(map.getOrDefault("vsync", "Off"));
             try { fpsTarget = Integer.parseInt(map.getOrDefault("fpsTarget", "60")); } catch (Exception ignored) {}
             try { graphicsQuality = Math.max(GRAPHICS_LOW, Math.min(GRAPHICS_HIGH, Integer.parseInt(map.getOrDefault("graphicsQuality", "2")))); } catch (Exception ignored) {}
+            betting = !"Off".equalsIgnoreCase(map.getOrDefault("betting", "On"));
             Config.stretchToFill = "On".equals(map.getOrDefault("stretchToFill", "Off"));
             playerUsername = map.getOrDefault("playerUsername", "").trim();
             if (playerUsername.length() > MAX_USERNAME_LENGTH) {

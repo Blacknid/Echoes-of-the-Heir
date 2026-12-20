@@ -38,6 +38,8 @@ public final class InputBindings {
     public static final String ATTACK   = "attack";
     public static final String SHOOT    = "shoot";
     public static final String INTERACT = "interact";
+    /** Throw the line at the shore; a controller uses INTERACT for it. */
+    public static final String FISH     = "fish";
 
     public static final String SKILL_SHOCKWAVE  = "skill_shockwave";
     public static final String SKILL_VOID_SNARE = "skill_void_snare";
@@ -108,6 +110,8 @@ public final class InputBindings {
         bindings.put(ATTACK,   List.of("key:ENTER", "controller:buttonX"));
         bindings.put(SHOOT,    List.of("key:F", "controller:buttonR2"));
         bindings.put(INTERACT, List.of("key:ENTER", "controller:buttonA"));
+
+        bindings.put(FISH,     List.of("key:G"));
 
         bindings.put(SKILL_SHOCKWAVE,  List.of("key:Z", "controller:buttonL1"));
         bindings.put(SKILL_VOID_SNARE, List.of("key:X", "controller:buttonY"));

@@ -14,7 +14,7 @@ public class IT_InkWall extends interactiveTile {
     private static final int P = 4, SINKS = 46; // screen pixels of an art pixel; ticks to go away
     private static final Color RIM = new Color(86, 46, 128), INK = new Color(18, 11, 28), DEEP = new Color(34, 20, 52), SHINE = new Color(168, 116, 226);
 
-    private final String after;
+    public final String after;
     private int ticks, gone;
 
     public IT_InkWall(GamePanel gp, int col, int row, String after) {
@@ -29,7 +29,7 @@ public class IT_InkWall extends interactiveTile {
     public void update() {
         super.update();
         ticks++;
-        if (gone == 0 && gp.eHandler.isMarked(after)) {
+        if (gone == 0 && gp.eHandler.secrets.arrived(after)) {
             gone = ticks < 5 ? SINKS : 1; // it was open when the game was saved
             if (gone == 1 && gp.isEntityInViewport(this, 0)) gp.playSE(SFX.SPLAT, 0.8f, 0.6f);
         }
@@ -41,7 +41,7 @@ public class IT_InkWall extends interactiveTile {
 
     @Override
     public void draw(GdxRenderer g2) {
-        if (gone >= SINKS || !gp.isEntityInViewport(this, gp.tileSize)) return;
+        if (gone >= SINKS && !gp.mapEditor.isActive() || !gp.isEntityInViewport(this, gp.tileSize)) return;
         int sx = worldX - gp.getCamWorldX() + gp.player.screenX, sy = worldY - gp.getCamWorldY() + gp.player.screenY;
         double t = ticks / 26.0;
         float stands = 1f - gone / (float) SINKS;

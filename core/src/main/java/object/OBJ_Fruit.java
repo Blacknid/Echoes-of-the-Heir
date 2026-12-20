@@ -74,6 +74,12 @@ public class OBJ_Fruit extends Entity {
     }
 
     @Override
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        float t = elapsedSeconds() / FALL_DURATION_SECONDS; // the higher it still is, the smaller
+        entity.GroundShadow.oval(g2, worldX - gp.viewLeft() + gp.tileSize / 2, worldY - gp.viewTop() + (gp.tileSize + worldDrawSize) / 2 - 2, 8, t < 1f ? 60 * (1f - t * t) : 0, 2, 1f);
+    }
+
+    @Override
     public void draw(GdxRenderer g2) {
         if (down1 == null) return;
 

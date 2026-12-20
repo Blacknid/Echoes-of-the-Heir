@@ -180,5 +180,171 @@
     "description": "A dry bundle of wheat stalks.\nGood for baking, if you know how.",
     "sprite": "/res/quest_items/Wheat",
     "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "iron_ore",
+    "name": "Iron Ore",
+    "type": "quest",
+    "stackable": true,
+    "description": "A heavy lump with bright specks.\nThe Blacksmith can use it.",
+    "sprite": "/res/materials/iron_ore",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "ink_heart",
+    "name": "Ink Heart",
+    "type": "quest",
+    "stackable": true,
+    "description": "Dried ink, still beating.\nThe Blacksmith can use it.",
+    "sprite": "/res/materials/ink_heart",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "tempered_sword",
+    "name": "Tempered Iron Sword",
+    "type": "sword",
+    "attackValue": 7,
+    "knockBackPower": 3,
+    "attackAreaW": 38,
+    "attackAreaH": 38,
+    "description": "Third hit ignores armour.\nDash: cut through them.",
+    "dashAttack": "cut",
+    "swingSpeed": 106,
+    "piercing": true,
+    "sprite": "/res/weapons/Tempered Iron Sword",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "inkheart_blade",
+    "name": "Inkheart Blade",
+    "type": "sword",
+    "attackValue": 8,
+    "knockBackPower": 4,
+    "attackAreaW": 42,
+    "attackAreaH": 42,
+    "description": "Reaches far, breaks off attacks.\nDash: step behind a foe.",
+    "dashAttack": "shadowStep",
+    "swingSpeed": 102,
+    "swingReach": 115,
+    "staggers": true,
+    "sprite": "/res/weapons/Inkheart Blade",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "ink_shield",
+    "name": "Ink Shield",
+    "type": "shield",
+    "defenseValue": 7,
+    "description": "Iron with an ink heart in it.\nIt closes its own cracks.",
+    "sprite": "/res/shields/Ink Shield",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "river_perch",
+    "name": "River Perch",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 2,
+    "description": "The fish everybody starts with.\nRestores 2 HP.",
+    "sprite": "/res/fish/river_perch",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "moon_eel",
+    "name": "Moon Eel",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 3,
+    "description": "It only swims at night,\nand it is late for something.\nRestores 3 HP.",
+    "sprite": "/res/fish/moon_eel",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "golden_carp",
+    "name": "Golden Carp",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 8,
+    "description": "The painter used real gold.\nYou can taste it.\nRestores 8 HP.",
+    "sprite": "/res/fish/golden_carp",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "mossback",
+    "name": "Mossback",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 2,
+    "description": "So slow that a garden\ngrew on it.\nRestores 2 HP.",
+    "sprite": "/res/fish/mossback",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "inkfish",
+    "name": "Inkfish",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 3,
+    "description": "It writes when it is afraid.\nNobody can read it.\nRestores 3 HP.",
+    "sprite": "/res/fish/inkfish",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "old_pike",
+    "name": "Old Pike",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 8,
+    "description": "Three hooks in the jaw.\nNow four.\nRestores 8 HP.",
+    "sprite": "/res/fish/old_pike",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "leaf_trout",
+    "name": "Leaf Trout",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 2,
+    "description": "In autumn it falls\nfrom the trees.\nRestores 2 HP.",
+    "sprite": "/res/fish/leaf_trout",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "lantern_fish",
+    "name": "Lantern Fish",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 3,
+    "description": "Night fishers follow it home.\nIt does not live there.\nRestores 3 HP.",
+    "sprite": "/res/fish/lantern_fish",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "ghost_koi",
+    "name": "Ghost Koi",
+    "type": "consumable",
+    "stackable": true,
+    "heals": 8,
+    "description": "Somebody began to paint it\nand never came back.\nRestores 8 HP.",
+    "sprite": "/res/fish/ghost_koi",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "old_boot",
+    "name": "Old Boot",
+    "type": "quest",
+    "stackable": true,
+    "description": "Left foot. A bit wet.\nThe Fisher collects them.",
+    "sprite": "/res/fish/old_boot",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "fishing_rod",
+    "name": "Fishing Rod",
+    "type": "quest",
+    "stackable": false,
+    "description": "Stand at the shore and throw.\nEvery water has its own fish.",
+    "sprite": "/res/fish/fishing_rod",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
   }
 ]

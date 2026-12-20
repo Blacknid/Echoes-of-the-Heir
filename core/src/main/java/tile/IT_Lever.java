@@ -98,6 +98,14 @@ public class IT_Lever extends interactiveTile {
         cooldown = RETRIGGER_COOLDOWN;
     }
 
+    public boolean isDown() { return on; }
+
+    /** Up again, without anybody seeing it. */
+    public void reset() {
+        on = pulling = false;
+        frameIndex = 0;
+    }
+
     /** Back up, after a mistake. */
     public void release() { if (on) turn(false); }
 
@@ -108,6 +116,13 @@ public class IT_Lever extends interactiveTile {
         if (sprite == null) return;
         g2.drawImage(sprite, screenX(), screenY(), gp.tileSize, gp.tileSize);
     }
+
+    @Override
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        if (!offscreen()) entity.GroundShadow.oval(g2, screenX() + 40, screenY() + gp.tileSize - 6, 14, 0, 2, 1f);
+    }
+
+    @Override public Sprite portraitSprite() { return frames == null ? null : frames[0]; }
 
     private int screenX() { return worldX - gp.getCamWorldX() + gp.player.screenX; }
     private int screenY() { return worldY - gp.getCamWorldY() + gp.player.screenY; }

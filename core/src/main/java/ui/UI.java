@@ -781,6 +781,7 @@ public class UI {
             drawMessage();
             drawLevelUpBanner();
             drawInteractionPrompt();
+            gp.games.fishing.drawHint(g2);
             if (gp.thoughts != null) gp.thoughts.draw(g2);
         }
 
@@ -832,6 +833,8 @@ public class UI {
         if ( gp.gameState == GamePanel.shopState ) {
             drawShopScreen();
         }
+
+        if (gp.gameState == GamePanel.minigameState) gp.games.draw(g2);
 
         if (actTitleTimer > 0) {
             drawActTitle();
@@ -1508,7 +1511,28 @@ public class UI {
     public int pauseSelection = 0;
 
     private final HashMap<String, Sprite> portraitCache = new HashMap<>();
-    private Sprite portraitOf(Entity who) {
+    private final java.util.Map<String, entity.NPC_Generic> known = new java.util.HashMap<>();
+
+    /** Somebody from npcs.json who need not be on this map: to show their face. */
+    private entity.NPC_Generic person(String npcId) {
+        return known.computeIfAbsent(npcId, id -> {
+            try { return data.NPCFactory.createAt(gp, id, 0, 0); }
+            catch (RuntimeException e) { return null; }
+        });
+    }
+
+    /** The face of somebody from npcs.json, or null. */
+    public Sprite faceOf(String npcId) {
+        entity.NPC_Generic n = person(npcId);
+        return n == null ? null : portraitOf(n);
+    }
+
+    public String nameOf(String npcId) {
+        entity.NPC_Generic n = person(npcId);
+        return n == null || n.name == null ? npcId : n.name;
+    }
+
+    Sprite portraitOf(Entity who) {
         Sprite painted = getPortrait(who.portraitPath);
         return painted != null ? painted : npcHints.face(who);
     }
@@ -1649,6 +1673,7 @@ public class UI {
                             if ("ending".equals(npc.choiceResultKey)) {
                                 gp.endingChosen = npc.selectedChoice + 1;
                             }
+                            if ("game".equals(npc.choiceResultKey) && npc instanceof entity.NPC_Generic host) host.playsNow = npc.selectedChoice == 0;
                             if (npc.choiceNextSet != null && npc.selectedChoice < npc.choiceNextSet.length) {
                                 npc.dialogueSet = npc.choiceNextSet[npc.selectedChoice];
                                 npc.dialogueIndex = 0;
@@ -1674,9 +1699,15 @@ public class UI {
                     gp.metNPCs.add(gNpc.objectId);
                 }
             }
+            if (gp.gameState == GamePanel.dialogueState && npc instanceof entity.NPC_Generic host && host.offerGame()) {
+                charIndex = 0;
+                combinedText = "";
+                dialogueBuilder.setLength(0);
+                return;
+            }
             // Shop NPCs: keep the greeting line on screen (see openShopPrompt/drawShopPrompt) instead
             // of clearing it, must capture it before currentDialogue is wiped below.
-            boolean isShopNpc = npc instanceof entity.NPC_Generic gn0 && gn0.shopItems != null && !gn0.shopItems.isEmpty();
+            boolean isShopNpc = npc instanceof entity.NPC_Generic gn0 && gn0.trades();
             String heldGreeting = isShopNpc ? currentDialogue : null;
 
             npc.endDialogueActivity();
@@ -1701,6 +1732,10 @@ public class UI {
                     gp.dlgPanTargetY = 0f;
                     gp.dlgBarsTarget = 0f;
                     gp.gameState = GamePanel.playState;
+                    if (npc instanceof entity.NPC_Generic host && host.playsNow) {
+                        host.playsNow = false;
+                        gp.games.start(host.game, host);
+                    }
                 }
             }
             if (gp.gameState == GamePanel.cutsceneState) {
@@ -1737,6 +1772,7 @@ public class UI {
 
     /** The memory under the mouse, or -1. */
     public int journalRowAt(int px, int py) { return journalScreen.at(px, py); }
+    public int journalSize() { return journalScreen.size(); }
 
     /**
  * The Game Over menu (Retry / Quit). Actions live here, the single source of truth, so
@@ -2121,10 +2157,6 @@ public class UI {
     private int shopSelectedRow = 0;
     /** One row per grid cell (buy: shopItems order; sell: inventory order), rebuilt with the grid. */
     private final java.util.List<Runnable> shopRowActions = new java.util.ArrayList<>();
-    /** Icon cache so buy rows don't call ItemFactory.create() every frame. */
-    private final java.util.Map<String, gfx.Sprite> shopIconCache = new java.util.HashMap<>();
-    /** Buy/Sell tab geometry, recorded by drawShopScreen() each frame for click hit-testing. */
-    private int shopBuyTabX, shopSellTabX, shopTabY, shopTabW, shopTabH;
     /** The NPC's greeting line, held on screen (dialogue box style) behind the Enter Shop button. */
     private String shopGreeting = "";
     /** Frames since the prompt opened, drives the button's fade-in (see FADE_IN_FRAMES). */
@@ -2145,7 +2177,9 @@ public class UI {
         shopSellTab = false;
         shopSelectedRow = 0;
         shopStatusMessage = "";
-        selectionVisible = false;
+        selectionVisible = true;
+        shopOnTabs = false;
+        shop().opened();
         rebuildShopRows();
     }
 
@@ -2169,12 +2203,6 @@ public class UI {
         commandNum = 0;
     }
 
-    private gfx.Sprite iconFor(String itemId) {
-        return shopIconCache.computeIfAbsent(itemId, id -> {
-            entity.Entity item = data.ItemFactory.create(gp, id);
-            return item != null ? item.down1 : null;
-        });
-    }
 
     /** Rebuilt every time the shop opens, the tab switches, or a transaction changes
  * gold/stock/inventory. shopMenu only tracks selection/enabled state here, the grid is
@@ -2185,15 +2213,14 @@ public class UI {
 
         if (!shopSellTab) {
             for (ShopListing listing : shopNpc.shopItems) {
-                boolean enabled = gp.player.coin >= listing.price && listing.inStock();
+                boolean enabled = listing.canPay(gp.player) && listing.inStock();
                 shopMenu.item(MenuItem.button("", () -> buyItem(listing)).enabled(enabled));
                 shopRowActions.add(() -> buyItem(listing));
             }
         } else {
             for (entity.Entity item : gp.player.inventory) {
                 if (item.itemId == null) continue; // items without a stable id can't be re-sold
-                int sellPrice = Math.round(listingPriceFor(item.itemId) * shopNpc.shopSellMultiplier);
-                if (sellPrice <= 0) continue; // vendor doesn't buy items it doesn't sell
+                if (offerFor(item.itemId) <= 0) continue; // vendor doesn't buy items it doesn't sell
                 shopMenu.item(MenuItem.button("", () -> sellItem(item)));
                 shopRowActions.add(() -> sellItem(item));
             }
@@ -2208,6 +2235,12 @@ public class UI {
             if (listing.itemId.equals(itemId)) return listing.price;
         }
         return 0;
+    }
+
+    /** What this vendor pays: a part of their own price, or exactly what "buys" says. */
+    private int offerFor(String itemId) {
+        Integer exact = shopNpc.shopBuys.get(itemId);
+        return exact != null ? exact : Math.round(listingPriceFor(itemId) * shopNpc.shopSellMultiplier);
     }
 
     /** True when this shop is hosted by the multiplayer server: gold, price and stock all live
@@ -2225,7 +2258,10 @@ public class UI {
             gp.mpClient.sendShopBuy(listing.itemId, 1);
             return;
         }
-        if (gp.player.coin < listing.price || !listing.inStock()) return;
+        if (!listing.canPay(gp.player) || !listing.inStock()) {
+            if (!listing.needs.isEmpty()) setShopStatus(!listing.inStock() ? "Already forged." : gp.player.coin < listing.price ? "Not enough coins." : "Materials are missing.");
+            return;
+        }
         entity.Entity item = data.ItemFactory.create(gp, listing.itemId);
         if (item == null) return;
         if (!gp.player.canObtainItem(item)) {
@@ -2233,12 +2269,13 @@ public class UI {
             return;
         }
         gp.player.coin -= listing.price;
+        listing.needs.forEach(gp.player::spend);
         if (!listing.infinite()) {
             listing.stock--;
             gp.shopStock.put(shopNpc.shopId + ":" + listing.itemId, listing.stock);
         }
         gp.playSE(audio.SFX.MENU_SELECT);
-        setShopStatus("Bought " + item.name + ".");
+        setShopStatus((listing.needs.isEmpty() ? "Bought " : "Forged: ") + item.name + ".");
         rebuildShopRows();
     }
 
@@ -2249,7 +2286,7 @@ public class UI {
             gp.mpClient.sendShopSell(item.itemId, 1);
             return;
         }
-        int sellPrice = Math.round(listingPriceFor(item.itemId) * shopNpc.shopSellMultiplier);
+        int sellPrice = offerFor(item.itemId);
         if (sellPrice <= 0) return;
         if (item.stackable && item.amount > 1) {
             item.amount--;
@@ -2345,185 +2382,40 @@ public class UI {
         gp.keyH.enterPressed = false;
     }
 
-    private void drawCenteredLabel(String label, int x, int y, int w, int h, boolean selected) {
-        g2.setFont(cachedFont(selected ? Font.BOLD : Font.PLAIN, 20F));
-        FontMetrics fm = g2.getFontMetrics();
-        int lx = x + w / 2 - fm.stringWidth(label) / 2;
-        int ly = y + h / 2 + fm.getAscent() / 2 - 2;
-        g2.setColor(cachedColor(0, 0, 0, 120));
-        g2.drawString(label, lx + 1, ly + 1);
-        g2.setColor(selected ? THEME_SHOP.highlight2() : cachedColor(210, 200, 180, 235));
-        g2.drawString(label, lx, ly);
-    }
 
     // ── Full shop screen (icon grid) ────────────────────────────────────────
-    private static final int SHOP_COLS = 4;
-    private static final int SHOP_CELL = 92, SHOP_CELL_W = 130;
-    private static final int SHOP_ICON = 52;
+    private static final int SHOP_COLS = PixelShop.COLS;
+    private PixelShop shopScreen;
+    private PixelShop shop() { if (shopScreen == null) shopScreen = new PixelShop(gp, this); return shopScreen; }
+    /** The keys are on the Buy and Sell tabs, not on the goods. */
+    public boolean shopOnTabs;
 
     public void drawShopScreen() {
         if (shopPromptActive) { drawShopPrompt(); return; }
-
-        int frameWidth  = Math.min(600, (int)(gp.screenWidth * 0.5f));
-        int frameHeight = Math.min(560, (int)(gp.screenHeight * 0.8f));
-        int frameX = (gp.screenWidth  - frameWidth)  / 2;
-        int frameY = (gp.screenHeight - frameHeight) / 2;
-        drawSubWindow(frameX, frameY, frameWidth, frameHeight, THEME_SHOP);
-
         if (shopMenu == null) rebuildShopRows();
-
-        // Title + tabs
-        g2.setFont(cachedFont(Font.BOLD, 30F));
-        String title = shopNpc != null ? shopNpc.name : "Shop";
-        FontMetrics tfm = g2.getFontMetrics();
-        g2.setColor(cachedColor(0, 0, 0, 150));
-        g2.drawString(title, frameX + frameWidth / 2 - tfm.stringWidth(title) / 2 + 2, frameY + 40 + 2);
-        g2.setColor(cachedColor(255, 220, 100, 235));
-        g2.drawString(title, frameX + frameWidth / 2 - tfm.stringWidth(title) / 2, frameY + 40);
-
-        int tabY = frameY + 56;
-        int tabW = 120, tabH = 32;
-        int tabsTotalW = tabW * 2 + 10;
-        int tabX = frameX + frameWidth / 2 - tabsTotalW / 2;
-        shopBuyTabX = tabX; shopSellTabX = tabX + tabW + 10; shopTabY = tabY; shopTabW = tabW; shopTabH = tabH;
-        drawButton(tabX, tabY, tabW, tabH, THEME_SHOP, !shopSellTab);
-        drawButton(tabX + tabW + 10, tabY, tabW, tabH, THEME_SHOP, shopSellTab);
-        drawCenteredLabel("Buy", tabX, tabY, tabW, tabH, !shopSellTab);
-        drawCenteredLabel("Sell", tabX + tabW + 10, tabY, tabW, tabH, shopSellTab);
-
-        int gridTop = tabY + tabH + 16;
-        int footerH = 60;
-        drawShopGrid(frameX, gridTop, frameWidth, frameY + frameHeight - footerH - gridTop);
-        drawShopTooltip(frameX, frameY, frameWidth, frameY + frameHeight - footerH);
-
-        // Footer: current gold + last transaction status + Leave hint.
-        g2.setFont(cachedFont(Font.BOLD, 22F));
-        String goldLine = "Gold: " + gp.player.coin + "g";
-        FontMetrics gfm = g2.getFontMetrics();
-        int gx = frameX + 24;
-        int gy = frameY + frameHeight - footerH + gfm.getAscent();
-        g2.setColor(cachedColor(0, 0, 0, 150));
-        g2.drawString(goldLine, gx + 1, gy + 1);
-        g2.setColor(cachedColor(255, 220, 100, 235));
-        g2.drawString(goldLine, gx, gy);
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        String hint = "Esc: Leave";
-        FontMetrics hfm = g2.getFontMetrics();
-        g2.setColor(cachedColor(180, 175, 160, 200));
-        g2.drawString(hint, frameX + frameWidth - 24 - hfm.stringWidth(hint), gy);
-
-        if (shopStatusTimer > 0) {
-            shopStatusTimer--;
-            g2.setFont(cachedFont(Font.PLAIN, 18F));
-            FontMetrics sfm = g2.getFontMetrics();
-            int sx = frameX + frameWidth / 2 - sfm.stringWidth(shopStatusMessage) / 2;
-            int sy = gy;
-            g2.setColor(cachedColor(220, 220, 220, Math.min(235, shopStatusTimer * 6)));
-            g2.drawString(shopStatusMessage, sx, sy);
-        }
-
+        if (shopStatusTimer > 0) shopStatusTimer--;
+        shop().draw(g2, wares(), shopSelectedRow, shopStatusMessage, shopStatusTimer);
         gp.keyH.enterPressed = false;
     }
 
-    /** Icon-grid inventory-style layout, each cell shows the item icon, a gold price/stock tag,
- * and (buy tab) a greyed overlay when unaffordable/out of stock. Menu.beginRects/recordRect
- * keep mouse hit-testing in sync with this custom layout (see Menu's own doc for the idiom). */
-    // Selected cell's geometry + item id, captured by drawShopGrid() each frame so
-    // drawShopTooltip() can position itself without a second pass over the grid layout.
-    private int shopTooltipCellX, shopTooltipCellY, shopTooltipCellSize;
-    private String shopTooltipItemId;
-
-    private void drawShopGrid(int x, int y, int w, int h) {
-        int n = shopRowActions.size();
-        shopTooltipItemId = null;
-        shopMenu.beginRects();
-        if (n == 0) {
-            g2.setFont(cachedFont(Font.PLAIN, 18F));
-            String empty = shopSellTab ? "You have nothing this shop will buy." : "Sold out.";
-            FontMetrics efm = g2.getFontMetrics();
-            g2.setColor(cachedColor(190, 185, 170, 200));
-            g2.drawString(empty, x + w / 2 - efm.stringWidth(empty) / 2, y + 40);
-            return;
-        }
-
-        int gridW = SHOP_COLS * SHOP_CELL_W;
-        int startX = x + (w - gridW) / 2;
-        int startY = y;
-
-        for (int i = 0; i < n; i++) {
-            int col = i % SHOP_COLS, row = i / SHOP_COLS;
-            int cx = startX + col * SHOP_CELL_W;
-            int cy = startY + row * SHOP_CELL;
-            if (cy + SHOP_CELL > y + h) break; // overflow: rare with a handful of items per shop
-            shopMenu.recordRect(cx, cy, SHOP_CELL_W - 6, SHOP_CELL - 6);
-
-            String itemId, name;
-            int price; boolean enabled; String tag;
-            if (!shopSellTab) {
-                ShopListing listing = shopNpc.shopItems.get(i);
-                entity.Entity item = data.ItemFactory.create(gp, listing.itemId);
-                itemId = listing.itemId;
-                name = item != null ? item.name : listing.itemId;
-                price = listing.price;
-                enabled = gp.player.coin >= listing.price && listing.inStock();
-                tag = listing.infinite() ? (price + "g") : (price + "g x" + Math.max(0, listing.stock));
-            } else {
+    /** What the grid shows, in the order of shopRowActions. */
+    private java.util.List<PixelShop.Ware> wares() {
+        java.util.List<PixelShop.Ware> out = new java.util.ArrayList<>();
+        if (shopNpc == null) return out;
+        if (!shopSellTab) {
+            for (ShopListing l : shopNpc.shopItems)
+                out.add(new PixelShop.Ware(l.itemId, shop().item(l.itemId), l.price, l.infinite() ? -1 : Math.max(0, l.stock), l.canPay(gp.player) && l.inStock(), l.needs));
+        } else {
+            for (int i = 0; ; i++) {
                 entity.Entity item = sellableInventoryItem(i);
-                itemId = item != null ? item.itemId : null;
-                name = item != null ? item.name : "";
-                price = itemId != null ? Math.round(listingPriceFor(itemId) * shopNpc.shopSellMultiplier) : 0;
-                enabled = true;
-                tag = price + "g";
-            }
-
-            boolean selected = selectionVisible && i == shopSelectedRow;
-            drawShopCell(cx, cy, SHOP_CELL_W - 6, itemId, name, tag, enabled, selected);
-            if (selected && itemId != null) {
-                shopTooltipCellX = cx; shopTooltipCellY = cy; shopTooltipCellSize = SHOP_CELL_W - 6;
-                shopTooltipItemId = itemId;
+                if (item == null) break;
+                out.add(new PixelShop.Ware(item.itemId, item, offerFor(item.itemId), -1, true, java.util.Map.of()));
             }
         }
+        return out;
     }
 
-    /** Name + description popup for the selected grid cell (see shopTooltipItemId, captured by
- * drawShopGrid). Only shows while selectionVisible, same rule as the inventory detail panel. */
-    private void drawShopTooltip(int panelX, int panelY, int panelRight, int panelBottom) {
-        if (!selectionVisible || shopTooltipItemId == null) return;
-        entity.Entity item = data.ItemFactory.create(gp, shopTooltipItemId);
-        if (item == null) return;
-
-        Font nameFont = cachedFont(Font.BOLD, 18F);
-        Font descFont = cachedFont(Font.PLAIN, 15F);
-        g2.setFont(descFont);
-        int maxTextW = 220;
-        java.util.List<String> descLines = item.description.isEmpty()
-                ? java.util.List.of() : wrapTextCached(item.description, descFont, maxTextW);
-
-        g2.setFont(nameFont);
-        int nameW = g2.getFontMetrics().stringWidth(item.name);
-        int boxW = Math.max(nameW, maxTextW) + 24;
-        int boxH = 30 + descLines.size() * 20 + 12;
-
-        // Prefer to the right of the cell; flip to the left if it would overflow the panel.
-        int bx = shopTooltipCellX + shopTooltipCellSize + 10;
-        if (bx + boxW > panelRight - 8) bx = shopTooltipCellX - boxW - 10;
-        int by = Math.max(panelY + 8, Math.min(shopTooltipCellY, panelBottom - boxH - 8));
-
-        drawSubWindow(bx, by, boxW, boxH, THEME_SHOP);
-
-        g2.setFont(nameFont);
-        g2.setColor(cachedColor(255, 220, 100, 235));
-        g2.drawString(item.name, bx + 12, by + 26);
-
-        g2.setFont(descFont);
-        g2.setColor(cachedColor(215, 210, 195, 230));
-        int ty = by + 48;
-        for (String line : descLines) {
-            g2.drawString(line, bx + 12, ty);
-            ty += 20;
-        }
-    }
+    String shopGreetingLine() { return shopGreeting; }
 
     /** i-th item in gp.player.inventory that this vendor buys (mirrors the filtering in
      *  rebuildShopRows' sell branch, so grid index i lines up with shopRowActions[i]). */
@@ -2531,77 +2423,23 @@ public class UI {
         int seen = 0;
         for (entity.Entity item : gp.player.inventory) {
             if (item.itemId == null) continue;
-            if (listingPriceFor(item.itemId) <= 0) continue;
+            if (offerFor(item.itemId) <= 0) continue;
             if (seen == i) return item;
             seen++;
         }
         return null;
     }
 
-    private void drawShopCell(int x, int y, int size, String itemId, String name, String tag,
-                               boolean enabled, boolean selected) {
-        // Slot background: reuse the same Slots1.png the inventory screen uses, drawn at its own
-        // native size (not stretched to the cell) so it looks identical to the inventory screen
-        // stretching a small pixel-art tile to an arbitrary cell size warped it visibly.
-        int slotSize = Math.min(size, gp.tileSize);
-        int slotX = x + (size - slotSize) / 2;
-        int slotY = y;
-        if (inventorySlotIcon != null) {
-            g2.drawImage(inventorySlotIcon, slotX, slotY, slotSize, slotSize);
-        } else {
-            g2.setColor(cachedColor(40, 34, 18, 160));
-            g2.fillRect(slotX, slotY, slotSize, slotSize);
-        }
-
-        gfx.Sprite icon = itemId != null ? iconFor(itemId) : null;
-        int iconX = x + (size - SHOP_ICON) / 2;
-        int iconY = y + (slotSize - SHOP_ICON) / 2;
-        if (icon != null) {
-            g2.drawImage(icon, iconX, iconY, SHOP_ICON, SHOP_ICON);
-        }
-        if (!enabled) {
-            // Flat overlay, no rounded corners, a rounded shape over square pixel-art slot edges
-            // is what was reading as stray "circles in the corners."
-            g2.setColor(cachedColor(0, 0, 0, 150));
-            g2.fillRect(slotX, slotY, slotSize, slotSize);
-        }
-
-        // Selection cursor: same selected.png overlay the inventory screen uses, at its native size.
-        if (selected && selectedSlotIcon != null) {
-            g2.drawImage(selectedSlotIcon, slotX, slotY, slotSize, slotSize);
-        }
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        FontMetrics nfm = g2.getFontMetrics();
-        String shownName = nfm.stringWidth(name) > size - 6 ? truncateToWidth(name, size - 6, nfm) : name;
-        g2.setColor(cachedColor(0, 0, 0, 140));
-        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2 + 1, y + slotSize + 12 + 1);
-        g2.setColor(enabled ? cachedColor(225, 218, 200, 235) : cachedColor(140, 135, 120, 200));
-        g2.drawString(shownName, x + size / 2 - nfm.stringWidth(shownName) / 2, y + slotSize + 12);
-
-        g2.setFont(cachedFont(Font.PLAIN, 16F));
-        FontMetrics pfm = g2.getFontMetrics();
-        g2.setColor(cachedColor(0, 0, 0, 140));
-        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2 + 1, y + slotSize + 27 + 1);
-        g2.setColor(enabled ? cachedColor(255, 220, 100, 235) : cachedColor(150, 130, 80, 200));
-        g2.drawString(tag, x + size / 2 - pfm.stringWidth(tag) / 2, y + slotSize + 27);
-    }
-
-    private String truncateToWidth(String s, int maxW, FontMetrics fm) {
-        if (fm.stringWidth(s) <= maxW) return s;
-        String ell = "..";
-        int lo = 0, hi = s.length();
-        while (lo < hi) {
-            int mid = (lo + hi + 1) / 2;
-            if (fm.stringWidth(s.substring(0, mid) + ell) <= maxW) lo = mid; else hi = mid - 1;
-        }
-        return s.substring(0, lo) + ell;
-    }
-
     // ── Shop grid navigation (called by KeyHandler/MouseHandler) ────────────
     public void moveShopSelection(int dCol, int dRow) {
         int n = shopRowActions.size();
-        if (n == 0) return;
+        selectionVisible = true;
+        if (shopOnTabs) {
+            if (dCol != 0 && (dCol > 0) != shopSellTab) switchShopTab();
+            if (dRow > 0 && n > 0) { shopOnTabs = false; gp.playSE(audio.SFX.MENU_CURSOR); }
+            return;
+        }
+        if (n == 0 || dRow < 0 && shopSelectedRow < SHOP_COLS) { shopOnTabs = true; gp.playSE(audio.SFX.MENU_CURSOR); return; }
         int col = shopSelectedRow % SHOP_COLS, row = shopSelectedRow / SHOP_COLS;
         int maxRow = (n - 1) / SHOP_COLS;
         col = Math.max(0, Math.min(SHOP_COLS - 1, col + dCol));
@@ -2612,6 +2450,7 @@ public class UI {
         gp.playSE(audio.SFX.MENU_CURSOR);
     }
     public void activateShopSelection() {
+        if (shopOnTabs) { switchShopTab(); shopOnTabs = true; return; }
         if (shopSelectedRow >= 0 && shopSelectedRow < shopRowActions.size()) {
             shopRowActions.get(shopSelectedRow).run();
         }
@@ -2624,16 +2463,15 @@ public class UI {
     }
     public int shopGridItemUnderMouse(int px, int py) {
         if (shopMenu == null) return -1;
-        return shopMenu.itemAt(px, py);
+        return shop().itemAt(px, py, shopRowActions.size());
     }
 
-    /** -1 = neither tab, 0 = Buy tab, 1 = Sell tab (see drawShopScreen, which records the rects). */
-    public int shopTabUnderMouse(int px, int py) {
-        if (py < shopTabY || py >= shopTabY + shopTabH) return -1;
-        if (px >= shopBuyTabX && px < shopBuyTabX + shopTabW) return 0;
-        if (px >= shopSellTabX && px < shopSellTabX + shopTabW) return 1;
-        return -1;
-    }
+    /** The big button under the details: buy or sell the chosen one. */
+    public boolean shopButtonUnderMouse(int px, int py) { return shopMenu != null && shop().buttonAt(px, py); }
+    public void shopWheel(int px, int py, int dir) { shop().wheel(px, py, dir); }
+
+    /** -1 = neither tab, 0 = Buy tab, 1 = Sell tab. */
+    public int shopTabUnderMouse(int px, int py) { return shop().tabAt(px, py); }
 
     public void options_top( int frameX, int frameY ) {
 

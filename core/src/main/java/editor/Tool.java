@@ -22,7 +22,8 @@ enum Tool {
     PERSON ("person",  "People",  "Characters",        "Place or choose", "Remove"),
     MONSTER("monster", "Monsters", "Monsters",         "Place or choose", "Remove"),
     CHEST  ("chest",   "Treasure", "Chests & items",   "Place or choose", "Remove"),
-    DOOR   ("door",    "Ways",    "Doors & exits",     "Place or choose", "Remove");
+    DOOR   ("door",    "Ways",    "Doors & exits",     "Place or choose", "Remove"),
+    SECRET ("secret",  "Secrets", "Puzzles & secrets", "Place or choose", "Remove");
 
     final String icon, title, job;
     /** What each mouse button does, for the on-screen hint. Null if it does nothing. */
@@ -42,7 +43,7 @@ enum Tool {
     boolean placesObjects() { return this == FLOWER || this == TREE || this == CRATE; }
 
     /** Places one thing at a time, which can be chosen again later to change it. */
-    boolean placesSingles() { return this == PERSON || this == MONSTER || this == CHEST || this == DOOR; }
+    boolean placesSingles() { return this == PERSON || this == MONSTER || this == CHEST || this == DOOR || this == SECRET; }
 
     /** Object types this tool places and removes; null for the tools that handle all of them. */
     Set<String> types() {
@@ -52,8 +53,9 @@ enum Tool {
             case CRATE -> Set.of("Breakable");
             case PERSON -> Set.of("NPC_Generic");
             case MONSTER -> Set.of("Monster");
-            case CHEST -> Set.of("Chest", "Item");
+            case CHEST -> Set.of("Chest", "Item", "Board");
             case DOOR -> Set.of("Door", "MapTransition", "SpawnPoint");
+            case SECRET -> Things.SECRETS;
             default -> null;
         };
     }

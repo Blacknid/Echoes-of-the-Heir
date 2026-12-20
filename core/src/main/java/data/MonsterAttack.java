@@ -27,12 +27,13 @@ final class MonsterAttack {
     private final Style style;
     private final int windup, active, rest, pause, range, reach, speed, slows;
     private final int strikeFrame, restFrame;
-    private final boolean steady;
+    private final boolean steady, stubborn;
+    private final int again;
     private final Sprite[][] frames;
     final float scale;
     final int offsetY;
 
-    private int tick = -1, wait;
+    private int tick = -1, wait, done, firm;
     private boolean landed, dodged;
     private double aim;
 
@@ -50,6 +51,8 @@ final class MonsterAttack {
         speed = pixels(def, "attackSpeed", 8);
         slows = MonsterFactory.intVal(def, "attackSlows", 0);
         steady = MonsterFactory.boolVal(def, "attackSteady", false);
+        stubborn = MonsterFactory.boolVal(def, "attackStubborn", false);
+        again = MonsterFactory.intVal(def, "attackAgain", 0);
         String sheet = def.get("attackSheet");
         int count = MonsterFactory.intVal(def, "attackFrames", 0);
         frames = sheet == null || count < 1 ? null : MonsterFactory.loadPoses(me, sheet, count, def);
@@ -81,6 +84,7 @@ final class MonsterAttack {
     /** While the monster is free: start an attack, or keep some distance. True if it should not walk on. */
     boolean consider() {
         if (wait > 0) wait--;
+        if (firm > 0) firm--;
         double dx = gp.player.getCenterX() - me.getCenterX(), dy = gp.player.getCenterY() - me.getCenterY();
         double distance = Math.hypot(dx, dy);
         boolean near = switch (style) {
@@ -92,7 +96,7 @@ final class MonsterAttack {
         if (style == Style.LUNGE && !wayIsFree(dx, dy, distance)) return false; // walk around it first
         me.faceTowardPlayer();
         if (wait == 0 && windingUpElsewhere() < AT_ONCE) {
-            tick = 0;
+            tick = done = 0;
             landed = dodged = false;
             aim = Math.atan2(dy, dx);
         } else if (style == Style.LUNGE && distance < range * 0.55) { // take a run-up
@@ -122,6 +126,7 @@ final class MonsterAttack {
     /** One tick of an attack that has started. */
     void advance() {
         int t = tick++;
+        if (firm > 0) firm--;
         if (t < windup - WARNING) {
             me.faceTowardPlayer();
             aim = Math.atan2(gp.player.getCenterY() - me.getCenterY(), gp.player.getCenterX() - me.getCenterX());
@@ -145,6 +150,11 @@ final class MonsterAttack {
                 }
             }
         }
+        if (done < again && tick >= windup + active + 4 && gp.player.life > 0) { // right on with the next one
+            done++;
+            tick = windup - WARNING - 5;
+            landed = dodged = false;
+        }
         if (tick >= windup + active + rest) stop(pause + (int) (Math.random() * 30));
     }
 
@@ -159,10 +169,13 @@ final class MonsterAttack {
     /** The player got away at the last moment, so they may come back and hit it without being hurt by this. */
     void dodged() { dodged = true; }
 
-    /** It was hit. That throws it out of its attack, but a steady one only if it was a heavy blow. */
+    /** It was hit. That throws it out of its attack, but a steady one only if it was a heavy blow. A stubborn one only now and then. */
     void interrupt(boolean heavy) {
-        if (!running()) wait = Math.max(wait, 15);
-        else if (!steady || heavy) stop(45);
+        if (!running()) wait = stubborn ? wait : Math.max(wait, 15);
+        else if (firm == 0 && (!steady || heavy)) {
+            stop(stubborn ? 25 : 45);
+            if (stubborn) firm = 360;
+        }
     }
 
     /** True if it will strike the player within this many ticks, where the player stands now. */

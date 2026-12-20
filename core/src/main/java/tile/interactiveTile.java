@@ -10,6 +10,8 @@ public class interactiveTile extends Entity {
     GamePanel gp;
     public boolean destructible = false;
     public boolean openable = false;
+    /** Which of SecretArt.PLACES it looks like; empty: as the map. */
+    public String style = "";
 
     public interactiveTile(GamePanel gp, int col, int row) {
         super(gp);
@@ -46,6 +48,9 @@ public class interactiveTile extends Entity {
             }
         }
     }
+
+    /** What lies flat on the ground is drawn here: below all shadows and everybody who walks over it. */
+    public void drawFlat(GdxRenderer g2) { }
 
     public void draw(GdxRenderer g2) {
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;

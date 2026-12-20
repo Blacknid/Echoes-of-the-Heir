@@ -8,6 +8,7 @@
   "attack":     ["key:ENTER", "controller:buttonX"],
   "interact":   ["key:ENTER", "controller:buttonX"],
   "shoot":      ["key:F", "controller:buttonY"],
+  "fish":       ["key:G"],
 
   "skill_shockwave":  ["key:Z", "controller:buttonL1"],
   "skill_void_snare": ["key:X", "controller:buttonY"],

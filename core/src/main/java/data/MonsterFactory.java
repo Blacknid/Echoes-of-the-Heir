@@ -49,15 +49,41 @@ public class MonsterFactory {
         // Mods first: a mod may add a new monster id or override a vanilla one. With no mods loaded
         // the registry is empty and this falls straight through to the bundled JSON below.
         if (mod.ModContentRegistry.hasMonster(id)) {
-            return buildMonster(gp, mod.ModContentRegistry.monster(id), col, row);
+            return made(buildMonster(gp, mod.ModContentRegistry.monster(id), col, row), id, mod.ModContentRegistry.monster(id));
         }
 
         for (Map<String, String> def : monsterDefs) {
             if (id.equals(def.get("id"))) {
-                return buildMonster(gp, def, col, row);
+                return made(buildMonster(gp, def, col, row), id, def);
             }
         }
         return null;
+    }
+
+    private static Entity made(Entity m, String id, Map<String, String> def) {
+        m.monsterId = id;
+        m.questOnly = boolVal(def, "questOnly", false);
+        m.drop = def.get("drop");
+        m.dropChance = floatVal(def, "dropChance", 1f);
+        return m;
+    }
+
+    private static Map<String, String> def(String id) {
+        if (!loaded) loadDefinitions();
+        if (mod.ModContentRegistry.hasMonster(id)) return mod.ModContentRegistry.monster(id);
+        for (Map<String, String> def : monsterDefs) if (id.equals(def.get("id"))) return def;
+        return Map.of();
+    }
+
+    /** Only there while a quest is after it. */
+    public static boolean isQuestOnly(String id) { return boolVal(def(id), "questOnly", false); }
+    public static boolean isBoss(String id) { return boolVal(def(id), "isBoss", false); }
+
+    /** The monsters that may leave this behind. */
+    public static java.util.List<String> droppers(String itemId) {
+        java.util.List<String> out = new ArrayList<>();
+        for (String id : getRegisteredIds()) if (itemId.equals(def(id).get("drop"))) out.add(id);
+        return out;
     }
 
     /**
@@ -232,6 +258,8 @@ public class MonsterFactory {
         // Store AI config in a behavior wrapper that overrides setAction/damageReaction
         DataDrivenMonster monster = new DataDrivenMonster(gp, m, monsterAI, fleeThreshold, shootCooldown, preferredDist, fleeDist);
         monster.readPoses(def);
+        monster.calls = def.get("calls");
+        monster.callsHowMany = intVal(def, "callsCount", 2);
         return monster;
     }
 

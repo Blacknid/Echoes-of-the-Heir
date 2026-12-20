@@ -62,6 +62,10 @@ public class QuestManager {
         public final String enemy;         // monster id (for defeat / kill), only used to point at it
         public final int    count;         // target count (collect / kill, default 1)
         public final boolean consume;      // consume the delivered item
+        public final String mark;          // mark: the mark to wait for, "map#word"
+        public final boolean unhurt;       // kill: a hit taken starts the count again
+        public final int    seconds;       // kill: all of them within this time, from the first blow on
+        public final String with;          // kill: only these moves count ("dash|spin|finish|focus") or weapons
         private final String description;  // step description shown in quest log
         /** Smaller goals on the way, shown one after the other: "map#mark=Text|map#mark=Text", see EventHandler.mark. */
         private final String[] before;
@@ -77,9 +81,29 @@ public class QuestManager {
             this.enemy        = m.get("enemy");
             this.count        = intVal(m, "count", 1);
             this.consume      = "true".equals(m.get("consume"));
+            this.mark         = m.get("mark");
+            this.unhurt       = "true".equals(m.get("unhurt"));
+            this.seconds      = intVal(m, "seconds", 0);
+            this.with         = strVal(m, "with", "");
             this.description  = m.get("description");
             String small = strVal(m, "before", "");
             this.before       = small.isEmpty() ? new String[0] : small.split("\\|");
+        }
+
+        /** Is this one of the monsters to kill? No "enemy" means any but a boss. */
+        public boolean wants(String monsterId) {
+            if (!"kill".equals(action) || monsterId == null) return false;
+            if (enemy == null || enemy.isBlank()) return !data.MonsterFactory.isBoss(monsterId) && !data.MonsterFactory.isQuestOnly(monsterId);
+            for (String e : enemy.split("\\|")) if (e.trim().equalsIgnoreCase(monsterId)) return true;
+            return false;
+        }
+
+        boolean isHere(GamePanel gp) { return map == null || map.isBlank() || map.equalsIgnoreCase(gp.mapManager.currentMapId); }
+
+        private boolean countsWith(String way, String weapon) {
+            if (with.isEmpty()) return true;
+            for (String w : with.split("\\|")) if (w.trim().equals(way) || w.trim().equals(weapon)) return true;
+            return false;
         }
 
         /** What there is to do now. */
@@ -284,6 +308,9 @@ public class QuestManager {
     /** Remove all active quests (used before loading a save). */
     public void clearQuests() {
         quests.clear();
+        lastLife = -1;
+        offered.clear();
+        comeBack = 1;
     }
 
     /** Check whether a quest with this id is currently tracked (complete or not). */
@@ -377,6 +404,9 @@ public class QuestManager {
      */
     public void notifyMapEntered(String mapId) {
         if (mapId == null) return;
+        offered.clear();
+        comeBack = 1;
+        arrived = true;
         for (int i = 0, n = quests.size(); i < n; i++) {
             Quest q = quests.get(i);
             if (q.isComplete()) continue;
@@ -417,6 +447,7 @@ public class QuestManager {
 
             switch (step.action) {
                 case "talk" -> {
+                    if (noRoomFor(q)) return true;
                     // Give item if specified
                     if (step.give != null && !step.give.isBlank()) {
                         entity.Entity item = data.ItemFactory.create(gp, step.give);
@@ -429,9 +460,7 @@ public class QuestManager {
                         npc.startDialogue(npc, 0);
                     }
                     // Advance step
-                    q.currentStep++;
-                    q.stepProgress = 0;
-                    checkCompletion(q);
+                    advance(q);
                     return true;
                 }
                 case "deliver" -> {
@@ -440,7 +469,12 @@ public class QuestManager {
                         int idx = gp.player.searchItemInInventory(step.item);
                         int have = idx != 999 ? Math.max(1, gp.player.inventory.get(idx).amount) : 0;
                         if (idx == 999 || have < step.count) {
-                            // Player doesn't have enough, play fail dialogue
+                            // Player doesn't have enough, play fail dialogue, every second time: else there is never small talk
+                            String told = npcId + "/waits/" + q.id;
+                            if (npc instanceof entity.NPC_Generic g && !g.chat.isEmpty() && !gp.heard.add(told)) {
+                                gp.heard.remove(told);
+                                return false;
+                            }
                             if (step.failDialogue != null) {
                                 npc.startNamedDialogue(npc, step.failDialogue);
                             } else {
@@ -448,6 +482,7 @@ public class QuestManager {
                             }
                             return true;
                         }
+                        if (noRoomFor(q)) return true;
                         // Consume the required amount
                         if (step.consume) {
                             entity.Entity item = gp.player.inventory.get(idx);
@@ -467,9 +502,7 @@ public class QuestManager {
                         npc.startDialogue(npc, 0);
                     }
                     // Advance step
-                    q.currentStep++;
-                    q.stepProgress = 0;
-                    checkCompletion(q);
+                    advance(q);
                     return true;
                 }
                 // collect / kill / go steps are NOT executed via NPC talk
@@ -488,6 +521,7 @@ public class QuestManager {
             Map<String, String> firstStep = def.stepDefs.get(0);
             if (!npcId.equals(firstStep.get("npc"))) continue;
             if (!"talk".equals(firstStep.getOrDefault("action", "talk"))) continue;
+            if (!canBeDone(def)) continue;
             // Check prerequisite
             String prereq = strVal(def.props, "prerequisite", "");
             if (!prereq.isEmpty() && !isComplete(prereq)) continue;
@@ -522,7 +556,7 @@ public class QuestManager {
             Map<String, String> first = def.stepDefs.get(0);
             if (!npcId.equals(first.get("npc")) || !"talk".equals(first.getOrDefault("action", "talk"))) continue;
             String before = strVal(def.props, "prerequisite", "");
-            if (before.isEmpty() || isComplete(before)) return Mark.NEW;
+            if ((before.isEmpty() || isComplete(before)) && canBeDone(def)) return Mark.NEW;
         }
         return null;
     }
@@ -552,7 +586,11 @@ public class QuestManager {
             Quest q = quests.get(i);
             if (!q.isComplete()) { active = q; break; }
         }
-        if (active == null) return;
+        if (active == null) {
+            minigame.Wishes.Wish w = gp.games.wishes.nextToDo();
+            if (w != null) gp.ui.drawQuestTracker(g2, w.title(), gp.games.wishes.ready(w) ? "Done! Hand it in at the board." : w.text() + " (" + gp.games.wishes.state(w) + ")");
+            return;
+        }
 
         String detail = null;
         if (active.steps == null) {
@@ -561,6 +599,7 @@ public class QuestManager {
             QuestStep step = active.steps[active.currentStep];
             detail = step.describe(gp);
             if (step.count > 1) detail = (detail == null ? "" : detail + " ") + "(" + active.stepProgress + "/" + step.count + ")";
+            if (active.clock > 0) detail += "  " + time(active.clock);
         }
         gp.ui.drawQuestTracker(g2, active.name, detail);
     }
@@ -588,6 +627,12 @@ public class QuestManager {
         g2.setClip(x * ui.p, top * ui.p, w * ui.p, (bottom - top) * ui.p);
         int qy = top - logScrollOffset;
         for (Quest q : quests) if (!q.isComplete()) qy += drawQuest(q, x + 8, qy, w - 16) + 3;
+        java.util.List<minigame.Wishes.Wish> wishes = gp.games.wishes.carried();
+        if (!wishes.isEmpty()) {
+            ui.text("Wishes", x + 10, qy + 4, t.dim());
+            qy += 16;
+            for (minigame.Wishes.Wish wish : wishes) qy += drawWish(wish, x + 8, qy, w - 16) + 3;
+        }
         if (done > 0) {
             ui.text("Completed", x + 10, qy + 4, t.dim());
             qy += 16;
@@ -606,6 +651,21 @@ public class QuestManager {
         ui.end();
     }
 
+    /** A wish from the board that was taken. */
+    private int drawWish(minigame.Wishes.Wish wish, int x, int y, int w) {
+        PixelUi.Theme t = ui.theme;
+        var all = gp.games.wishes;
+        List<String> lines = ui.wrap(wish.text() + (all.ready(wish) ? " Hand it in at the board." : ""), w - 14);
+        int h = 19 + lines.size() * 11 + 7, now = all.progress(wish);
+        ui.box(x, y, w, h, t.button(), t.edgeLo());
+        String p = all.state(wish);
+        ui.text(p, x + w - 7 - ui.textWidth(p), y + 6, all.ready(wish) ? COMPLETE : t.dim());
+        ui.text(ui.fit(wish.title() + ", for " + gp.ui.nameOf(wish.from()), w - 20 - ui.textWidth(p)), x + 7, y + 6, t.gold());
+        for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 7, y + 17 + i * 11, t.text());
+        ui.bar(x + 7, y + h - 9, w - 14, 5, now / (float) wish.count(), now / (float) wish.count(), wish.count(), all.ready(wish) ? COMPLETE : t.gold());
+        return h;
+    }
+
     /** One quest still being worked on. Returns how tall it came out. */
     private int drawQuest(Quest q, int x, int y, int w) {
         PixelUi.Theme t = ui.theme;
@@ -617,7 +677,7 @@ public class QuestManager {
             if (step.count > 1) {
                 now = q.stepProgress;
                 goal = step.count;
-                progress = now + "/" + goal;
+                progress = now + "/" + goal + (q.clock > 0 ? "  " + time(q.clock) : "");
             } else if (q.steps.length > 1) {
                 now = q.currentStep;
                 goal = q.steps.length;
@@ -696,6 +756,161 @@ public class QuestManager {
         if (announce) gp.ui.addMessage("New quest: " + name, NEW_QUEST);
     }
 
+    /** The words quests wait for on a map: the signals its riddles and notes can send. */
+    public static List<String> signalsFor(String map) {
+        loadRegistry();
+        List<String> out = new ArrayList<>();
+        for (QuestDef def : registry) for (Map<String, String> s : def.stepDefs) {
+            String mark = s.get("mark");
+            int at = mark == null ? -1 : mark.indexOf('#');
+            if (at > 0 && mark.substring(0, at).equalsIgnoreCase(map) && !out.contains(mark.substring(at + 1))) out.add(mark.substring(at + 1));
+        }
+        return out;
+    }
+
+    // ── Hunting, challenges and marks ────────────────────────────────────────
+
+    private static final int MARKS_EVERY = 15, LOOK_AGAIN = 60, NONE_LEFT = 900;
+    private int ticks, lastLife = -1;
+    /** Ticks until the monsters a quest needs are put back where they belong, 0 = all are there. */
+    private int comeBack = 1;
+    private boolean arrived = true;                              // just came here: nobody sees them appear
+    private final Map<String, Boolean> offered = new HashMap<>(); // can it be done? asked often, so it is remembered
+
+    private static String time(int clock) {
+        int s = (clock + 59) / 60;
+        return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+    }
+
+    private static QuestStep stepOf(Quest q) { return q.steps == null || q.currentStep >= q.steps.length ? null : q.steps[q.currentStep]; }
+
+    private void advance(Quest q) {
+        q.currentStep++;
+        q.stepProgress = q.clock = 0;
+        comeBack = 1;
+        checkCompletion(q);
+    }
+
+    private void startAgain(Quest q, String why) {
+        q.stepProgress = q.clock = 0;
+        comeBack = 1;
+        gp.ui.addMessage(why + " Start again.", new Color(255, 150, 110));
+        gp.playSE(audio.SFX.MENU_SELECT, 0.8f, 0.6f);
+    }
+
+    /** Once per tick of the game. */
+    public void tick() {
+        ticks++;
+        int life = gp.player.life;
+        boolean hurt = life < lastLife;
+        lastLife = life;
+        for (int i = 0; i < quests.size(); i++) {
+            Quest q = quests.get(i);
+            QuestStep s = stepOf(q);
+            if (s == null) continue;
+            if ("mark".equals(s.action)) {
+                if (ticks % MARKS_EVERY == 0 && s.mark != null && gp.eHandler.isMarked(s.mark)) advance(q);
+            } else if ("kill".equals(s.action)) {
+                if (s.seconds > 0 && q.clock == 0) q.stepProgress = 0;      // loaded in the middle of it
+                if (q.clock > 0 && --q.clock == 0) startAgain(q, "Time is up!");
+                else if (hurt && s.unhurt && q.stepProgress > 0) startAgain(q, "You were hit.");
+            }
+        }
+        if (comeBack > 0 && --comeBack == 0) bringBack();
+        else if (comeBack == 0 && ticks % LOOK_AGAIN == 0 && lacksMonsters()) comeBack = NONE_LEFT;
+    }
+
+    /** Is a quest after this monster on this map right now? */
+    public boolean wants(String monsterId) {
+        for (Quest q : quests) {
+            QuestStep s = stepOf(q);
+            if (s != null && s.wants(monsterId) && s.isHere(gp)) return true;
+        }
+        return false;
+    }
+
+    private boolean lacksMonsters() {
+        boolean any = false;
+        for (Quest q : quests) {
+            QuestStep s = stepOf(q);
+            any |= s != null && "kill".equals(s.action) && s.isHere(gp);
+        }
+        if (!any) return false;
+        for (entity.Entity m : gp.monster) if (m != null && m.alive && wants(m.monsterId)) return false;
+        return true;
+    }
+
+    private void bringBack() {
+        for (int i = 0; i < gp.monster.length; i++) {
+            entity.Entity m = gp.monster[i];
+            if (m != null && m.questOnly && !m.dying && !wants(m.monsterId)) gp.monster[i] = null;
+        }
+        if (gp.multiplayerMode || gp.mapEditor.isActive()) return;
+        boolean kills = false;
+        for (Quest q : quests) kills |= stepOf(q) != null && "kill".equals(stepOf(q).action) && stepOf(q).isHere(gp);
+        if (kills && !gp.mapObjectLoader.bringBack(this::wants, arrived ? 4 : 11, arrived ? 4 : 7)) comeBack = LOOK_AGAIN; // the player stands there
+        arrived = false;
+    }
+
+    /** A blow landed: the time of a challenge starts to run. */
+    public void struck(entity.Entity m) {
+        for (Quest q : quests) {
+            QuestStep s = stepOf(q);
+            if (s != null && s.seconds > 0 && q.clock == 0 && s.wants(m.monsterId) && s.isHere(gp)) q.clock = s.seconds * 60;
+        }
+    }
+
+    /** A monster died by the player's hand. */
+    public void killed(entity.Entity m) {
+        String weapon = gp.player.currentWeapon == null ? "" : gp.player.currentWeapon.itemId;
+        for (int i = 0, n = quests.size(); i < n; i++) {
+            Quest q = quests.get(i);
+            QuestStep s = stepOf(q);
+            if (s == null || !s.wants(m.monsterId) || !s.isHere(gp) || !s.countsWith(m.slainBy, weapon)) continue;
+            if (++q.stepProgress >= s.count) {
+                if (s.count > 1 || s.seconds > 0) gp.ui.addMessage("Done: " + q.name, COMPLETE);
+                advance(q);
+            }
+        }
+    }
+
+    /** Nobody gets a quest for which something is missing on the maps: its monsters, or the things that raise its marks. */
+    private boolean canBeDone(QuestDef def) {
+        return offered.computeIfAbsent(def.props.get("id"), id -> {
+            for (Map<String, String> step : def.stepDefs) {
+                String action = step.getOrDefault("action", "talk"), map = step.get("map");
+                boolean there = switch (action) {
+                    case "kill" -> gp.worldGuide.hasEnemy(step.get("enemy") == null ? null : step.get("enemy").split("\\|"), map);
+                    case "mark" -> step.get("mark") == null || gp.worldGuide.hasSignal(step.get("mark"));
+                    case "deliver" -> {
+                        List<String> from = step.get("item") == null ? List.of() : data.MonsterFactory.droppers(step.get("item"));
+                        yield from.isEmpty() || gp.worldGuide.hasEnemy(from.toArray(new String[0]), null);
+                    }
+                    default -> true;
+                };
+                if (!there) return false;
+            }
+            return true;
+        });
+    }
+
+    /** The last step of a quest, its reward is something for the bag, and that is full. */
+    private boolean noRoomFor(Quest q) {
+        if (q.currentStep != q.steps.length - 1) return false;
+        QuestDef def = findDef(q.id);
+        if (def == null) return false;
+        QuestStep s = q.steps[q.currentStep];
+        int free = gp.player.maxInventorySize - gp.player.inventory.size();
+        if (s.consume && s.item != null && gp.player.countOf(s.item) == s.count) free++;
+        for (String id : strVal(def.props, "rewardItemId", "").split(",")) {
+            entity.Entity e = id.isBlank() ? null : data.ItemFactory.create(gp, id.trim());
+            if (e != null && !(e.stackable && gp.player.countOf(e.name) > 0)) free--;
+        }
+        if (free >= 0 || strVal(def.props, "rewardItemId", "").isEmpty()) return false;
+        gp.ui.addMessage("Your bag is full. Make some room first.", new Color(255, 170, 120));
+        return true;
+    }
+
     /** Check if quest just completed and handle rewards + chaining. */
     private void checkCompletion(Quest q) {
         if (q.isComplete()) {
@@ -722,16 +937,12 @@ public class QuestManager {
             gp.ui.addMessage("Received " + coins + " coins!", NEW_QUEST);
         }
 
-        String itemId = strVal(def.props, "rewardItemId", "");
-        if (!itemId.isEmpty()) {
-            entity.Entity rewardItem = data.ItemFactory.create(gp, itemId);
-            if (rewardItem != null) {
-                if (gp.player.canObtainItem(rewardItem)) {
-                    gp.ui.addMessage("Received " + rewardItem.name + "!", Color.WHITE);
-                } else {
-                    gp.ui.addMessage("Inventory full!", Color.RED);
-                }
-            }
+        for (String itemId : strVal(def.props, "rewardItemId", "").split(",")) if (!itemId.isBlank()) gp.player.take(itemId.trim());
+
+        int points = intVal(def.props, "rewardSkillPoints", 0);
+        if (points > 0) {
+            gp.player.skillPoints += points;
+            gp.ui.addMessage(points == 1 ? "You got a skill point!" : "You got " + points + " skill points!", NEW_QUEST);
         }
 
         String fragId = strVal(def.props, "rewardFragmentId", "");
@@ -772,6 +983,7 @@ public class QuestManager {
         QuestStep[] steps;        // null = legacy counter-based quest
         int currentStep = 0;      // which step we're on (0-indexed)
         int stepProgress = 0;     // progress within current step (for collect/kill/go)
+        int clock = 0;            // ticks left for a step with a time, 0 = not running
 
         Quest(String id, String name, String description, int target) {
             this.id = id;

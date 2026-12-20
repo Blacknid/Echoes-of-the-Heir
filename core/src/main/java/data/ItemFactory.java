@@ -89,7 +89,17 @@ public class ItemFactory {
     }
 
     private static Entity buildItem(GamePanel gp, Map<String, String> def) {
-        Entity item = new Entity(gp);
+        int heals = intVal(def, "heals", 0);
+        Entity item = heals < 1 ? new Entity(gp) : new Entity(gp) {
+            @Override public boolean use(Entity user) {
+                if (gp.player.life >= gp.player.maxLife) {
+                    gp.ui.addMessage("You are not hungry.", gfx.Color.WHITE);
+                    return false;
+                }
+                gp.player.life = Math.min(gp.player.maxLife, gp.player.life + heals);
+                return true;
+            }
+        };
 
         String typeName = def.getOrDefault("type", "pickupOnly");
         item.type = TYPE_MAP.getOrDefault(typeName, 7);

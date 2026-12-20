@@ -1,0 +1,37 @@
+{
+  "slips": 4,
+  "portrait": [
+    { "at": 4,  "coins": 40 },
+    { "at": 8,  "coins": 60,  "skillPoints": 1 },
+    { "at": 12, "coins": 80,  "item": "potion" },
+    { "at": 18, "coins": 200, "skillPoints": 1 }
+  ],
+  "wishes": [
+    { "id": "perch_supper",   "from": "eater",          "title": "Supper for three",    "text": "Three River Perch, please. I will do the rest.",        "bring": "river_perch", "count": 3, "coins": 22 },
+    { "id": "show_me_big",    "from": "fisher_trader",  "title": "Show me a big one",   "text": "Catch any fish of 1.5 kg or more. Then we talk.",       "catch": "any", "kg": 1.5, "coins": 30 },
+    { "id": "moon_for_bread", "from": "bread_trader",   "title": "Eel pie",             "text": "A Moon Eel for my pie. They only come out at night.",   "bring": "moon_eel", "count": 1, "coins": 26 },
+    { "id": "golden_luck",    "from": "magic_trader",   "title": "Gold that swims",     "text": "Catch a Golden Carp. Rain makes them bold.",            "catch": "golden_carp", "count": 1, "coins": 70, "after": 3 },
+    { "id": "five_fish",      "from": "host",           "title": "Fish for the tavern", "text": "Catch five fish, any kind. The tables are hungry.",      "catch": "any", "count": 5, "coins": 35 },
+    { "id": "boot_joke",      "from": "drunk",          "title": "My other boot",       "text": "I lost a boot in the water. Any old boot will do. Hic.", "bring": "old_boot", "count": 1, "coins": 12 },
+    { "id": "lucky_dice",     "from": "drunk",          "title": "Beat me. Twice.",     "text": "Win two rounds of dice against me. Any bet will do.", "win": "dice", "count": 2, "coins": 30 },
+    { "id": "crab_trouble",   "from": "knight",         "title": "Crabs on the shore",  "text": "Drive back four Painted Crabs at the lake.",            "kill": "painted_crab", "count": 4, "coins": 34 },
+    { "id": "wolf_night",     "from": "fighter",        "title": "Wolves in the woods", "text": "Three Shade Wolves. Then I sleep better.",              "kill": "shade_wolf", "count": 3, "coins": 45, "after": 2 },
+    { "id": "moth_lamps",     "from": "drink_trader",   "title": "Moths at my lamps",   "text": "Five Canvas Moths ate my labels. Stop them.",           "kill": "canvas_moth", "count": 5, "coins": 40 },
+    { "id": "stump_wood",     "from": "blacksmith",     "title": "Ore from the stumps", "text": "Two pieces of iron ore. Hollow Stumps have it.", "bring": "iron_ore", "count": 2, "coins": 40, "after": 1 },
+    { "id": "ink_stain",      "from": "weapon_trader",  "title": "Test my blades",      "text": "Defeat six monsters of ink. Any kind will do.",         "kill": "inkblot|big_inkblot|iceblot|ink_knight", "count": 6, "coins": 50, "after": 2 },
+    { "id": "lake_rare",      "from": "explorer",       "title": "What lives below",    "text": "Catch something rare: an Inkfish will do.",             "catch": "rare", "count": 1, "coins": 40 },
+    { "id": "mossback_soup",  "from": "fruit_trader",   "title": "Green soup",          "text": "Two Mossbacks from the lake. Trust me.",     "bring": "mossback", "count": 2, "coins": 24 },
+    { "id": "trout_song",     "from": "flutist",        "title": "A song for a trout",  "text": "Three Leaf Trout. I play better when I eat.",     "catch": "leaf_trout", "count": 3, "coins": 30 },
+    { "id": "lantern_light",  "from": "dancer",         "title": "Light for a dance",   "text": "Bring a Lantern Fish. It glows like a stage.",           "bring": "lantern_fish", "count": 1, "coins": 32 },
+    { "id": "trophy_wall",    "from": "fisher_trader",  "title": "For my wall",         "text": "Catch a trophy. Only the biggest of a kind count.",      "catch": "trophy", "count": 1, "coins": 60, "after": 4 },
+    { "id": "ghost_tale",     "from": "explorer",       "title": "The pale koi",        "text": "They say a white koi swims in the woods. Prove it.",     "catch": "ghost_koi", "count": 1, "coins": 80, "after": 5 },
+    { "id": "pike_legend",    "from": "knight",         "title": "The old pike",        "text": "A pike of 8 kg. Nobody has seen one in years.",          "catch": "old_pike", "kg": 8, "count": 1, "coins": 110, "after": 6 },
+    { "id": "archers_aim",    "from": "archer",         "title": "Archers at the lake", "text": "Three of those painted archers. Mind the arrows.",       "kill": "archer", "count": 3, "coins": 45, "after": 1 },
+    { "id": "sketch_rain",    "from": "host",           "title": "Wet sketches",        "text": "Four Drowned Sketches drip on my guests.",       "kill": "drowned_sketch", "count": 4, "coins": 38 },
+    { "id": "ink_hearts",     "from": "magic_trader",   "title": "Hearts of ink",       "text": "Two ink hearts, for a potion I may not name.",           "bring": "ink_heart", "count": 2, "coins": 55, "after": 3 },
+    { "id": "heavy_night",    "from": "eater",          "title": "Midnight snack",      "text": "Catch a fish of 2 kg. The night has the fat ones.",      "catch": "any", "kg": 2, "count": 1, "coins": 34, "after": 1 },
+    { "id": "cheer_up",       "from": "musician",       "title": "Three in a row",      "text": "Win three rounds of dice. People cheer, I play.",        "win": "dice", "count": 3, "coins": 40, "after": 2 },
+    { "id": "stumps",         "from": "explorer",       "title": "Walking wood",        "text": "Three Hollow Stumps. I want to see roots.", "kill": "hollow_stump", "count": 3, "coins": 40 },
+    { "id": "two_rare",       "from": "village_elder",  "title": "Stories of the deep", "text": "Catch two rare fish, and tell me about them.",           "catch": "rare", "count": 2, "coins": 70, "after": 5 }
+  ]
+}

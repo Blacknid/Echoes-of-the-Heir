@@ -20,6 +20,7 @@ public final class GoldDrop extends Entity {
 
     private final int value, px;
     private final boolean nugget;
+    private Entity item;                                         // something else than gold
     private final Sprite picture;
     private float fx, fy, z, vx, vy, vz;
     private int age, bounces;
@@ -73,6 +74,16 @@ public final class GoldDrop extends Entity {
         else drop(gp, NUGGET, true, s, x, foot);
     }
 
+    /** Any item. It stays on the ground as long as there is no room in the bag. */
+    public static void item(GamePanel gp, Entity item, int x, int foot) {
+        if (item == null) return;
+        if (item.down1 == null || item.down1.isHeadless()) { gp.player.canObtainItem(item); return; }
+        Sprite small = util.ResourceCache.loadImageIfPresent("/res/materials/" + item.itemId + "_ground.png"); // as it lies there
+        GoldDrop g = new GoldDrop(gp, 0, true, small == null || small.isHeadless() ? item.down1 : small, x, foot, Math.random() * 2 * Math.PI, 0.8);
+        g.item = item;
+        gp.particleList.add(g);
+    }
+
     private static void drop(GamePanel gp, int worth, boolean nugget, Sprite s, int x, int foot) {
         double away = Math.atan2(foot - 10 - gp.player.getCenterY(), x - gp.player.getCenterX());
         double angle = away + (Math.random() + Math.random() - 1) * 2.2; // mostly with the blow, some aside, a few back
@@ -92,6 +103,11 @@ public final class GoldDrop extends Entity {
     }
 
     private void give(boolean heard) {
+        if (item != null) {
+            if (!gp.player.take(item)) { taken = false; age = -120; return; } // no room, perhaps later
+            alive = false;
+            return;
+        }
         alive = false;
         if (nugget) gp.player.gotNugget(picture);
         else gp.player.gotGold(value, heard);
@@ -125,7 +141,7 @@ public final class GoldDrop extends Entity {
                 vy *= 0.55f;
                 if (vz == 0f) vx = vy = 0f;
             }
-        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (nugget ? 30 : 26) && Math.abs(dy) < 22) {
+        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (nugget ? 30 : 26) && Math.abs(dy) < 22 && (item == null || gp.player.hasRoomFor(item))) {
             taken = true;
             age = 0;
         }

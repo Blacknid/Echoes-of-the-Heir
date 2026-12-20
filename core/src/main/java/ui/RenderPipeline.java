@@ -159,6 +159,7 @@ public class RenderPipeline {
 
             swingBeforeEntity(g2, e);
             g2.setAlpha(1f);
+            if (e == gp.player) gp.games.drawBehindPlayer(g2);
             e.draw(g2);
             if (e == gp.player) playerDrawn = true;
             else if (e.type == Entity.TYPE_MONSTER) gp.player.drawFire(g2, e);
@@ -196,6 +197,7 @@ public class RenderPipeline {
         boolean title = gp.gameState == GamePanel.titleState; // scenery only: no player, no hints
         if (!title) {
             gp.player.drawCombatFx(g2);
+            gp.games.drawInWorld(g2);
             gp.drawLocalPlayerNametag(g2);
         }
 
@@ -301,7 +303,13 @@ public class RenderPipeline {
     private void drawGroundShadows(GdxRenderer g2) {
         gp.drips.draw(g2);
         gp.eHandler.drawPuddles(g2);
-        if (gp.iTile != null) for (Entity e : gp.iTile) if (e != null) e.drawGroundShadowPass(g2);
+        if (gp.gameState != GamePanel.titleState) gp.games.drawOnWater(g2);
+        if (gp.iTile != null) {
+            for (tile.interactiveTile t : gp.iTile) if (t != null) t.drawFlat(g2);
+            for (Entity o : gp.obj) if (o instanceof object.OBJ_Note note) note.drawFlat(g2);
+            for (Entity e : gp.iTile) if (e != null) e.drawGroundShadowPass(g2);
+            for (Entity e : gp.obj) if (e != null && gp.isEntityInViewport(e, gp.tileSize)) e.drawGroundShadowPass(g2);
+        }
         for (Entity e : gp.npc) if (e != null) e.drawGroundShadowPass(g2);
         if (gp.gameState == GamePanel.titleState) return;
         for (Entity e : gp.monster) if (e != null) e.drawGroundShadowPass(g2);

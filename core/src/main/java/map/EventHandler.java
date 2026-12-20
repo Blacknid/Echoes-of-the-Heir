@@ -203,11 +203,13 @@ public class EventHandler {
 
     public EventHandler(GamePanel gp) {
         this.gp = gp;
+        secrets = new Secrets(gp);
         eventMaster = new Entity(gp);
         eventMaster.ensureDialogues()[0][0] = "You've restored your health and mana at the Campfire.";
     }
 
     public void reset() {
+        secrets.clear();
         mapTransitions.clear();
         healingPools.clear();
         damageTraps.clear();
@@ -228,7 +230,6 @@ public class EventHandler {
         sinceLoad = 0;
         greyZones.clear();
         grey = 0f;
-        levers.clear();
         if (gp.keyHints != null) gp.keyHints.clear();
         canTouchEvent = true;
         previousEventX = gp.player.worldX;
@@ -268,25 +269,26 @@ public class EventHandler {
 
     // ---- Levers in the right order ---------------------------------------------
 
-    private final Map<String, Integer> levers = new HashMap<>(); // puzzle -> how many are right so far
+    /** Plates, fight areas and everything else with a signal. */
+    public final Secrets secrets;
 
     private static final String WRONG = "_wrong"; // a zone that waits for "gallery_wrong" sends one monster for each mistake
 
     /** @return true if the lever may stay down */
     public boolean leverPulled(tile.IT_Lever lever) {
-        int right = levers.getOrDefault(lever.puzzle, 0);
-        if (lever.order != right + 1) {
-            levers.remove(lever.puzzle);
+        boolean tooEarly = false, all = true;
+        for (Entity e : gp.iTile) {
+            if (!(e instanceof tile.IT_Lever other) || !other.puzzle.equals(lever.puzzle) || other.isDown()) continue;
+            all = false;
+            tooEarly |= lever.order > 0 && other.order > 0 && other.order < lever.order;
+        }
+        if (tooEarly) {
             for (Entity e : gp.iTile) if (e instanceof tile.IT_Lever other && other.puzzle.equals(lever.puzzle)) other.release();
             gp.screenShake.shakeMedium();
             for (SpawnZoneData zone : spawnZones) if (zone.after.equals(lever.puzzle + WRONG)) zone.owed++;
             return false;
         }
-        levers.put(lever.puzzle, right + 1);
-        for (Entity e : gp.iTile) if (e instanceof tile.IT_Lever other && other.puzzle.equals(lever.puzzle) && other.order > lever.order) return true;
-        mark(lever.puzzle);
-        gp.playSE(audio.SFX.DOOR);
-        gp.screenShake.shakeLight();
+        if (all) secrets.send(lever.puzzle);
         return true;
     }
 
@@ -312,6 +314,7 @@ public class EventHandler {
 
     private void tickScenery() {
         tickVisits();
+        secrets.tick();
         for (Entity e : gp.obj) if (e instanceof object.LightMarker light) light.tick();
         if (marks.isEmpty() && greyZones.isEmpty() && retries.isEmpty()) return;
         here.setBounds(gp.player.worldX + gp.player.solidArea.x, gp.player.worldY + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
@@ -343,6 +346,7 @@ public class EventHandler {
     public boolean isInWaterZone(int x, int y, int w, int h) {
         int pw = Math.max(1, w);
         int ph = Math.max(1, h);
+        if (secrets.hasWays() && secrets.isOnWay(x + pw / 2, y + ph / 2)) return false;
         for (Shape zone : waterZones) {
             if (zone.intersects(x, y, pw, ph)) return true;
         }
@@ -537,7 +541,11 @@ public class EventHandler {
             }
 
             // If totalLimit reached, don't spawn more, just wait for remaining to die
-            if (zone.totalLimit > 0 && zone.totalSpawned >= zone.totalLimit) continue;
+            if (zone.totalLimit > 0 && zone.totalSpawned >= zone.totalLimit) {
+                // used up, but somebody has a quest for them: they come again, the loot does not
+                if (zone.lootGiven && zone.trackedSlots.isEmpty() && gp.questManager.wants(zone.monsterType)) zone.totalSpawned = 0;
+                else continue;
+            }
 
             // Still at cap, nothing to do yet
             if (zone.trackedSlots.size() >= zone.maxAmount) continue;

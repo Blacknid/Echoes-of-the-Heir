@@ -210,6 +210,13 @@ public class NPCFactory {
             npc.activityStates.add(state);
         }
 
+        npc.chat = def.chat;
+        npc.game = def.props.get("game");
+        npc.gameAsk = def.props.get("gameAsk");
+        npc.gameTired = def.props.get("gameTired");
+        npc.gameYes = def.props.get("gameYes");
+        npc.gift = def.props.get("gift");
+
         // objectId for save state, default to npcId so Tiled 'id' property is not required
         String objId = def.props.get("objectId");
         npc.objectId = (objId != null && !objId.isBlank()) ? objId : id;
@@ -217,11 +224,14 @@ public class NPCFactory {
         if (def.shop != null) {
             npc.shopSellMultiplier = def.shop.sellMultiplier;
             npc.shopId = npc.objectId;
+            npc.shopAfterQuest = def.shop.afterQuest;
+            npc.shopBuys = def.shop.buys;
             // Rebuild fresh ShopListing instances per NPC spawn (defs are shared/cached) and
             // restore any previously-purchased stock from gp.shopStock (see UI.buyItem/sellItem).
             npc.shopItems = new ArrayList<>();
             for (ui.ShopListing src : def.shop.items) {
                 ui.ShopListing listing = new ui.ShopListing(src.itemId, src.price, src.maxStock);
+                listing.needs.putAll(src.needs);
                 if (!listing.infinite()) {
                     Integer saved = gp.shopStock.get(npc.shopId + ":" + listing.itemId);
                     if (saved != null) listing.stock = saved;
@@ -445,13 +455,16 @@ public class NPCFactory {
         LinkedHashMap<String, ArrayList<String>> dialogues = new LinkedHashMap<>();
         ArrayList<StateDef> states = new ArrayList<>();
         ArrayList<String> greetings = new ArrayList<>();
+        ArrayList<NPC_Generic.Chat> chat = new ArrayList<>();
         Map<String, String[]> reactions = new HashMap<>();
         ShopDef shop = null;
     }
 
     private static class ShopDef {
         float sellMultiplier = 0.5f;
+        String afterQuest;
         ArrayList<ui.ShopListing> items = new ArrayList<>();
+        Map<String, Integer> buys = new HashMap<>();
     }
 
     private static class ActivityDef {
@@ -603,6 +616,25 @@ public class NPCFactory {
             json = json.substring(0, reIdx) + json.substring(reEnd + 1);
         }
 
+        // "chat": [ { "say": [ "...", "..." ], "after": "some_quest" }, ... ], small talk, see NPC_Generic.Chat
+        int chIdx = json.indexOf("\"chat\""), chStart = chIdx < 0 ? -1 : json.indexOf('[', chIdx);
+        int chEnd = chStart < 0 ? -1 : findMatchingBracket(json, chStart);
+        if (chEnd > 0) {
+            for (int at = json.indexOf('{', chStart); at >= 0 && at < chEnd; ) {
+                int end = findMatchingBrace(json, at);
+                if (end < 0) break;
+                String one = json.substring(at + 1, end);
+                int say = one.indexOf("\"say\""), open = say < 0 ? -1 : one.indexOf('[', say), close = open < 0 ? -1 : findMatchingBracket(one, open);
+                if (close > 0) {
+                    Map<String, String> when = new HashMap<>();
+                    parseKeyValues(one.substring(0, say) + one.substring(close + 1), when);
+                    def.chat.add(new NPC_Generic.Chat(def.chat.size(), strings(one.substring(open, close)).toArray(new String[0]), when));
+                }
+                at = json.indexOf('{', end);
+            }
+            json = json.substring(0, chIdx) + json.substring(chEnd + 1);
+        }
+
         // "greetings": [ "...", "..." ], things said in passing
         int grIdx = json.indexOf("\"greetings\""), grStart = grIdx < 0 ? -1 : json.indexOf('[', grIdx);
         int grEnd = grStart < 0 ? -1 : findMatchingBracket(json, grStart);
@@ -734,6 +766,14 @@ public class NPCFactory {
         Map<String, String> shopProps = new HashMap<>();
         parseKeyValues(json, shopProps);
         shop.sellMultiplier = floatVal(shopProps, "sellMultiplier", 0.5f);
+        shop.afterQuest = shopProps.get("afterQuest");
+        // "river_perch:3, golden_carp:25"
+        for (String part : shopProps.getOrDefault("buys", "").split(",")) {
+            String[] p = part.trim().split(":");
+            if (p.length != 2) continue;
+            try { shop.buys.put(p[0].trim(), Integer.parseInt(p[1].trim())); }
+            catch (NumberFormatException e) { System.out.println("[NPCFactory] buys: cannot read '" + part + "'"); }
+        }
 
         def.shop = shop;
     }
@@ -756,7 +796,7 @@ public class NPCFactory {
                 // "stock": "infinite" (or the literal -1, which intVal parses fine on its own).
                 String stockRaw = itemProps.get("stock");
                 int stock = "infinite".equalsIgnoreCase(stockRaw) ? -1 : intVal(itemProps, "stock", 1);
-                shop.items.add(new ui.ShopListing(itemId, price, stock));
+                shop.items.add(new ui.ShopListing(itemId, price, stock).needing(itemProps.get("needs")));
             }
             i = braceEnd + 1;
         }

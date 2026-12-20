@@ -97,6 +97,8 @@ public class MouseHandler implements InputProcessor {
             gp.minimap.zoom(-dir, gameX, gameY); // wheel up = closer
         } else if (gp.gameState == GamePanel.journalState) {
             scrollJournal(dir);
+        } else if (gp.gameState == GamePanel.shopState) {
+            gp.ui.shopWheel(gameX, gameY, dir);
         } else if (gp.gameState == GamePanel.skillTreeState) {
             scrollSkillTree(dir);
         } else if (gp.gameState == GamePanel.optionsState && gp.ui.subState == 2) {
@@ -116,7 +118,7 @@ public class MouseHandler implements InputProcessor {
 
     private void scrollJournal(int dir) {
         if (gp.memoryJournal == null) return;
-        int max = Math.max(0, gp.memoryJournal.getAllSorted().size() - 1);
+        int max = Math.max(0, gp.ui.journalSize() - 1);
         gp.ui.journalSelectedIndex = Math.max(0, Math.min(max, gp.ui.journalSelectedIndex + dir));
     }
 
@@ -160,6 +162,7 @@ public class MouseHandler implements InputProcessor {
             case GamePanel.journalState   -> {} // hover selects; no confirm action
             case GamePanel.skillTreeState -> clickSkillTree();
             case GamePanel.shopState      -> clickShop();
+            case GamePanel.minigameState  -> gp.games.click(gameX, gameY);
             case GamePanel.playState      -> clickWorld();
         }
     }
@@ -726,8 +729,7 @@ public class MouseHandler implements InputProcessor {
         if (i >= 0) {
             gp.ui.setShopSelectedRow(i);
             gp.ui.selectionVisible = true;
-        } else {
-            gp.ui.selectionVisible = false;
+            gp.ui.shopOnTabs = false;
         }
     }
 
@@ -748,8 +750,10 @@ public class MouseHandler implements InputProcessor {
             if ((tab == 1) != gp.ui.shopSellTab) gp.ui.switchShopTab();
             return;
         }
+        if (gp.ui.shopButtonUnderMouse(gameX, gameY)) { gp.ui.shopOnTabs = false; gp.ui.activateShopSelection(); return; }
         int i = gp.ui.shopGridItemUnderMouse(gameX, gameY);
         if (i < 0) return;
+        gp.ui.shopOnTabs = false;
         gp.ui.setShopSelectedRow(i);
         gp.ui.activateShopSelection();
     }

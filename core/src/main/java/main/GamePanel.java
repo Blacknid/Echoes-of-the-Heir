@@ -217,8 +217,11 @@ public class GamePanel {
 
     public java.util.Set<String> openedGates = new java.util.HashSet<>();
     public java.util.Set<String> metNPCs      = new java.util.HashSet<>();
+    /** What people have already said in this run, so that they say something else. */
+    public final java.util.Set<String> heard  = new java.util.HashSet<>();
     public final map.Travels travels = new map.Travels(this);
     public final map.WorldGuide worldGuide = new map.WorldGuide(this);
+    public final minigame.Games games = new minigame.Games(this);
     /** Remaining stock for shops with finite stock, keyed "shopId:itemId". Absent = full/infinite. */
     public java.util.Map<String, Integer> shopStock = new java.util.HashMap<>();
 
@@ -349,6 +352,7 @@ public class GamePanel {
     public static final int multiplayerPlayState = 11;
     public static final int journalState = 12;
     public static final int shopState = 13;
+    public static final int minigameState = 14;
 
     public boolean teleportation = false;
     public boolean bootsUnlocked = false;
@@ -539,6 +543,8 @@ public class GamePanel {
         mapManager.shownActTitles.clear();
         openedGates.clear();
         metNPCs.clear();
+        heard.clear();
+        shopStock.clear();
         travels.clear();
         boss1Defeated = boss2Defeated = boss3Defeated = boss4Defeated = false;
         storyAct = 0;
@@ -776,7 +782,7 @@ public class GamePanel {
         // frame while dialogue or the inventory/character screen has their input. Player uses its own
         // sprite/idle-clip system (spriteNum + idleClip), not the generic Entity.tickAnimations()
         // idleFrames path, so it needs its own tick method.
-        if (gameState == dialogueState || gameState == characterState || gameState == shopState) {
+        if (gameState == dialogueState || gameState == characterState || gameState == shopState || gameState == minigameState) {
             player.tickIdleWhileMenuOpen();
         }
         if (gameState == dialogueState) {
@@ -794,9 +800,13 @@ public class GamePanel {
             ui.updateDialogueState();
         }
 
+        games.update();
+
         if (bossIntroCutscene.isActive()) {
             bossIntroCutscene.update();
         }
+
+        eHandler.secrets.look().update();
 
         // World keeps simulating during dialogue, while the inventory/character screen is open, AND
         // during a cutscene (NPCs, monsters, particles, wind, lighting, etc.) so the game doesn't
@@ -805,7 +815,7 @@ public class GamePanel {
         // being shown off by BossIntroCutscene freezes itself into an idle pose (see the check at the
         // top of Boss.update()) so it doesn't wander off mid-shot while everything else keeps moving.
         if(gameState == playState || gameState == dialogueState || gameState == characterState
-                || gameState == cutsceneState || gameState == shopState) {
+                || gameState == cutsceneState || gameState == shopState || gameState == minigameState) {
             vpCacheValid = false;
             updateViewportCache();
 
@@ -854,7 +864,7 @@ public class GamePanel {
 
             // Player input/movement is frozen during dialogue (tickAnimations() above keeps
             // its sprite animating in place); everything below still simulates.
-            boolean worldHolds = slowWorldTicks > 0 && slowWorldTicks-- % 3 != 0;
+            boolean worldHolds = eHandler.secrets.look().isActive() || slowWorldTicks > 0 && slowWorldTicks-- % 3 != 0;
             if (gameState == playState) {
                 player.update();
                 travels.update();
@@ -967,6 +977,7 @@ public class GamePanel {
             }
             mobSpawner.update();
             eHandler.updateSpawnZones();
+            questManager.tick();
             tileM.update();
             syncRemotePlayerEntities();
 

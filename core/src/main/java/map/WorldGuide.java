@@ -37,7 +37,7 @@ public class WorldGuide {
 
     private static final class Place {
         String name;
-        final Set<String> exits = new LinkedHashSet<>(), people = new HashSet<>(), items = new HashSet<>(), enemies = new HashSet<>();
+        final Set<String> exits = new LinkedHashSet<>(), people = new HashSet<>(), items = new HashSet<>(), enemies = new HashSet<>(), signals = new HashSet<>();
     }
 
     private static final Place NOWHERE = new Place();
@@ -101,6 +101,36 @@ public class WorldGuide {
         return null;
     }
 
+    /** Is one of these monsters on a map the player can get to, or on this one if it is named? */
+    public boolean hasEnemy(String[] ids, String map) {
+        if (ids == null) return anyPlace(map, p -> !p.enemies.isEmpty());
+        return anyPlace(map, p -> { for (String id : ids) if (p.enemies.contains(plain(id))) return true; return false; });
+    }
+
+    /** Is there something that raises this mark ("map#word")? */
+    public boolean hasSignal(String mark) {
+        int at = mark.indexOf('#');
+        return at < 0 || anyPlace(mark.substring(0, at), p -> p.signals.contains(mark.substring(at + 1)));
+    }
+
+    private boolean anyPlace(String map, Predicate<Place> fits) {
+        if (map != null && !map.isBlank()) {
+            place(map);
+            for (Map.Entry<String, Place> e : places.entrySet()) if (e.getKey().equalsIgnoreCase(map)) return fits.test(e.getValue());
+            return false;
+        }
+        Set<String> seen = new HashSet<>();
+        ArrayDeque<String> todo = new ArrayDeque<>();
+        todo.add(gp.mapManager.currentMapId);
+        while (!todo.isEmpty()) {
+            String id = todo.poll();
+            if (!seen.add(id)) continue;
+            if (fits.test(place(id))) return true;
+            todo.addAll(place(id).exits);
+        }
+        return false;
+    }
+
     private long distance(Exit e) {
         long dx = e.x - gp.player.worldX, dy = e.y - gp.player.worldY;
         return dx * dx + dy * dy;
@@ -116,6 +146,7 @@ public class WorldGuide {
                 case "talk" -> person(out, a);
                 case "deliver" -> { if (has(s) || !item(out, a)) person(out, a); }
                 case "go" -> { if (s.map != null) exit(out, a, s.map::equalsIgnoreCase); }
+                case "mark" -> mark(out, a);
                 case "kill", "defeat" -> enemy(out, a);
                 default -> { } // only the quest's own text knows where
             }
@@ -145,16 +176,40 @@ public class WorldGuide {
             Entity what = e instanceof OBJ_Chest ? (e.opened ? null : e.loot) : e;
             if (what != null && (id.equalsIgnoreCase(what.itemId) || id.equalsIgnoreCase(what.name))) add(out, a, e);
         }
+        List<String> from = data.MonsterFactory.droppers(id);
+        for (Entity e : gp.monster) if (e != null && e.alive && from.contains(e.monsterId)) add(out, a, e);
         if (out.size() == before) exit(out, a, map -> place(map).items.contains(plain(id)));
+        if (out.size() == before) exit(out, a, map -> from.stream().anyMatch(m -> place(map).enemies.contains(plain(m))));
         return out.size() > before;
     }
 
     private void enemy(List<Goal> out, QuestManager.ActiveStep a) {
         if (a.step().enemy == null) return;
+        if ("kill".equals(a.step().action)) {
+            QuestManager.QuestStep s = a.step();
+            boolean here = s.map == null || s.map.equalsIgnoreCase(gp.mapManager.currentMapId);
+            int had = out.size();
+            if (here) for (Entity e : gp.monster) if (e != null && e.alive && s.wants(e.monsterId)) add(out, a, e);
+            if (out.size() == had && !(here && s.map != null)) exit(out, a, map -> {
+                if (s.map != null) return s.map.equalsIgnoreCase(map);
+                for (String id : s.enemy.split("\\|")) if (place(map).enemies.contains(plain(id))) return true;
+                return false;
+            });
+            return;
+        }
         String id = plain(a.step().enemy);
         int before = out.size();
         for (Entity e : gp.monster) if (e != null && e.alive && e.name != null && plain(e.name).contains(id)) add(out, a, e);
         if (out.size() == before) exit(out, a, map -> place(map).enemies.contains(id));
+    }
+
+    /** A stone to read is shown; how a riddle is solved is not. */
+    private void mark(List<Goal> out, QuestManager.ActiveStep a) {
+        String mark = a.step().mark;
+        int at = mark == null ? -1 : mark.indexOf('#');
+        if (at < 0) return;
+        if (!mark.substring(0, at).equalsIgnoreCase(gp.mapManager.currentMapId)) { exit(out, a, mark.substring(0, at)::equalsIgnoreCase); return; }
+        for (Entity e : gp.obj) if (e instanceof object.OBJ_Note n && mark.substring(at + 1).equals(n.signal)) add(out, a, e);
     }
 
     private void exit(List<Goal> out, QuestManager.ActiveStep a, Predicate<String> map) {
@@ -195,15 +250,19 @@ public class WorldGuide {
         for (int i = 0; i < objects.getLength(); i++) {
             Element o = (Element) objects.item(i);
             String type = o.getAttribute("class").isEmpty() ? o.getAttribute("type") : o.getAttribute("class");
+            put(p.signals, property(o, "signal"));
+            put(p.signals, property(o, "raises"));
+            if ("Mark".equals(type)) put(p.signals, property(o, "mark"));
             switch (type) {
                 case "Door" -> put(p.exits, property(o, "destination"));
                 case "MapTransition", "MemoryGate", "LevelGate" -> put(p.exits, property(o, "targetMap"));
                 case "Chest" -> { putPlain(p.items, property(o, "lootId")); putPlain(p.items, property(o, "loot")); }
-                case "SpawnZone" -> { putPlain(p.enemies, property(o, "monster")); putPlain(p.items, property(o, "lootItem")); }
+                case "SpawnZone" -> { if (property(o, "raises") == null) putPlain(p.enemies, property(o, "monster")); // else they come only once
+                     putPlain(p.items, property(o, "lootItem")); }
                 default -> {
                     put(p.people, property(o, "npcId"));
                     putPlain(p.items, property(o, "itemId"));
-                    if (((Element) o.getParentNode()).getAttribute("name").equals("Monsters")) putPlain(p.enemies, type);
+                    if (((Element) o.getParentNode()).getAttribute("name").equals("Monsters")) putPlain(p.enemies, "MonsterArea".equals(type) ? property(o, "monster") : MapObjectLoader.monsterId(type));
                 }
             }
         }

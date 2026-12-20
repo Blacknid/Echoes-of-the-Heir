@@ -752,7 +752,7 @@ public class Player extends Entity {
         if (overdriveTimer > 0) {
             overdriveTimer--;
             if (!dashing) {
-                speed = defaultSpeed + 1;
+                speed = defaultSpeed + 1 + bootSpeed();
             }
             if (overdriveTimer % 20 == 0) {
                 Particle aura = gp.particlePool.get();
@@ -760,9 +760,12 @@ public class Player extends Entity {
                 gp.particleList.add(aura);
             }
         } else if (!dashing) {
-            speed = defaultSpeed;
+            speed = defaultSpeed + bootSpeed();
         }
     }
+
+    /** Boots work as long as they are in the bag. */
+    private int bootSpeed() { return countOf("boots") > 0 ? 1 : 0; }
 
     private void tickComboWindow() {
         if (comboWindow > 0) comboWindow--;
@@ -1745,6 +1748,8 @@ public class Player extends Entity {
     public boolean isSpinning()     { return attacking && move == Move.SPIN; }
     /** What the blade reaches while spinning, in art pixels. */
     double spinReach()       { return spinRadius() / gp.scale; }
+    /** Whether this blow brings a cracked wall down. */
+    public boolean breaksWalls() { return isSpinning() || isCutting(); }
     boolean isCutting()      { return attacking && move == Move.CUT; }
     /** In a dash attack with the blade pointing ahead. */
     boolean isThrusting()    { return isCutting() && cut.thrusts(); }
@@ -1993,10 +1998,18 @@ public class Player extends Entity {
         return -1;
     }
 
+    /** How the player is hitting right now, for quests that ask for it: dash, spin, focus, finish (the third hit) or swing. */
+    private String way() {
+        if (!attacking) return "";
+        return move == Move.CUT ? "dash" : move == Move.SPIN ? "spin" : focusedSwing ? "focus" : comboStep == 2 ? "finish" : "swing";
+    }
+
     public void damageMonster(int i, int attack) {        if (i != 999) {
             if (gp.monster[i].tryDodgeIncomingHit()) return;
             if (!gp.monster[i].isInvincibleTo(sessionPlayerId())) {
                 boolean isHeavy = swingIsHeavy();
+                gp.monster[i].slainBy = way();
+                gp.questManager.struck(gp.monster[i]);
                 float comboMultiplier = move == Move.CUT ? cut.damage : move == Move.SPIN ? SPIN_DAMAGE : switch (comboStep) {
                     case 1  -> 1.15f;
                     case 2  -> 1.6f;
@@ -2109,6 +2122,7 @@ public class Player extends Entity {
     /** Damage that is not a blow of the sword itself: fire, or the shadow. */
     private void wound(int i, int damage) {
         Entity m = gp.monster[i];
+        gp.questManager.struck(m);
         m.life -= damage;
         m.hpBarOn = true;
         m.hpBarCounter = 0;
@@ -2722,7 +2736,7 @@ public class Player extends Entity {
     private void pickUpObject(int i) {
         if (i != 999) {
             // Non-interactive technical entities (light sources, markers) are never pickable
-            if (gp.obj[i].lightSource) return;
+            if (gp.obj[i].lightSource || gp.obj[i] instanceof object.OBJ_Chest c && c.isHidden()) return;
 
             // PICKUP ONLY OBJECTS
             if (gp.obj[i].type == TYPE_PICKUP_ONLY) {
@@ -2863,6 +2877,7 @@ public class Player extends Entity {
                 grass.spawnDestroyBurst();
             } else if (tile instanceof tile.Breakable breakable) {
                 breakable.spawnDestroyBurst();
+                gp.mapManager.broke(breakable);
             } else {
                 generateParticle(tile, tile);
             }
@@ -2932,6 +2947,45 @@ public class Player extends Entity {
         getPlayerAttackImages();
         gp.playSE(SFX.EQUIP);
         gp.ui.addMessage("You hold the " + item.name + ".", Color.WHITE);
+    }
+
+    public boolean hasRoomFor(Entity item) {
+        return inventory.size() < maxInventorySize || item.stackable && searchItemInInventory(item.name) != 999;
+    }
+
+    /** Put something into the bag and say so. Boots are put on. False if there is no room. */
+    public boolean take(Entity item) {
+        if (!canObtainItem(item)) return false;
+        gp.playSE(SFX.EQUIP);
+        gp.ui.addMessage("You got " + (item.amount > 1 ? item.amount + " " : "") + item.name + "!", Color.WHITE);
+        if ("boots".equals(item.itemId)) gp.bootsUnlocked = true;
+        return true;
+    }
+
+    /** A present: into the bag, or at your feet if that is full. */
+    public void take(String itemId) {
+        Entity item = data.ItemFactory.create(gp, itemId);
+        if (item == null || take(item)) return;
+        gp.ui.addMessage("Your bag is full. It lies on the ground.", new Color(255, 170, 120));
+        GoldDrop.item(gp, item, getCenterX(), worldY + gp.tileSize - 8);
+    }
+
+    public int countOf(String itemId) {
+        int n = 0;
+        for (Entity e : inventory) if (itemId.equalsIgnoreCase(e.itemId) || itemId.equalsIgnoreCase(e.name)) n += Math.max(1, e.amount);
+        return n;
+    }
+
+    /** Take that many out of the bag; they must be in it. */
+    public void spend(String itemId, int count) {
+        for (int i = inventory.size() - 1; i >= 0 && count > 0; i--) {
+            Entity e = inventory.get(i);
+            if (!itemId.equalsIgnoreCase(e.itemId) && !itemId.equalsIgnoreCase(e.name)) continue;
+            int had = Math.max(1, e.amount), used = Math.min(had, count);
+            count -= used;
+            if (used == had) inventory.remove(i);
+            else e.amount = had - used;
+        }
     }
 
     public boolean canObtainItem(Entity item) {

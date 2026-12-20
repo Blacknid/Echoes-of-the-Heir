@@ -81,7 +81,7 @@ public final class Bits {
     }
 
     /** Out of the water at the feet: drops fly one way, a ring runs out, foam stays behind. */
-    static void splash(GamePanel gp, int x, int foot, double away) {
+    public static void splash(GamePanel gp, int x, int foot, double away) {
         if (gp.particlePool == null) return;
         int px = pixel(gp);
         for (int i = 0; i < 12; i++) {
@@ -95,13 +95,13 @@ public final class Bits {
         foam(gp, x, foot, 5);
     }
 
-    static void ring(GamePanel gp, int x, int y, int life) {
+    public static void ring(GamePanel gp, int x, int y, int life) {
         Particle p = gp.particlePool.get();
         p.launch(Particle.STYLE_RING, FOAM, x, y, 0, 0, 0, 0, life, pixel(gp));
         gp.particleList.add(p);
     }
 
-    static void foam(GamePanel gp, int x, int y, int count) {
+    public static void foam(GamePanel gp, int x, int y, int count) {
         if (gp.particlePool == null) return;
         for (int i = 0; i < count; i++) {
             Particle p = gp.particlePool.get();

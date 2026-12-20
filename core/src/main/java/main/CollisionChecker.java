@@ -78,6 +78,17 @@ public class CollisionChecker {
      * Used by PathFinder to avoid iterating all collision bounds per A* node.
      */
     public boolean rectHitsCollision(Rect r) {
+        if (gp.eHandler.secrets.hasWays()) {
+            java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(r);
+            if (beside != null) {
+                for (Rect p : beside) if (shapesHit(p)) return true;
+                return false;
+            }
+        }
+        return shapesHit(r);
+    }
+
+    private boolean shapesHit(Rect r) {
         if (spatialGrid != null && gridCols > 0) {
             int minCX = Math.max(0, r.x / GRID_CELL_SIZE);
             int minCY = Math.max(0, r.y / GRID_CELL_SIZE);
@@ -106,22 +117,33 @@ public class CollisionChecker {
 
     /** A wall: a shape of the map, or a tile that blocks as a whole. */
     public boolean hitsWall(Rect r) {
+        if (gp.eHandler.secrets.hasWays()) {
+            java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(r);
+            if (beside != null) {
+                for (Rect p : beside) if (wallHits(p)) return true;
+                return false;
+            }
+        }
+        return wallHits(r);
+    }
+
+    private boolean wallHits(Rect r) {
         if (!gp.tileM.collisionTileLayers.isEmpty()) {
             int ts = gp.tileSize;
             for (int row = r.y / ts; row <= (r.y + r.height) / ts; row++)
                 for (int col = r.x / ts; col <= (r.x + r.width) / ts; col++) if (gp.tileM.isTileBlocking(col, row)) return true;
         }
-        if (fine == null || r.x < 0 || r.y < 0 || (r.x + r.width) / FINE >= fineCols || (r.y + r.height) / FINE >= fineRows) return rectHitsCollision(r);
+        if (fine == null || r.x < 0 || r.y < 0 || (r.x + r.width) / FINE >= fineCols || (r.y + r.height) / FINE >= fineRows) return shapesHit(r);
         boolean near = false;
         for (int y = r.y / FINE; y <= (r.y + r.height) / FINE; y++) {
             for (int x = r.x / FINE; x <= (r.x + r.width) / FINE; x++) {
                 int n = y * fineCols + x;
                 if (fine[n] == 0) {
                     cell.setBounds(x * FINE, y * FINE, FINE, FINE);
-                    if (!rectHitsCollision(cell)) fine[n] = 1;
+                    if (!shapesHit(cell)) fine[n] = 1;
                     else {
                         cell.setBounds(x * FINE + FINE / 2, y * FINE + FINE / 2, 1, 1);
-                        fine[n] = (byte) (rectHitsCollision(cell) ? 3 : 2);
+                        fine[n] = (byte) (shapesHit(cell) ? 3 : 2);
                     }
                 }
                 if (fine[n] == 3 && r.x <= x * FINE + FINE / 2 && r.x + r.width > x * FINE + FINE / 2
@@ -129,7 +151,7 @@ public class CollisionChecker {
                 near |= fine[n] > 1;
             }
         }
-        return near && rectHitsCollision(r);
+        return near && shapesHit(r);
     }
 
     // What is known of the walls in small squares, found out when somebody asks: 1 = none, 2 = some, 3 = in the middle of it too.
@@ -261,6 +283,7 @@ public class CollisionChecker {
         }
 
         entity.collisionOn = false;
+        if (onWay(entity)) return;
 
         // --- Tile-layer collision (only if collisionTileLayers is configured) ---
         if (!gp.tileM.collisionTileLayers.isEmpty()) {
@@ -313,6 +336,15 @@ public class CollisionChecker {
         }
     }
 
+    /** Where a bridge or a broken wall makes a way, only what is beside it counts. */
+    private boolean onWay(Entity entity) {
+        if (!gp.eHandler.secrets.hasWays()) return false;
+        java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(tempRect);
+        if (beside == null) return false;
+        for (Rect p : beside) entity.collisionOn |= wallHits(p);
+        return true;
+    }
+
     // OPTIMIZATION: Use spatial grid for next-position collision checks
     public void checkTileNext(Entity entity, int nextX, int nextY) {
         entity.collisionOn = false;
@@ -321,6 +353,7 @@ public class CollisionChecker {
         tempRect.y = nextY + entity.solidArea.y;
         tempRect.width = entity.solidArea.width;
         tempRect.height = entity.solidArea.height;
+        if (onWay(entity)) return;
 
         // Tile-layer collision (only if collisionTileLayers is configured)
         if (!gp.tileM.collisionTileLayers.isEmpty()) {

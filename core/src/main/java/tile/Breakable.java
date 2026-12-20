@@ -50,6 +50,8 @@ public class Breakable extends interactiveTile {
 
     /** Only a charged blow breaks it. */
     public boolean hard;
+    /** There is no gold in it. */
+    public boolean empty;
     private Sprite sprite;
     private final Kind kind;
     private int homeX, homeY;                                    // where it stood first
@@ -160,6 +162,8 @@ public class Breakable extends interactiveTile {
 
     public Weight weight() { return weight; }
     public boolean yields() { return !hard; }
+    /** Enough for a heavy plate. */
+    public boolean isHeavy() { return weight == HEAVY; }
 
     /** Somebody leans against it. Returns by how many pixels it gave way, or -1 if it cannot. */
     public int push(int dx, int dy, float speed) {
@@ -237,7 +241,7 @@ public class Breakable extends interactiveTile {
         Bits.flash(gp, sprite, worldX, worldY, drawWidth, drawHeight);
         Bits.breakUp(gp, kind.spritePath(), sprite, kind.stuff(), middle, foot - px, (kind.right() - kind.left()) * px, (kind.bottom() - kind.left()) * px, px);
         gp.playSE(kind.stuff() == PieceArt.Kind.CLAY ? audio.SFX.BREAK_CLAY : audio.SFX.BREAK_WOOD, 0.8f, kind.extraScale() > 1.5f ? 0.85f : 1.05f);
-        if (Math.random() < GOLD_CHANCE && (gp.mpClient == null || !gp.mpClient.isConnected())) {
+        if (!empty && Math.random() < GOLD_CHANCE && (gp.mpClient == null || !gp.mpClient.isConnected())) {
             entity.GoldDrop.scatter(gp, 1 + (int) (Math.random() * 3), middle, foot - px);
             if (kind.extraScale() > 1.5f && kind.stuff() == PieceArt.Kind.WOOD && Math.random() < NUGGET_CHANCE) entity.GoldDrop.nugget(gp, middle, foot - px);
         }

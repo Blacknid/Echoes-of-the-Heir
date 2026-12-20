@@ -228,7 +228,8 @@ public final class ResourceCache {
     /** The game draws the shadows on the ground itself (entity.GroundShadow); those in these sheets are left out. */
     private static boolean hasPaintedShadow(String path) {
         String p = path.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
-        return (p.contains("res/npc/") && !p.contains("/portraits/")) || p.contains("res/monster/") || p.contains("res/interactive/breakable/");
+        return (p.contains("res/npc/") && !p.contains("/portraits/")) || p.contains("res/monster/") || p.contains("res/interactive/breakable/")
+            || p.endsWith("res/objects/chests.png") || p.endsWith("res/objects/key.png") || p.endsWith("res/objects/gem.png") || p.endsWith("tiles/dungeon/lever.png");
     }
 
     /** Painted shadows are the only dark pixels that the ground shows through. */

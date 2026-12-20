@@ -1,0 +1,25 @@
+{
+  "perMap": 8,
+  "maps": {
+    "canvas_village_rework": [
+      { "id": "river_perch",  "rarity": "common",    "chance": 60, "strength": 1, "from": 0.2, "to": 1.1 },
+      { "id": "moon_eel",     "rarity": "uncommon",  "chance": 45, "strength": 2, "from": 0.8, "to": 3.6, "time": "night" },
+      { "id": "golden_carp",  "rarity": "legendary", "chance": 7,  "strength": 4, "from": 2.5, "to": 8.5, "rainChance": 14 }
+    ],
+    "shattered_lake": [
+      { "id": "mossback",     "rarity": "common",    "chance": 60, "strength": 1, "from": 0.4, "to": 1.8 },
+      { "id": "inkfish",      "rarity": "rare",      "chance": 30, "strength": 3, "from": 0.3, "to": 2.4 },
+      { "id": "old_pike",     "rarity": "legendary", "chance": 7,  "strength": 5, "from": 4.5, "to": 14 }
+    ],
+    "ashen_woods": [
+      { "id": "leaf_trout",   "rarity": "common",    "chance": 60, "strength": 2, "from": 0.3, "to": 1.6 },
+      { "id": "lantern_fish", "rarity": "rare",      "chance": 45, "strength": 3, "from": 0.2, "to": 1.2, "time": "night" },
+      { "id": "ghost_koi",    "rarity": "legendary", "chance": 7,  "strength": 5, "from": 3,   "to": 9 }
+    ]
+  },
+  "junk": [
+    { "id": "old_boot", "chance": 8 },
+    { "id": "coins",    "chance": 6, "from": 4, "to": 12 },
+    { "id": "iron_ore", "chance": 2 }
+  ]
+}

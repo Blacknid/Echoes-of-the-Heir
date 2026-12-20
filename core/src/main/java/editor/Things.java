@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 
@@ -35,12 +36,22 @@ final class Things {
 
     /** Carried as their own object type instead of by an item id. */
     private static final List<String> PLAIN_ITEMS = List.of("Key", "Potion", "Coins");
+    /** What the Secrets tool places. A chest that waits for a signal is a type of its own here. */
+    static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge",
+        "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note");
+    /** Those that each place has its own picture of, see tile.SecretArt. */
+    private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note");
+    private static final List<String> NUMBERS = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
+
     private static final List<String> BOSSES = List.of("withered_tree", "phantom");
     private static final String[] FACING = { "down", "left", "right", "up" }; // in the order of Entity.DIR_*
     private static final String NOTHING = "Nothing", CHOOSE = "Choose", START = "Map start";
 
     private final GamePanel gp;
     private final Map<String, List<String>> spots = new HashMap<>(); // map id -> its named arrival spots
+
+    Set<String> signals = Set.of(); // those in use on this map
+    Runnable writeText = () -> { }; // asks for the words of the chosen note
 
     Things(GamePanel gp) { this.gp = gp; }
 
@@ -49,11 +60,12 @@ final class Things {
 
     // ── Recognising ──────────────────────────────────────────────────────────
 
-    /** Null for anything the editor leaves alone: bosses, triggers, gates and whatever it does not know. */
+    /** Null for anything the editor leaves alone: bosses, triggers, spikes and whatever it does not know. */
     static Kind kindOf(String group, Element el) {
         String type = el.getAttribute("class").isEmpty() ? el.getAttribute("type") : el.getAttribute("class");
         switch (group) {
             case "InteractiveTiles" -> {
+                if (SECRETS.contains(type)) return new Kind(type, "");
                 if (!MapEditor.PLANTS_AND_PROPS.contains(type)) return null;
                 String value = property(el, "Breakable".equals(type) ? "kind" : "variant");
                 return new Kind(type, value.isEmpty() && !"IT_Grass".equals(type) ? "default" : value);
@@ -69,7 +81,8 @@ final class Things {
                 if (!item.isEmpty()) return new Kind("Item", item);
                 if (PLAIN_ITEMS.contains(type)) return new Kind("Item", type);
                 if ("Door".equals(type)) return new Kind(type, "false".equals(property(el, "visible")) ? "hidden" : "visible");
-                return "Chest".equals(type) ? new Kind(type, "") : null;
+                if ("Chest".equals(type)) return new Kind(property(el, "after").isEmpty() ? type : "HiddenChest", "");
+                return "Note".equals(type) || "Board".equals(type) ? new Kind(type, "") : null;
             }
             case "Events" -> { return "MapTransition".equals(type) || "SpawnPoint".equals(type) ? new Kind(type, "") : null; }
             default -> { return null; }
@@ -80,7 +93,7 @@ final class Things {
         return switch (type) {
             case "NPC_Generic" -> "NPCs";
             case "Monster" -> "Monsters";
-            case "Chest", "Item", "Door" -> "Objects";
+            case "Chest", "HiddenChest", "Note", "Item", "Door", "Board" -> "Objects";
             case "MapTransition", "SpawnPoint" -> "Events";
             default -> "InteractiveTiles";
         };
@@ -124,6 +137,7 @@ final class Things {
     static List<EditorPanel.Item> chestAndItems() {
         List<EditorPanel.Item> out = new ArrayList<>();
         out.add(new EditorPanel.Item("Chest", "Chest", null, "", false));
+        out.add(new EditorPanel.Item("Wish board", "Board", null, "", false));
         for (String id : items()) out.add(new EditorPanel.Item(readable(id), "Item", "itemId", id, false));
         return out;
     }
@@ -134,6 +148,53 @@ final class Things {
             new EditorPanel.Item("Press to enter", "Door", null, "hidden", false),
             new EditorPanel.Item("Visible door", "Door", null, "visible", false),
             new EditorPanel.Item("Arrival spot", "SpawnPoint", null, "", false));
+    }
+
+    static List<EditorPanel.Item> secrets() {
+        String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Fight area", "IT_FightArea"},
+            {"Gate", "IT_Gate"}, {"Ink wall", "IT_InkWall"}, {"Hidden chest", "HiddenChest"}, {"Bridge", "IT_Bridge"},
+            {"Cracked wall", "IT_CrackedWall"}, {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"} };
+        List<EditorPanel.Item> out = new ArrayList<>();
+        for (String[] a : all) out.add(new EditorPanel.Item(a[0], a[1], null, "", false));
+        return out;
+    }
+
+    // ── Signals ──────────────────────────────────────────────────────────────
+
+    /** The property with the signal of such a thing, or null if it has none. */
+    static String signalKey(String type) {
+        return switch (type) {
+            case "IT_Lever" -> "puzzle";
+            case "IT_Plate", "IT_Statue", "IT_FightArea", "IT_CrackedWall" -> "signal";
+            case "IT_Gate", "IT_InkWall", "IT_Bridge", "HiddenChest" -> "after";
+            default -> null;
+        };
+    }
+
+    static boolean sendsSignal(String type) { return signalKey(type) != null && !"after".equals(signalKey(type)); }
+
+    /** "" if it has none. */
+    static String signalOf(String type, String block) {
+        String key = signalKey(type);
+        return key == null ? "" : property(block, key);
+    }
+
+    static int orderOf(String block) { return number(block, "order", 0); }
+
+    static int pieceOf(String block) { return number(block, "piece", 1); }
+
+    static String textOf(String block) { return property(block, "text"); }
+
+    private Setting signalRow(String type, String block, Consumer<String> change) {
+        String now = signalOf(type, block);
+        List<String> all = new ArrayList<>(NUMBERS);
+        for (String s : signals) if (!all.contains(s)) all.add(s);
+        for (String s : main.QuestManager.signalsFor(gp.mapManager.currentMapId)) if (!all.contains(s)) all.add(s);
+        if ("IT_CrackedWall".equals(type)) all.add(0, ""); // the others are nothing without one
+        return new Setting("Signal", now.isEmpty() ? "none" : now, d -> {
+            String v = next(all, now, d);
+            change.accept(TmxPatcher.withProperty(block, signalKey(type), null, v.isEmpty() ? null : v));
+        });
     }
 
     private static List<String> items() {
@@ -160,6 +221,7 @@ final class Things {
         String type = switch (item.type()) {
             case "Monster" -> item.value();
             case "Item" -> PLAIN_ITEMS.contains(item.value()) ? item.value() : "Item";
+            case "HiddenChest" -> "Chest";
             default -> item.type();
         };
         String size = w > 0 ? "\" width=\"" + w + "\" height=\"" + h : "";
@@ -247,7 +309,46 @@ final class Things {
     /** The rows for one thing; {@code change} gets its new {@code <object>} element, {@code say} a message. */
     List<Setting> settings(String type, String block, Entity live, Consumer<String> change, Consumer<String> say) {
         List<Setting> out = new ArrayList<>();
+        if (signalKey(type) != null) out.add(signalRow(type, block, change));
         switch (type) {
+            case "IT_Lever" -> {
+                int order = orderOf(block);
+                if (!signalOf(type, block).isEmpty()) out.add(new Setting("Pulled", order == 0 ? "any order" : "as number " + order,
+                    d -> change.accept(TmxPatcher.withProperty(block, "order", "int", "" + Math.floorMod(order + d, 10)))));
+            }
+            case "IT_Gate" -> {
+                boolean open = "true".equals(property(block, "startsOpen"));
+                out.add(new Setting("First", open ? "open" : "shut", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "startsOpen", "bool", open ? null : "true"));
+                    say.accept(open ? "It opens with its signal" : "It shuts while a fight with its signal goes on");
+                }));
+            }
+            case "IT_Plate" -> {
+                boolean heavy = "true".equals(property(block, "heavy"));
+                out.add(new Setting("Needs", heavy ? "a big crate" : "any weight", d -> change.accept(TmxPatcher.withProperty(block, "heavy", "bool", heavy ? null : "true"))));
+            }
+            case "IT_Statue" -> {
+                out.add(facing("Looks", "faces", "down", block, change));
+                out.add(facing("Must", "goal", "left", block, change));
+            }
+            case "IT_CrackedWall" -> {
+                boolean rock = "rock".equals(property(block, "look"));
+                out.add(new Setting("Look", rock ? "rock" : "as beside it", d -> change.accept(TmxPatcher.withProperty(block, "look", null, rock ? null : "rock"))));
+            }
+            case "Note" -> {
+                String look = property(block, "look").isEmpty() ? "paper" : property(block, "look"), text = textOf(block);
+                out.add(new Setting("Look", look, d -> change.accept(TmxPatcher.withProperty(block, "look", null, next(object.OBJ_Note.LOOKS, look, d)))));
+                out.add(new Setting("Text", text.isEmpty() ? "write it" : text, d -> writeText.run()));
+                String sends = property(block, "signal");
+                List<String> all = new ArrayList<>(List.of(""));
+                all.addAll(main.QuestManager.signalsFor(gp.mapManager.currentMapId));
+                for (String s : NUMBERS) if (!all.contains(s)) all.add(s);
+                if (!all.contains(sends)) all.add(sends);
+                out.add(new Setting("Read sends", sends.isEmpty() ? "nothing" : sends, d -> {
+                    String v = next(all, sends, d);
+                    change.accept(TmxPatcher.withProperty(block, "signal", null, v.isEmpty() ? null : v));
+                }));
+            }
             case "NPC_Generic" -> {
                 int dir = live == null ? 0 : live.idleDirection >= 0 ? live.idleDirection : live.direction;
                 out.add(new Setting("Faces", FACING[Math.floorMod(dir, 4)], d -> {
@@ -273,7 +374,7 @@ final class Things {
                     change.accept(TmxPatcher.withProperty(block, "aggroRange", "int", v == 0 ? null : "" + v * gp.tileSize));
                 }));
             }
-            case "Chest" -> {
+            case "Chest", "HiddenChest" -> {
                 List<String> items = new ArrayList<>(List.of(""));
                 items.addAll(items());
                 String loot = property(block, "lootId"), needs = property(block, "requiredItem");
@@ -320,7 +421,22 @@ final class Things {
             }
             default -> { }
         }
+        if (STYLED.contains(type)) {
+            List<String> all = new ArrayList<>(List.of(""));
+            all.addAll(tile.SecretArt.PLACES);
+            String now = property(block, "style");
+            out.add(new Setting("Style", now.isEmpty() ? "by map" : now, d -> {
+                String v = next(all, now, d);
+                change.accept(TmxPatcher.withProperty(block, "style", null, v.isEmpty() ? null : v));
+            }));
+        }
         return out;
+    }
+
+    private static Setting facing(String label, String key, String usual, String block, Consumer<String> change) {
+        int dir = List.of(FACING).indexOf(property(block, key).isEmpty() ? usual : property(block, key));
+        int[] turns = { 1, 3, 0, 2 }, back = { 2, 0, 3, 1 }; // a quarter, as the game turns them
+        return new Setting(label, FACING[Math.max(0, dir)], d -> change.accept(TmxPatcher.withProperty(block, key, null, FACING[(d > 0 ? turns : back)[Math.max(0, dir)]])));
     }
 
     private static int number(String block, String name, int fallback) {

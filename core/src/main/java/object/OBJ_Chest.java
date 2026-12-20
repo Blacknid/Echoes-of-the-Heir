@@ -14,6 +14,13 @@ public class OBJ_Chest extends Entity {
     public String requiredItem = "";
     public boolean consumeItem = false;
 
+    /** The signal that brings it here, see map.Secrets; empty if it is always here. */
+    public String after = "";
+    private static final int COMES = 34;
+    private static final Color LIGHT = new Color(255, 236, 170);
+    private int since = -1; // ticks since it came; -1 = not yet
+    private boolean known;
+
     private boolean opening = false;
     private int openAnimFrame = 0;
     private int openAnimCounter = 0;
@@ -63,6 +70,56 @@ public class OBJ_Chest extends Entity {
         }
     }
 
+    /** Waits for its signal. The map editor shows it anyway. */
+    public boolean isHidden() { return !after.isEmpty() && since < 0 && !gp.mapEditor.isActive(); }
+
+    private String mark() { return "chest" + worldX / gp.tileSize + "_" + worldY / gp.tileSize; }
+
+    public void tickHidden() {
+        boolean before = gp.eHandler.isMarked(mark());
+        if (opened && !before) gp.eHandler.mark(mark());
+        if (!known && !opened && before) {
+            opened = true;
+            loot = null;
+            down1 = image1;
+        }
+        if (after.isEmpty()) {
+            known = true;
+            return;
+        }
+        if (since >= 0 && since < COMES) since++;
+        if (since < 0) {
+            int far = Math.max(Math.abs(gp.player.getCenterX() - worldX - gp.tileSize / 2), Math.abs(gp.player.getCenterY() - worldY - gp.tileSize / 2));
+            boolean here = gp.eHandler.secrets.arrived(after);
+            if (here && !known) {                       // it came before the game was saved
+                since = COMES;
+            } else if (here && far > gp.tileSize) {     // not on top of the player
+                since = 0;
+                gp.eHandler.secrets.found();
+                entity.Bits.dust(gp, worldX + gp.tileSize / 2.0, worldY + gp.tileSize - 4, 6);
+            }
+            collision = since >= 0;
+        }
+        known = true;
+    }
+
+    @Override
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        if (isHidden() || !after.isEmpty() && since < COMES && !gp.mapEditor.isActive()) return;
+        entity.GroundShadow.box(g2, worldX - gp.viewLeft() + 10, worldY - gp.viewTop() + gp.tileSize - 6, 22, 2);
+    }
+
+    /** A beam of light, and the chest comes down in it. */
+    private void drawComing(GdxRenderer g2, Sprite s, int x, int y) {
+        int ts = gp.tileSize, wide = Math.max(4, (ts - since * ts / COMES) / 4 * 4);
+        g2.setColor(LIGHT);
+        g2.setAlpha(0.5f * (1f - since / (float) COMES));
+        g2.fillRect(x + (ts - wide) / 2, y - ts * 2, wide, ts * 3 - 8);
+        g2.setAlpha(Math.min(1f, since / 12f));
+        g2.drawImage(s, x, y - Math.max(0, 14 - since) * 2);
+        g2.setAlpha(1f);
+    }
+
     public void setDialogue() {
         // Dialogue set 3 is still used for the requirement check (blocks interaction)
         ensureDialogues()[3][0] = "You need a " + requiredItem + " to open this chest.";
@@ -78,6 +135,13 @@ public class OBJ_Chest extends Entity {
         if (opening) return; // another press must not begin it anew, nor ask for the key again
         if (opened) {
             gp.ui.addMessage("The chest is empty.", Color.GRAY);
+            return;
+        }
+
+        boolean room = loot == null || gp.player.inventory.size() < gp.player.maxInventorySize
+            || loot.stackable && gp.player.searchItemInInventory(loot.name) != 999;
+        if (!room) { // before a key is used up for nothing
+            gp.ui.addMessage("Your bag is full. Make some room first.", new Color(255, 100, 100));
             return;
         }
 
@@ -101,6 +165,11 @@ public class OBJ_Chest extends Entity {
 
     /** Called after the opening animation finishes to give loot. */
     private void giveContents() {
+        if (loot != null && !gp.player.canObtainItem(loot)) { // it keeps it until there is room
+            gp.ui.addMessage("You found " + loot.name + ", but your inventory is full!", new Color(255, 100, 100));
+            down1 = openFrames != null ? openFrames[0] : image;
+            return;
+        }
         opened = true;
         down1 = image1;
 
@@ -109,12 +178,8 @@ public class OBJ_Chest extends Entity {
             return;
         }
 
-        if (!gp.player.canObtainItem(loot)) {
-            gp.ui.addMessage("You found " + loot.name + ", but your inventory is full!", new Color(255, 100, 100));
-        } else {
-            gp.ui.addMessage("You obtained " + loot.name + "!", new Color(255, 230, 100));
-            loot = null;
-        }
+        gp.ui.addMessage("You obtained " + loot.name + "!", new Color(255, 230, 100));
+        loot = null;
     }
 
     @Override
@@ -146,8 +211,15 @@ public class OBJ_Chest extends Entity {
                 sprite = down1;
             }
 
-            if (sprite != null) {
+            if (sprite == null || isHidden()) return;
+            if (after.isEmpty() || since >= COMES) {
                 g2.drawImage(sprite, screenX, screenY);
+            } else if (since >= 0) {
+                drawComing(g2, sprite, screenX, screenY);
+            } else { // in the map editor
+                g2.setAlpha(0.6f);
+                g2.drawImage(sprite, screenX, screenY);
+                g2.setAlpha(1f);
             }
         }
     }

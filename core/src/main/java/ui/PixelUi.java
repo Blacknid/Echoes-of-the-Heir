@@ -129,6 +129,8 @@ public final class PixelUi {
         drawing.add(new Hot(x, y, w, h, click, wheel));
     }
 
+    /** Where the mouse is, to notice that it was moved. */
+    public int mouse() { return mx * 10000 + my; }
     public boolean hover(int x, int y, int w, int h) { return mx >= x && my >= y && mx < x + w && my < y + h; }
 
     // ── Drawing ──────────────────────────────────────────────────────────────
@@ -222,6 +224,14 @@ public final class PixelUi {
         g.setFont(font);
         g.setColor(theme.ink);
         g.drawString(s, ox + (x + 1) * p, oy + (y + 8) * p);
+        g.setColor(c);
+        g.drawString(s, ox + x * p, oy + (y + 7) * p);
+    }
+
+    /** Without the dark line below: for dark letters on something light. */
+    public void flat(String s, int x, int y, Color c) {
+        s = clean(s);
+        g.setFont(font);
         g.setColor(c);
         g.drawString(s, ox + x * p, oy + (y + 7) * p);
     }

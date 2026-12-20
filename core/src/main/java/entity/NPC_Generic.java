@@ -56,6 +56,131 @@ public class NPC_Generic extends Entity {
         public String once                  = null;  // a mark (see EventHandler.mark): the state is over once its dialogue was heard
     }
 
+    /**
+     * A few sentences of small talk. npcs.json: chat. Each is said once before anything is repeated, news first.
+     * When it fits: after (a quest done), during (a quest running), before (a quest not done), boss (its number),
+     * memory (its id), time (day or night), weather (rain).
+     */
+    public record Chat(int number, String[] say, java.util.Map<String, String> when) {
+        boolean fits(main.GamePanel gp) {
+            for (var w : when.entrySet()) {
+                String v = w.getValue();
+                boolean ok = switch (w.getKey()) {
+                    case "after"   -> gp.questManager.isComplete(v);
+                    case "during"  -> gp.questManager.hasQuest(v) && !gp.questManager.isComplete(v);
+                    case "before"  -> !gp.questManager.isComplete(v);
+                    case "boss"    -> switch (v) { case "1" -> gp.boss1Defeated; case "2" -> gp.boss2Defeated; case "3" -> gp.boss3Defeated; default -> gp.boss4Defeated; };
+                    case "memory"  -> gp.memoryJournal != null && gp.memoryJournal.has(v);
+                    case "time"    -> gp.eManager.isNight() == "night".equals(v);
+                    case "weather" -> gp.eManager.isRainy() == "rain".equals(v);
+                    default        -> false;
+                };
+                if (!ok) return false;
+            }
+            return true;
+        }
+    }
+    public java.util.List<Chat> chat = java.util.List.of();
+
+    /** The shop opens once this quest is done; null: it is always open. npcs.json: shop.afterQuest. */
+    public String shopAfterQuest;
+    public boolean trades() {
+        return shopItems != null && !shopItems.isEmpty() && (shopAfterQuest == null || shopAfterQuest.isBlank() || gp.questManager.isComplete(shopAfterQuest));
+    }
+
+    /** What this vendor pays for things they do not sell. npcs.json: shop.buys. */
+    public java.util.Map<String, Integer> shopBuys = java.util.Map.of();
+
+    /** The minigame one can play with them, see minigame.Games. npcs.json: game, gameAsk and gameTired. */
+    public String game, gameAsk, gameTired;
+    /** What the answer to play is called. npcs.json: gameYes. */
+    public String gameYes;
+    /** "Play" was chosen. */
+    public boolean playsNow;
+    private boolean chatted;
+
+    /** After some small talk: ask for a game. True if there is one more box to read now. */
+    public boolean offerGame() {
+        if (!chatted) return false;
+        chatted = false;
+        if (game == null || !gp.games.has(game)) return false;
+        String[][] d = ensureDialogues();
+        int last = d.length - 1;
+        boolean tired = gp.games.tired(game);
+        String ask = tired ? gameTired : gameAsk;
+        if (ask == null) { if (tired) return false; ask = "Do you want to play?"; }
+        d[last] = new String[d[0].length];
+        d[last][0] = ask;
+        dialogueSet = last;
+        dialogueIndex = 0;
+        if (!tired) {
+            dialogueChoices = new String[] { gameYes == null ? "Play" : gameYes, "Not now" };
+            choiceResultKey = "game";
+            choiceNextSet = null;
+            selectedChoice = 0;
+        }
+        return true;
+    }
+
+    /** Something they hand over the first time one talks to them. npcs.json: gift, with the dialogue "gift". */
+    public String gift;
+
+    private boolean giveGift() {
+        if (gift == null || !gp.games.allowed() || gp.shopStock.containsKey("gift:" + objectId)) return false;
+        gp.shopStock.put("gift:" + objectId, 1);
+        startNamedDialogue(this, "gift");
+        gp.player.take(gift);
+        return true;
+    }
+
+    private String chatKey(Object what) { return objectId + "/" + what; }
+
+    /** What somebody says who has nothing to do with your quests right now: first what is up with them, then small talk. */
+    private boolean smallTalk() {
+        if (chat.isEmpty()) return false;
+        chatted = true;
+        String[][] d = ensureDialogues();
+        NPCActivityState st = activeState;
+        int set = st == null ? -1 : walkToDialogueSet;
+        if (set >= 0 && set < d.length && d[set] != null && d[set][0] != null) {
+            boolean waits = st.requiredQuestActive != null && !st.requiredQuestActive.isBlank();
+            String key = chatKey("state/" + st.id);
+            boolean justSaid = waits && gp.questManager.markFor(objectId) == main.QuestManager.Mark.WAITING; // by the quest itself
+            if (!justSaid && gp.heard.add(key)) {
+                startDialogue(this, set);
+                if (st.once != null) gp.eHandler.mark(st.once);
+                return true;
+            }
+            if (waits) gp.heard.remove(key);            // what they wait for, every second time
+        }
+        Chat next = nextChat();
+        if (next == null) {                             // all said: from the start, but not the same twice in a row
+            for (Chat c : chat) if (c != lastChat) gp.heard.remove(chatKey(c.number));
+            next = nextChat();
+            if (next == null) next = lastChat;
+            if (next == null) return false;
+        }
+        lastChat = next;
+        gp.heard.add(chatKey(next.number));
+        int last = d.length - 1;
+        d[last] = new String[d[0].length];
+        System.arraycopy(next.say, 0, d[last], 0, Math.min(next.say.length, d[last].length - 1));
+        startDialogue(this, last);
+        return true;
+    }
+
+    private Chat lastChat;
+
+    private Chat nextChat() {
+        Chat plain = null;
+        for (Chat c : chat) {
+            if (gp.heard.contains(chatKey(c.number)) || !c.fits(gp)) continue;
+            if (!c.when.isEmpty()) return c;
+            if (plain == null) plain = c;
+        }
+        return plain;
+    }
+
     /** Somebody who is at x,y only after one quest is done and until another one is (either may be empty); see EventHandler. */
     public record Visit(int x, int y, String afterQuest, String untilQuest) { }
     public Visit visit;
@@ -362,6 +487,7 @@ public class NPC_Generic extends Entity {
     @Override
     public void speak() {
         facePlayer();
+        chatted = playsNow = false;
 
         // Server-hosted NPC: we don't know what it says, ask. The server checks we're actually
         // standing next to it, resolves its state against OUR server-held progress, and replies
@@ -396,7 +522,10 @@ public class NPC_Generic extends Entity {
             }
         }
 
-        if (shopItems != null && !shopItems.isEmpty()) {
+        if (giveGift()) return;
+
+        if (trades()) {
+            if (smallTalk()) return;
             // Play the NPC's greeting line first; UI.updateDialogueState() opens the
             // Enter/Leave shop prompt once that dialogue finishes (see there for why).
             startDialogue(this, 0);
@@ -430,6 +559,8 @@ public class NPC_Generic extends Entity {
                 return;
             }
         }
+
+        if (npcSteps.isEmpty() && (giveItem2Id == null || giveItem2Given) && smallTalk()) return;
 
         // Lant de pasi (dialog cu pathfinding in mai multi pasi)
         if (!npcSteps.isEmpty()) {

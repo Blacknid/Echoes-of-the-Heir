@@ -221,7 +221,7 @@ public class Minimap {
         for (WorldGuide.Exit e : exits) exit(e, true);
         for (WorldGuide.Exit e : exits) exit(e, false);
         boolean chests = false, people = false, enemies = false;
-        for (Entity e : gp.obj) if (e instanceof OBJ_Chest && !e.opened) chests |= mark(e, CHEST, "Chest");
+        for (Entity e : gp.obj) if (e instanceof OBJ_Chest c && !e.opened && !c.isHidden()) chests |= mark(e, CHEST, "Chest");
         for (Entity e : gp.npc) if (e != null && e.alive) people |= mark(e, PEOPLE, e.name);
         for (Entity e : gp.monster) if (e != null && e.alive) enemies |= mark(e, ENEMY, e.name);
         player();

@@ -82,7 +82,7 @@ final class NpcHints {
     /** Who it is and how to talk to them. Returns how high it reaches. */
     private int tag(Entity n, int bottom, int bob) {
         String name = n.name == null || n.name.isBlank() ? null : n.name;
-        String how = n.shopItems != null && !n.shopItems.isEmpty() ? "Enter: Trade" : "Enter: Talk";
+        String how = n instanceof NPC_Generic g && g.trades() ? "Enter: Trade" : "Enter: Talk";
         int w = Math.max(name == null ? 0 : px.textWidth(name), px.textWidth(how)) + 12, h = name == null ? 15 : 25;
         int x = -w / 2, y = bottom - 4 - h - bob;
         px.box(x, y, w, h, T.panel(), T.edge());

@@ -66,6 +66,8 @@ and it can be dodged. Monsters with `aiBehavior` `melee_chase` or `pack_hunter` 
 | `attackWindup`, `attackActive`, `attackRest`, `attackPause` | how long it winds up, hurts, recovers, and waits before the next one |
 | `attackRange`, `attackReach`, `attackSpeed` | how near it starts, how far it hits (burst, breath), how fast it leaps |
 | `attackSteady` | `true`: only a heavy blow interrupts it |
+| `attackStubborn` | `true`: hits do not hold its next attack back, and it can be interrupted only every 6 seconds. For strong ones |
+| `attackAgain` | how many more strikes follow at once, with only a short warning |
 | `attackSlows` | ticks that a hit slows the player down |
 | `attackSheet`, `attackFrames`, `attackStrikeFrame`, `attackRestFrame`, `attackScale`, `attackOffsetY` | its pictures, and the frames (from 0) where the strike and the recovery begin |
 | `hurtSheet` + `hurtFrames`, `deathSheet` + `deathFrames` | pictures for being hit and dying |
@@ -73,6 +75,10 @@ and it can be dodged. Monsters with `aiBehavior` `melee_chase` or `pack_hunter` 
 
 Any monster can have a `hitSound`, what a blow on it sounds like: `splat`, `metal`, `wood`, `ice` or `ghost`. The sounds
 are the files in `res/sound/combat`, replace them with your own `.wav` under the same name.
+
+`drop` is an item id that it leaves behind, with `dropChance` (0 to 1; always if left out). `calls` is a monster that comes to
+help once, at half of its life, and `callsCount` how many come (2). A monster with `questOnly` = `true` can stand on a map, but is
+only there while a quest wants it dead. In the map editor you always see it, and after closing the editor until the map is entered again.
 
 #### Weapon traits
 
@@ -92,6 +98,80 @@ dialogue shows the NPC's own picture. The marks over their heads follow from the
 `reactions` are lines for special moments, for example `"reactions": { "night": ["Good night!"], "hurt": ["You need rest."] }`:
 `hurt` (the player has 40% life or less), `withered_tree` and `phantom` (that boss is beaten, said once), `night` and
 `rain` (outdoors), and `swing` (the player swings a weapon next to them and there is no monster around).
+
+`chat` is small talk: `"chat": [{"say": ["First box.", "Second box."], "after": "a_quest"}, ...]`. It is said when there is nothing
+about a quest to say, first what was not heard yet. Every entry can have conditions: `after`, `during` and `before` (a quest),
+`boss` (that one is beaten), `memory` (the player has it), `time` (`night`) and `weather` (`rain`).
+
+A shop can open later, with `"afterQuest": "a_quest"` inside `shop`. An item in it can have `"needs": "iron_ore:3, ink_heart:2"`:
+materials that are paid besides the coins. Such a thing can be made once.
+`"buys": "river_perch:3, old_boot:1"` inside `shop` says what the vendor pays for things they do not sell, or an exact
+price for something they do; 0 means they never take it.
+
+`"gift": "fishing_rod"` is handed over once, the first time the player talks to them, with the dialogue named `gift`.
+
+#### Minigames
+
+An NPC with `"game": "dice"` offers that game after their small talk, never in the middle of a quest. `gameAsk` is the question,
+`gameYes` the answer that starts it (default `Play`), `gameTired` what they say after five rounds. They want to play again when
+day or night begins, or after four minutes. `"game": "board"` opens the wish board instead (see below).
+
+Fishing needs nobody: the player needs a `fishing_rod`, and looks at water from the shore (key `fish` in `keybindings.json`, G;
+the talk button on a controller). What bites is in `fish.json`, for each map by its id. A map that is not in it has no fish.
+
+| Field of a fish | Meaning |
+|---|---|
+| `id` | an item in `items.json`, with the picture `res/fish/<id>.png`, 32x32 |
+| `chance`, `rainChance` | how often, compared with the others; the second one while it rains |
+| `rarity` | `common`, `uncommon`, `rare` or `legendary`: the ribbon on the catch card. A far throw makes rare and legendary ones come more often |
+| `strength` | 1 (easy) to 5: how long the fight takes and how often it leaps |
+| `from`, `to` | its weight in kg. The top fifth of that range is a trophy |
+| `time`, `weather` | only then: `night` or `day`, `rain` or `dry` |
+
+`perMap` is how many one can catch before the water is quiet for a while (8). `junk` is what else hangs on the hook, everywhere;
+for `coins` there, `from` and `to` are coins, not kg.
+An item of type `consumable` with `"heals": 3` can be eaten.
+
+Records are in the journal and in the save. Nothing of this is there in multiplayer. `betting=Off` as a line in `config.txt`
+lets people play without coins. Some stores give a game with betting a higher age rating, even if the coins are not real.
+
+#### The wish board
+
+`board.json` holds small wishes of the villagers. Four are pinned at a time (`slips`), the player carries three at most. A new slip
+comes after a hand-in only when day or night begins, or after four minutes. Each person whose wish came true is painted into
+"The village portrait"; `portrait` gives a reward at a number of painted people (`coins`, `skillPoints`, `item`).
+
+| Field of a wish | Meaning |
+|---|---|
+| `id` | its name in the save, never change it once people play |
+| `from` | the NPC id who wishes it: their face and name are on the slip |
+| `title`, `text` | the slip: a short title (two lines at most), a text of three short lines |
+| `bring` + `count` | items given at the board, they leave the bag |
+| `catch` + `count` | a fish id, `any`, `rare` (rare or legendary) or `trophy`; with `kg` only that heavy or heavier |
+| `kill` + `count` | monster ids, several with `\|` |
+| `win` + `count` | a game id, e.g. `dice` |
+| `coins` | the reward |
+| `after` | shown only after this many wishes came true |
+
+A wish nobody can do is never pinned: its monsters on no map, a fish that is not in `fish.json`. The board opens through an NPC
+with `"game": "board"` (the Host), or as the object `Board` in a map (map editor: chest tool, "Wish board").
+
+#### Quests
+
+The steps of a quest in `quests.json` have an `action`: `talk`, `deliver`, `kill`, `mark` and the older ones.
+
+| Field of a `kill` step | Meaning |
+|---|---|
+| `enemy` | which monster, or several with commas. Left out: any |
+| `map`, `count` | only on this map; how many (1) |
+| `unhurt` = `true` | a hit on the player starts the count again |
+| `seconds` | so much time from the first one on, or it starts again |
+| `with` | `dash`, `spin` or `finish` (the third blow in a row) |
+
+A `mark` step has `mark` = `map#word` and is done when that mark is raised (see Marks below): a note was read, a puzzle solved.
+The reward can be `rewardCoins`, `rewardItemId` (several with commas) and `rewardSkillPoints`.
+**A quest is only offered when all it needs is on a map**: its monsters, its marks, and somebody who drops its materials.
+So write the quest first and place the things when you like. Monsters that a quest still needs come back by themselves.
 
 #### Bosses
 
@@ -267,20 +347,38 @@ Marks are raised by:
 | `Mark` | `mark` | the player steps into it. With `retry` = true one also begins again here after dying |
 | `SpawnZone` | `raises` | all its monsters are dead; the zone is then over for good (give it a `totalLimit`) |
 | `ThoughtTrigger` | `mark` | the thought was shown |
-| `IT_Lever` | `puzzle`, `order` | all levers with the same `puzzle` were pulled in the right `order` (1, 2, 3...). The mark is the name of the puzzle |
+| `IT_Lever` | `puzzle`, `order` | all levers with the same `puzzle` were pulled in the right `order` (1, 2, 3...; 0 = any order). The mark is the name of the puzzle |
+| `IT_Plate` | `signal`, `heavy` | all plates with the same `signal` are down at once. `heavy` = true needs a big crate or barrel |
+| `IT_Statue` | `signal`, `faces`, `goal` | all statues with the same `signal` look where they must (`goal`: up, down, left, right). A hit turns them |
+| `IT_FightArea` | `signal` | all monsters that began inside this box are beaten. They do not leave it while the fight goes on |
+| `IT_CrackedWall` | `signal` | it was broken |
+| `Note` | `signal` (in the editor: Read sends) | it was read |
 
 These wait for a mark in their property `after` (without it they are there from the beginning):
 
 | Object | What happens |
 |---|---|
 | `SpawnZone` | its monsters come. `ink` = true lets them crawl out of puddles. A zone with `after` = `gallery_wrong` sends one monster for every mistake in the puzzle `gallery` |
-| `IT_Gate` | it opens |
+| `IT_Gate` | it opens. With `startsOpen` = true it is open at first, and shut only during the fight with that signal |
+| `IT_Bridge` | planks come out over its whole box, and one can walk on them |
+| `Chest` | it appears. It stays empty for good once it was opened |
 | `IT_InkWall` | one tile of living ink in the way; it melts |
 | `Lighting` | it begins to shine. With `near` = 5 only while the player is within 5 tiles |
 | `ThoughtTrigger` | it can be heard. `voice` = true makes it the voice of somebody else |
 | `KeyHint` | it can be seen |
 
 `GreyZone` takes the colour out of a place `until` its mark is raised (not with graphics on Low).
+
+### Puzzles and secrets in the map editor
+
+Ctrl+E opens the editor (with the debug keys on, Ctrl+D). The tool **Secrets** places all of this without Tiled. The "Signal" in the
+menu is the mark: give the same number to what sends it and to what waits for it, and a dotted line shows the pair.
+
+- What is solved stays solved. Levers and statues of an unsolved puzzle go back when the player comes to the map again, and broken crates near an unsolved plate are there again.
+- `IT_CrackedWall`: breaks from a spin or a dash attack. It looks like the wall tiles beside it, or like a rock with `look` = `rock`. Paint the floor first, then put the wall on it. What blocks the way under it no longer counts when it is broken.
+- `IT_PaintingPiece` with `piece` = 1 to 5: five on a map make its painting whole (1 skill point and 100 coins). The journal shows it.
+- `Note` with `text` and `look` (`paper`, `sign`, `stone`): a `|` in the text begins a new page.
+- Crates cannot be pushed in multiplayer, so do not put a plate in the only way on.
 
 ### Teaching a key
 
@@ -310,8 +408,11 @@ The game makes these itself, and uses your file as soon as it exists.
 - `res/memories/<fragment id>.png`, 96x56: the painting of a memory. Without one, `unfinished.png` is shown.
 - `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow.
 - `res/Interactive/gold_nugget.png`: gold on the ground.
+- `res/paintings/<map id>.png`, 96x56: the torn painting of a map. Without one, `unknown.png` is shown.
+- `res/Interactive/secrets/<look>/`: plates, statues, bridge, rock, cracks and notes, once for each look: `village`, `lake`, `woods` and `cave`. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
+- `res/materials/<item id>_ground.png`: a small picture of a material lying on the ground. Without one its picture in the bag is shown.
 
-Do not paint a shadow under people, monsters, crates or vases: the game draws it.
+Do not paint a shadow under people, monsters, crates, vases, statues, signs, stones or chests: the game draws it.
 
 ### Building the big cave again
 

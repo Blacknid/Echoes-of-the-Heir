@@ -206,7 +206,7 @@ public class Entity {
     
     public String[][] ensureDialogues() {
         if (dialogues == null) {
-            dialogues = new String[20][20];
+            dialogues = new String[32][20]; // the last set is for small talk
         }
         return dialogues;
     }
@@ -413,6 +413,11 @@ public class Entity {
 
 
     public WeaponTraits traits = WeaponTraits.PLAIN; // for weapons
+    public String monsterId;                         // its id in monsters.json
+    public boolean questOnly;                        // only there while a quest is after it (monsters.json: questOnly)
+    public String drop;                              // what it may leave behind, and how often (monsters.json: drop, dropChance)
+    public float dropChance;
+    public String slainBy;                           // the move that hit it last, see Player.way
     int burnTicks = 0, burnDamage = 0;               // on fire, see Player.ignite
     public int attackValue; //pentru arme: cat adauga la atac cand e echipata
     public int defenseValue; //pentru scuturi: cat adauga la aparare cand e echipat
@@ -1238,6 +1243,10 @@ public class Entity {
      */
     public void drawGroundShadowPass(GdxRenderer g2) {
         boolean person = this instanceof NPC_Generic || type == TYPE_NPC;
+        if (type >= TYPE_SWORD && type != TYPE_OBSTACLE && down1 != null) {
+            GroundShadow.lying(g2, down1, worldX - gp.viewLeft(), worldY - gp.viewTop(), gp.tileSize);
+            return;
+        }
         if (!person && type != TYPE_MONSTER || !drawing || this instanceof Boss) return; // bosses have theirs in the sheet
         if (!gp.isEntityInViewport(this, gp.tileSize)) return;
         String doing = entityIdle ? currentActivity == null ? "idle" : currentActivity : "walk";
@@ -1493,6 +1502,8 @@ public class Entity {
         deathRewardQuestKills = Math.max(0, rewardQuestKills);
         deathRewardCoins = Math.max(0, rewardCoins);
         deathRewardsQueued = true;
+        if (type == TYPE_MONSTER && gp.questManager != null) gp.questManager.killed(this);
+        if (type == TYPE_MONSTER && gp.games != null) gp.games.wishes.killed(this);
     }
 
     private static final double GOLD_CHANCE = 0.6;
@@ -1529,6 +1540,7 @@ public class Entity {
                     boolean boss = this instanceof Boss || this instanceof BossMonster || this instanceof BOSS_WitheredTree;
                     GoldDrop.scatter(gp, goldToDrop(deathRewardCoins, boss), getCenterX(), worldY + gp.tileSize - 8);
                     if (boss || Math.random() < nuggetChance) GoldDrop.nugget(gp, getCenterX(), worldY + gp.tileSize - 8);
+                    if (drop != null && Math.random() < dropChance) GoldDrop.item(gp, data.ItemFactory.create(gp, drop), getCenterX(), worldY + gp.tileSize - 8);
                 }
             }
         }

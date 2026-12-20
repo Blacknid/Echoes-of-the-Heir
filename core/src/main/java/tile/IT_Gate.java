@@ -2,6 +2,7 @@ package tile;
 
 import gfx.GdxRenderer;
 import gfx.Sprite;
+import gfx.geom.Rect;
 import main.GamePanel;
 import util.ResourceCache;
 
@@ -34,6 +35,7 @@ public class IT_Gate extends interactiveTile {
     public final String gateId;
     /** The mark that opens it, see EventHandler.mark; empty if only a lever does. */
     public String after = "";
+    private boolean trap;
     private final int drawW, drawH;
 
     private int frameIndex = 0;
@@ -72,6 +74,26 @@ public class IT_Gate extends interactiveTile {
         }
     }
 
+    /** Open at first. It is shut only while a fight with its signal goes on, and never on somebody. */
+    public void startOpen() {
+        trap = true;
+        frameIndex = FRAME_COUNT - 1;
+        collision = false;
+    }
+
+    private boolean isFree() {
+        Rect way = new Rect(worldX + solidArea.x - 6, worldY + solidArea.y - 6, solidArea.width + 12, solidArea.height + 12);
+        if (stands(gp.player, way)) return false;
+        for (interactiveTile t : gp.iTile) if (t instanceof Breakable b && stands(b, way)) return false;
+        for (entity.Entity m : gp.monster) if (m != null && m.alive && stands(m, way)) return false;
+        return true;
+    }
+
+    private static boolean stands(entity.Entity e, Rect way) {
+        Rect a = e.solidArea;
+        return way.intersects(new Rect(e.worldX + a.x, e.worldY + a.y, a.width, a.height));
+    }
+
     public void open() {
         if (opening || frameIndex == FRAME_COUNT - 1) return;
         opening = true;
@@ -89,7 +111,17 @@ public class IT_Gate extends interactiveTile {
     @Override
     public void update() {
         super.update();
-        if (!after.isEmpty() && frameIndex == 0 && !opening && gp.eHandler.isMarked(after)) {
+        if (trap) {
+            boolean shut = gp.eHandler.secrets.isFighting(after);
+            if (shut && !closing && frameIndex > 0 && isFree()) {
+                close();
+                gp.playSE(audio.SFX.CHAINS, 0.8f, 1.2f);
+                gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+            } else if (!shut && !opening && collision) {
+                open();
+                gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+            }
+        } else if (!after.isEmpty() && frameIndex == 0 && !opening && gp.eHandler.secrets.arrived(after)) {
             open();
             if (gp.player.sinceArrival > 40) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
         }
@@ -127,6 +159,16 @@ public class IT_Gate extends interactiveTile {
         if (sprite == null) return;
         g2.drawImage(sprite, screenX(), screenY(), drawW, drawH);
     }
+
+    @Override
+    public void drawGroundShadowPass(GdxRenderer g2) {
+        if (offscreen() || frameIndex > 2) return;
+        int px = Math.max(1, drawW / NATIVE_W), foot = screenY() + 82 * drawH / NATIVE_H;
+        entity.GroundShadow.box(g2, screenX() + 14 * drawW / NATIVE_W, foot, 38, px);
+    }
+
+    @Override public Rect artBounds() { return new Rect(worldX, worldY, drawW, drawH); }
+    @Override public Sprite portraitSprite() { return frames == null ? null : frames[0].getSubimage(11, 34, 44, 48); } // the grate alone
 
     private int screenX() { return worldX - gp.getCamWorldX() + gp.player.screenX; }
     private int screenY() { return worldY - gp.getCamWorldY() + gp.player.screenY; }

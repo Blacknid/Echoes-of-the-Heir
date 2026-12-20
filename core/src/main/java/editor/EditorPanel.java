@@ -115,6 +115,7 @@ final class EditorPanel {
         items.put(Tool.MONSTER, Things.monsters());
         items.put(Tool.CHEST, Things.chestAndItems());
         items.put(Tool.DOOR, Things.ways());
+        items.put(Tool.SECRET, Things.secrets());
         List<Item> paths = new ArrayList<>();
         for (int i = 0; i < grounds.size(); i++) {
             paths.add(new Item(grounds.get(i).name(), "Ground", String.valueOf(grounds.get(i).fullTile()), String.valueOf(i), false));
@@ -388,6 +389,7 @@ final class EditorPanel {
         }
         drawHints(overList);
         if (open) drawMenu(g2); else drawToolbar();
+        if (editor.isTyping()) drawWriting();
         ui.end();
     }
 
@@ -468,6 +470,17 @@ final class EditorPanel {
         ui.hot(x + INNER - 11, y + 1, 12, 12, editor::letGo, null);
         if (spot) ui.textButton("Choose the spot there", x, ry, INNER, 14, PixelUi.GOLD, editor::startErrand);
         return y + h + 4;
+    }
+
+    /** The words of a note while they are written. */
+    private void drawWriting() {
+        int w = Math.min(260, ui.w - WIDTH - 30), x = (ui.w - WIDTH - w) / 2;
+        List<String> lines = ui.wrap(editor.typed() + (gp.ticks() / 20 % 2 == 0 ? "_" : " "), w - 16);
+        int h = Math.max(3, lines.size()) * 11 + 38, y = (ui.h - h) / 2;
+        ui.box(x, y, w, h, PixelUi.BUTTON, PixelUi.GOLD);
+        ui.textCentered("What does it say?", x, y + 6, w, PixelUi.GOLD);
+        for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 8, y + 20 + i * 11, PixelUi.TEXT);
+        ui.textCentered("Enter: done   Esc: cancel   |: new page", x, y + h - 13, w, PixelUi.DIM);
     }
 
     private void drawToolbar() {
@@ -613,12 +626,18 @@ final class EditorPanel {
             if (pic != null) g2.drawImage(pic, x + (box - 16 * ui.p) / 2, y + (box - 16 * ui.p) / 2, 16 * ui.p, 16 * ui.p);
             return;
         }
+        if (it.type().equals("IT_FightArea") || it.type().equals("IT_InkWall")) { // these have no picture in the game
+            Sprite pic = PixelUi.iconSprite(it.type().equals("IT_InkWall") ? "ink" : "fight");
+            if (pic != null) g2.drawImage(pic, x + (box - 16 * ui.p) / 2, y + (box - 16 * ui.p) / 2, 16 * ui.p, 16 * ui.p);
+            return;
+        }
         Sprite s = switch (it.type()) {
             case "Ground" -> {
                 tile.Tile t = gp.tileM.getTileByGID(Integer.parseInt(it.prop()));
                 yield t == null ? null : t.image;
             }
-            case "NPC_Generic", "Monster", "Chest", "Item", "Door" -> portrait(it);
+            case "NPC_Generic", "Monster", "Chest", "Item", "Door", "Board" -> portrait(it);
+            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note" -> portrait(it);
             case "IT_GrassPatch" -> IT_GrassPatch.spriteFor(it.value());
             case "IT_Grass" -> ResourceCache.loadImageIfPresent("/res/Interactive/Grass_Blade1.png");
             default -> ResourceCache.loadImageIfPresent(Breakable.KINDS.get(it.value()).spritePath());

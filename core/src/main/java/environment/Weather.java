@@ -137,6 +137,16 @@ public final class Weather {
         }
     }
 
+    /** Open water, with no bridge, boat or shore on it. */
+    public boolean isWater(int col, int row) { return surface(col, row) == WATER; }
+    /** Ground or a roof lies there, whatever is below. */
+    public boolean isCovered(int col, int row) { int s = surface(col, row); return s == GROUND || s == ROOF; }
+
+    private int surface(int col, int row) {
+        if (surface == null) readMap();
+        return col < 0 || row < 0 || col >= surface.length || row >= surface[0].length ? OPEN : surface[col][row];
+    }
+
     static int hash(int c, int r) {
         int h = c * 374761393 + r * 668265263;
         h = (h ^ h >>> 13) * 1274126177;
