@@ -147,9 +147,116 @@ public final class TmxPatcher {
             : block.substring(0, tagEnd + 1) + line + block.substring(tagEnd + 1);
     }
 
+    // ── The map's own properties ─────────────────────────────────────────────
+
+    private static final Pattern PROPERTY = Pattern.compile("[ \\t]*<property\\b[^>]*?(?:/>|>.*?</property>)(?:\\r?\\n)?", Pattern.DOTALL);
+
+    /** Where the properties of the map itself stand, from their opening tag to behind their closing one; null if there are none. */
+    private static int[] mapPropertyBlock(String text) throws IOException {
+        String tag = mapTag(text);
+        int from = text.indexOf(tag) + tag.length(), at = from;
+        while (at < text.length() && Character.isWhitespace(text.charAt(at))) at++;
+        if (!text.startsWith("<properties>", at)) return null;
+        return new int[] { at, text.indexOf("</properties>", at) + 13 };
+    }
+
+    /** Each one as name, type (null for a string) and value. */
+    public static List<String[]> mapProperties(String text) throws IOException {
+        List<String[]> out = new ArrayList<>();
+        int[] block = mapPropertyBlock(text);
+        if (block == null) return out;
+        org.w3c.dom.NodeList all = parse(text.substring(block[0], block[1])).getElementsByTagName("property");
+        for (int i = 0; i < all.getLength(); i++) {
+            Element p = (Element) all.item(i);
+            out.add(new String[] { p.getAttribute("name"), p.hasAttribute("type") ? p.getAttribute("type") : null, p.hasAttribute("value") ? p.getAttribute("value") : p.getTextContent() });
+        }
+        return out;
+    }
+
+    /** The map with one of its own properties set, in Tiled's order by name, or taken away if {@code value} is null. */
+    public static String withMapProperty(String text, String name, String type, String value) throws IOException {
+        String eol = text.contains("\r\n") ? "\r\n" : "\n", line = value == null ? "" : "  <property name=\"" + name + "\"" + (type == null ? "" : " type=\"" + type + "\"") + " value=\"" + escape(value) + "\"/>" + eol;
+        int[] block = mapPropertyBlock(text);
+        if (block == null) {
+            if (value == null) return text;
+            String tag = mapTag(text);
+            int at = text.indexOf(tag) + tag.length();
+            return text.substring(0, at) + eol + " <properties>" + eol + line + " </properties>" + text.substring(at);
+        }
+        Matcher m = PROPERTY.matcher(text).region(block[0] + 12, block[1]);
+        int before = -1, last = -1, count = 0;
+        while (m.find()) {
+            count++;
+            String other = attr(m.group(), "name");
+            if (name.equals(other)) {
+                if (value != null) return text.substring(0, m.start()) + line + text.substring(m.end());
+                int from = m.start(), to = m.end();
+                if (count > 1 || m.find()) return text.substring(0, from) + text.substring(to);
+                int start = block[0]; // it was the only one
+                while (start > 0 && Character.isWhitespace(text.charAt(start - 1))) start--;
+                return text.substring(0, start) + text.substring(block[1]);
+            }
+            if (before < 0 && other != null && other.compareTo(name) > 0) before = m.start();
+            last = m.end();
+        }
+        if (value == null) return text;
+        int at = before >= 0 ? before : last;
+        return at < 0 ? text.substring(0, block[0] + 12) + eol + line + " " + text.substring(block[1] - 13) : text.substring(0, at) + line + text.substring(at);
+    }
+
+    /** A number of the object's own tag, or 0. */
+    static double number(String block, String name) {
+        String v = attr(block.substring(0, block.indexOf('>')), name);
+        try {
+            return v == null ? 0 : Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private static String written(double v) {
+        double r = Math.round(v * 1000) / 1000.0;
+        return r == Math.rint(r) ? String.valueOf((long) r) : String.valueOf(r);
+    }
+
+    /** The same object somewhere else. */
+    static String at(String block, double x, double y) { return setAttr(setAttr(block, "x", written(x)), "y", written(y)); }
+
+    /** A copy of it that is not the same object any more. */
+    static String copied(String block) { return setAttr(block, "id", "0"); }
+
+    /** Its outline turned left to right around its own position. A box still has to be moved by its width. */
+    static String mirrored(String block) {
+        double turn = number(block, "rotation");
+        if (turn != 0) block = setAttr(block, "rotation", written(-turn));
+        Matcher m = Pattern.compile("points=\"([^\"]*)\"").matcher(block);
+        if (!m.find()) return block;
+        StringBuilder out = new StringBuilder();
+        for (String p : m.group(1).trim().split("\\s+")) {
+            String[] xy = p.split(",");
+            out.append(out.length() == 0 ? "" : " ").append(written(-Double.parseDouble(xy[0]))).append(',').append(xy[1]);
+        }
+        return block.substring(0, m.start(1)) + out + block.substring(m.end(1));
+    }
+
     static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
+
+    /** The map with one more empty tile layer after all others. Its id is the one that was the next before. */
+    static String withLayer(String text, String name) throws IOException {
+        String tag = mapTag(text), eol = text.contains("\r\n") ? "\r\n" : "\n";
+        int id = nextLayerId(text), cols = Integer.parseInt(attr(tag, "width")), rows = Integer.parseInt(attr(tag, "height"));
+        String row = "0,".repeat(cols), data = (row + eol).repeat(rows);
+        StringBuilder s = new StringBuilder(eol).append(" <layer id=\"").append(id).append("\" name=\"").append(name).append("\" width=\"").append(cols).append("\" height=\"").append(rows).append("\">").append(eol)
+            .append("  <properties>").append(eol).append("   <property name=\"render\" value=\"background\"/>").append(eol).append("  </properties>").append(eol)
+            .append("  <data encoding=\"csv\">").append(eol).append(data, 0, data.length() - eol.length() - 1).append(eol).append("</data>").append(eol).append(" </layer>");
+        int last = text.lastIndexOf("</layer>"), group = text.lastIndexOf("</group>");
+        int at = group > last ? group + "</group>".length() : last + "</layer>".length();
+        return setMapAttr(text.substring(0, at) + s + text.substring(at), "nextlayerid", id + 1);
+    }
+
+    static int nextLayerId(String text) throws IOException { return Integer.parseInt(attr(mapTag(text), "nextlayerid")); }
 
     private static String patchLayer(String text, int layerId, List<TileEdit> edits) throws IOException {
         Matcher layer = Pattern.compile("<layer\\b[^>]*\\sid=\"" + layerId + "\"[^>]*>").matcher(text);

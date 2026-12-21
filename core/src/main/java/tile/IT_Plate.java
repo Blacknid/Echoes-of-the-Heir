@@ -43,7 +43,7 @@ public class IT_Plate extends interactiveTile {
     private boolean isOn(entity.Entity e) {
         Rect a = e.solidArea;
         int x = e.worldX + a.x + a.width / 2 - worldX, y = e.worldY + a.y + a.height / 2 - worldY, rim = gp.tileSize / 16;
-        return x >= rim && y >= rim && x < gp.tileSize - rim && y < gp.tileSize - rim;
+        return x >= rim && y >= rim && x < gp.tileSize - rim && y < gp.tileSize - rim && !gp.eHandler.secrets.decks.apart(this, e);
     }
 
     @Override

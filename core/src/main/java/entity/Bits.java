@@ -20,12 +20,15 @@ public final class Bits {
      * @param px   size of one art pixel of it
      */
     public static void breakUp(GamePanel gp, String key, Sprite picture, PieceArt.Kind kind, int middle, int foot, int width, int height, int px) {
+        breakUp(gp, key, picture, kind, middle, foot, width, height, px, kind == PieceArt.Kind.PLANT ? 8 : 7 + (int) (Math.random() * 3));
+    }
+
+    public static void breakUp(GamePanel gp, String key, Sprite picture, PieceArt.Kind kind, int middle, int foot, int width, int height, int px, int count) {
         if (gp.particlePool == null) return;
         Sprite[][] art = PieceArt.of(key, picture, kind);
         if (art == null) return;
         boolean plant = kind == PieceArt.Kind.PLANT;
         double away = Math.atan2(foot - height / 2 - gp.player.getCenterY(), middle - gp.player.getCenterX());
-        int count = plant ? 8 : 7 + (int) (Math.random() * 3);
         for (int i = 0; i < count; i++) {
             double angle = away + (Math.random() - 0.5) * (i % 4 == 3 ? 5.5 : 2.2);
             double speed = plant ? 0.4 + Math.random() * 0.9 : 1.1 + Math.random() * 2.1;
@@ -95,7 +98,20 @@ public final class Bits {
         foam(gp, x, foot, 5);
     }
 
+    /** Something small falls into the water. */
+    public static void plop(GamePanel gp, int x, int y) {
+        if (gp.particlePool == null) return;
+        for (int i = 0; i < 6; i++) {
+            double a = Math.random() * 2 * Math.PI, speed = 0.3 + Math.random() * 0.8;
+            Particle p = gp.particlePool.get();
+            p.launch(Particle.STYLE_SPLASH, WATER, x, y, 2, Math.cos(a) * speed, Math.sin(a) * speed * 0.6, 1.3 + Math.random() * 1.3, 50, pixel(gp));
+            gp.particleList.add(p);
+        }
+        ring(gp, x, y, 26);
+    }
+
     public static void ring(GamePanel gp, int x, int y, int life) {
+        if (gp.particlePool == null) return;
         Particle p = gp.particlePool.get();
         p.launch(Particle.STYLE_RING, FOAM, x, y, 0, 0, 0, 0, life, pixel(gp));
         gp.particleList.add(p);
@@ -126,8 +142,22 @@ public final class Bits {
         }
     }
 
+    /** White seeds that the wind takes along. */
+    public static void seeds(GamePanel gp, int x, int foot, int high, float wind) {
+        if (gp.particlePool == null) return;
+        double way = wind == 0f ? (Math.random() < 0.5 ? -1 : 1) * 0.5 : Math.signum(wind) * (0.6 + Math.abs(wind));
+        for (int i = 0; i < 9; i++) {
+            Particle p = gp.particlePool.get();
+            p.launch(Particle.STYLE_SEED, SEED, x + (Math.random() - 0.5) * 18, foot, high + (Math.random() - 0.5) * 14, way * (0.6 + Math.random() * 0.9), (Math.random() - 0.5) * 0.5,
+                0.25 + Math.random() * 0.35, 110 + (int) (Math.random() * 80), pixel(gp));
+            p.big = i % 3 == 0;
+            gp.particleList.add(p);
+        }
+    }
+    private static final Color SEED = new Color(244, 246, 240);
+
     /** A puff of coloured smoke to all sides. */
-    static void smoke(GamePanel gp, double x, double y, Color color, int count) {
+    public static void smoke(GamePanel gp, double x, double y, Color color, int count) {
         if (gp.particlePool == null) return;
         for (int i = 0; i < count; i++) {
             double a = 2 * Math.PI * (i + Math.random()) / count, v = 0.5 + Math.random() * 1.1;
@@ -141,6 +171,17 @@ public final class Bits {
         for (int i = 0; i < count; i++) {
             double a = away + Math.PI * 0.7 * (count < 2 ? 0 : i / (count - 1.0) - 0.5);
             puff(gp, x + Math.cos(a) * 6, y + Math.sin(a) * 4, Math.cos(a) * 1.1, Math.sin(a) * 0.7 - 0.2, DUST, 18 + (int) (Math.random() * 12));
+        }
+    }
+
+    /** What a sword leaves in the ground. */
+    static void hole(GamePanel gp, int x, int y, Color soil) {
+        if (gp.particlePool == null) return;
+        for (int i = 0; i < 3; i++) {
+            Particle p = gp.particlePool.get();
+            p.launch(Particle.STYLE_SPOT, soil, x + (i - 1) * 7, y - (i == 1 ? 1 : 0) * 3, 0, 0, 0, 0, 260, pixel(gp));
+            p.big = i == 1;
+            gp.particleList.add(p);
         }
     }
 

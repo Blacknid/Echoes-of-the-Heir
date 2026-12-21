@@ -577,12 +577,13 @@ public class UI {
     private static final Color HP_BAR_FILL    = new Color(230, 55, 70);
     private static final Color MP_BAR_FILL    = new Color(50, 140, 255);
     private static final Color LVL_BADGE      = new Color(255, 200, 70);
-    private static final String[] SKILL_TREE_BRANCH_NAMES = {"Warrior", "Rogue", "Arcane", "Survival"};
+    private static final String[] SKILL_TREE_BRANCH_NAMES = {"Warrior", "Rogue", "Arcane", "Survival", "Throwing"};
     private static final Color[] SKILL_TREE_BRANCH_COLORS = {
         new Color(230, 90, 80),
         new Color(220, 195, 70),
         new Color(90, 155, 255),
-        new Color(90, 200, 130)
+        new Color(90, 200, 130),
+        new Color(232, 150, 76)
     };
 
     private static final Stroke STROKE_1  = new Stroke(1f);
@@ -780,7 +781,6 @@ public class UI {
             drawPlayerLife();
             drawMessage();
             drawLevelUpBanner();
-            drawInteractionPrompt();
             gp.games.fishing.drawHint(g2);
             if (gp.thoughts != null) gp.thoughts.draw(g2);
         }
@@ -798,6 +798,7 @@ public class UI {
         if ( gp.gameState == GamePanel.characterState ) {
             character.draw(g2, animTick);
             drawInventory();
+            drawDragged();
         }
 
         if(gp.gameState == GamePanel.optionsState){
@@ -1026,6 +1027,7 @@ public class UI {
         if (gp.teleportation) hud.blink(g2, readiness(gp.keyH.teleportCooldown, gp.player.getTeleportCooldownMax()));
 
         drawSkillPoints();
+        gp.player.thrown.drawPointer(g2);
 
         int row = 0;
         if (gp.player.overdriveUnlocked)
@@ -1065,6 +1067,15 @@ public class UI {
         }
     }
 
+    /** Nothing of a talk, a shop, a menu or a title may stay open: the game goes on from another moment. */
+    public void closeAll() {
+        npc = null;
+        shopNpc = null;
+        subState = commandNum = titleScreenState = 0;
+        transitionAlpha = 0f;
+        actTitleTimer = 0;
+    }
+
     /** Clear all pending HUD notification messages (e.g. on New Game start). */
     public void clearMessages() {
         message.clear();
@@ -1082,28 +1093,6 @@ public class UI {
 
     /** Small panel under the coins naming the current quest and what to do next. */
     public void drawQuestTracker(GdxRenderer g2, String name, String detail) { hud.quest(g2, name, detail); }
-
-    private int promptBobCounter = 0;
-
-    public void drawInteractionPrompt() {
-        Entity target = gp.nearbyInteractable;
-        if (target == null) { promptBobCounter = 0; return; }
-
-        String text = "ENTER";
-        if (target instanceof object.OBJ_Door door && door.promptText != null) {
-            text = door.promptText;
-        }
-
-        promptBobCounter++;
-        int bob = (int)(fastSin(promptBobCounter, 1) * 3); // gentle bob
-
-        int screenX = target.worldX - gp.getCamWorldX() + gp.player.screenX;
-        int screenY = target.worldY - gp.getCamWorldY() + gp.player.screenY;
-
-        int entityW = (target.solidArea.width  > 0) ? target.solidArea.width  : gp.tileSize;
-        int entityH = (target.solidArea.height > 0) ? target.solidArea.height : gp.tileSize;
-        hud.prompt(g2, text, Math.round(gp.dlgX(screenX + target.solidArea.x + entityW / 2)), Math.round(gp.dlgY(screenY + target.solidArea.y + entityH / 2)) + bob);
-    }
 
     /**
  * Decodes/uploads a handful of title-animation frames per call instead of all 130 up front
@@ -1957,7 +1946,10 @@ public class UI {
                 g2.fillRoundRect(slotX, slotY, gp.tileSize, gp.tileSize, 10, 10);
             }
 
+            boolean away = gp.player.inventory.get(i) == gp.mouseH.draggedItem();
+            if (away) g2.setAlpha(0.3f);
             g2.drawImage(gp.player.inventory.get(i).down1, slotX, slotY);
+            if (away) g2.setAlpha(1f);
 
             if (gp.player.inventory.get(i).amount > 1) {
                 g2.setFont(cachedFont(Font.PLAIN, 32f));
@@ -2010,7 +2002,10 @@ public class UI {
             g2.setFont(cachedFont(Font.PLAIN, 16F));
             g2.setColor(WOOD.dim());
             int hintTextY = hintAreaY + 6 + hintAreaH/2 + 6;
-            g2.drawString("Backspace: Drop", frameX + 20, hintTextY);
+            if (!gp.keyHints.touch() && itemIndex < gp.player.inventory.size()) {
+                boolean several = gp.player.inventory.get(itemIndex).amount > 1;
+                g2.drawString(gp.keyHints.key(main.input.InputBindings.DROP_ITEM) + ": Drop" + (several ? " (" + gp.keyHints.key(main.input.InputBindings.DASH) + ": all)" : ""), frameX + 20, hintTextY);
+            }
             if (!actionHint.isEmpty()) {
                 int tailX = frameX + frameWidth - 20;
                 int ax = getXforAlignToRightText(actionHint, tailX);
@@ -2060,6 +2055,11 @@ public class UI {
                 }
             }
         }
+    }
+    /** What is dragged out of the bag, at the pointer, over everything else. */
+    private void drawDragged() {
+        Entity item = gp.mouseH.draggedItem();
+        if (item != null) g2.drawImage(item.down1, gp.mouseH.gameX - gp.tileSize / 2, gp.mouseH.gameY - gp.tileSize / 2, gp.tileSize, gp.tileSize);
     }
     public int getItemIndexOnSlot() {
         int itemIndex = slotCol + ( slotRow * 5 );
@@ -2122,7 +2122,7 @@ public class UI {
                 .button("End Game", () -> { subState = 3; commandNum = 0; })
                 .button("Save Game", () -> {
                     gp.saveLoad.save();
-                    addMessage("Game saved.", Color.WHITE);
+                    addMessage(gp.mapEditor.isTesting() ? "Not saved, this is a test." : "Game saved.", Color.WHITE);
                     gp.playSE(audio.SFX.MENU_SELECT);
                 })
                 .item(MenuItem.button("Back", () -> {
@@ -2609,12 +2609,12 @@ public class UI {
         // Key bindings table
         g2.setFont(cachedFont(Font.PLAIN, 19F));
         String[] actions = {
-            "Move", "Attack / Confirm", "Spin Attack", "Dash Attack", "Shoot", "Dodge Roll", "Blink",
+            "Move", "Attack / Confirm", "Spin Attack", "Dash Attack", "Throw Sword", "Shoot", "Dodge Roll", "Blink",
             "Shockwave", "Void Snare", "Frost Nova", "Overdrive",
             "Inventory", "Skill Tree", "Quest Log", "Pause", "Options", "Debug Tools"
         };
         String[] keys = {
-            "W A S D", "ENTER / Click", "Hold Attack", "Attack in a Roll", "F", "SHIFT + Move", "SPACE",
+            "W A S D", "ENTER / Click", "Hold Attack", "Attack in a Roll", "B / Right click", "F", "SHIFT + Move", "SPACE",
             "Z", "X", "C", "V", "E", "K", "Q", "P", "ESC", "Ctrl+D / F9"
         };
 
@@ -2723,7 +2723,7 @@ public class UI {
             if (commandNum == 0) {
                 // Save & Quit: persist game then return to title
                 gp.saveLoad.save();
-                addMessage("Game saved.", Color.WHITE);
+                addMessage(gp.mapEditor.isTesting() ? "Not saved, this is a test." : "Game saved.", Color.WHITE);
                 subState = 0;
                 titleScreenState = 0;
                 gp.stopMusic();
@@ -2856,7 +2856,7 @@ public class UI {
 
     public void drawSkillTreeScreen() {
         // node.col = depth tier (0-5) -> Y (scrolls top-to-bottom, W/S)
-        // node.row = branch    (0-3)  -> X (4 fixed columns,        A/D)
+        // node.row = branch    (0-4)  -> X (5 fixed columns,        A/D)
         final int NUM_BRANCHES = SKILL_TREE_BRANCH_NAMES.length;
         final int NUM_TIERS    = 6;
         final int NODE_R       = 26;
@@ -3028,6 +3028,7 @@ public class UI {
             case "VOID_SNARE" -> "A force that drags nearby enemies inward.";
             case "FROST_NOVA" -> "A cold eruption that can freeze enemies.";
             case "OVERDRIVE" -> "A brief surge that boosts speed and damage.";
+            case "CALL_BACK" -> "Two that belong together find each other.";
             case "IRON_WILL" -> "A defensive trait that hardens you in battle.";
             case "WINDSTEP" -> "A mobility art linked to rapid evasive movement.";
             case "PHASE_TUNING" -> "A refinement that improves blink flow.";

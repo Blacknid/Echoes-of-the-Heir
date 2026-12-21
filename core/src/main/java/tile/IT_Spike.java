@@ -123,12 +123,12 @@ public class IT_Spike extends interactiveTile {
     private void checkEntityStep() {
         if (cooldown > 0) return;
 
-        if (entityNearCenter(gp.player)) {
+        if (entityNearCenter(gp.player) && !gp.eHandler.secrets.decks.apart(this, gp.player)) {
             triggerOn(gp.player);
             return;
         }
         for (Entity m : gp.monster) {
-            if (m != null && m.alive && !m.dying && entityNearCenter(m)) {
+            if (m != null && m.alive && !m.dying && entityNearCenter(m) && !gp.eHandler.secrets.decks.apart(this, m)) {
                 triggerOn(m);
                 return;
             }

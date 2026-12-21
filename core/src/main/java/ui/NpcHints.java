@@ -76,13 +76,35 @@ final class NpcHints {
             if (speaks) up = speech(up, now);
             if (mark != null) mark(mark, up, now);
         }
+        if (target == null) thing((int) (now * 2) % 2);
         px.origin(0, 0);
+    }
+
+    /** The same over a thing one can use: a board, a chest, a door. */
+    private void thing(int bob) {
+        Entity e = gp.nearbyInteractable;
+        if (e == null || gp.gameState != GamePanel.playState) return;
+        String name = e.name, verb = e.verb;
+        Rect at = e.artBounds();
+        if (e instanceof object.OBJ_Door door) {                        // its picture is a part of the house
+            name = null;
+            verb = door.promptText == null || door.promptText.equals("Enter") ? "Go in" : door.promptText;
+            at = new Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, Math.max(gp.tileSize, e.solidArea.width), e.solidArea.height);
+        }
+        if (e instanceof object.OBJ_Chest && e.opened) return;
+        if (verb == null) return;
+        int x = at.x + at.width / 2 - gp.getCamWorldX() + gp.player.screenX, y = at.y - gp.getCamWorldY() + gp.player.screenY;
+        px.origin(Math.round(gp.dlgX(x)), Math.max(30 * px.p, Math.round(gp.dlgY(y))));
+        tag(name, verb, -1, bob);
     }
 
     /** Who it is and how to talk to them. Returns how high it reaches. */
     private int tag(Entity n, int bottom, int bob) {
-        String name = n.name == null || n.name.isBlank() ? null : n.name;
-        String how = n instanceof NPC_Generic g && g.trades() ? "Enter: Trade" : "Enter: Talk";
+        return tag(n.name == null || n.name.isBlank() ? null : n.name, n instanceof NPC_Generic g && g.trades() ? "Trade" : "Talk", bottom, bob);
+    }
+
+    private int tag(String name, String verb, int bottom, int bob) {
+        String how = gp.keyHints.touch() ? verb : gp.keyHints.key(main.input.InputBindings.INTERACT) + ": " + verb;
         int w = Math.max(name == null ? 0 : px.textWidth(name), px.textWidth(how)) + 12, h = name == null ? 15 : 25;
         int x = -w / 2, y = bottom - 4 - h - bob;
         px.box(x, y, w, h, T.panel(), T.edge());

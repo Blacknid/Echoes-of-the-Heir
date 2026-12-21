@@ -900,7 +900,7 @@ public class QuestManager {
         QuestDef def = findDef(q.id);
         if (def == null) return false;
         QuestStep s = q.steps[q.currentStep];
-        int free = gp.player.maxInventorySize - gp.player.inventory.size();
+        int free = gp.player.freeSlots();
         if (s.consume && s.item != null && gp.player.countOf(s.item) == s.count) free++;
         for (String id : strVal(def.props, "rewardItemId", "").split(",")) {
             entity.Entity e = id.isBlank() ? null : data.ItemFactory.create(gp, id.trim());

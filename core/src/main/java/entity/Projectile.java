@@ -38,6 +38,8 @@ public class Projectile extends Entity implements Poolable {
         this.alive = alive;
         this.user = user;
         this.life = this.maxLife;
+        deckPlace = null;
+        gp.eHandler.secrets.decks.follow(this, user);
     }
 
     public void update() {

@@ -145,7 +145,7 @@ final class PixelHud {
         begin(g2);
         int w = Math.max(QUEST_W, Math.min(QUEST_MAX_W, px.textWidth(name) + 23)), inner = w - 12;
         List<String> lines = detail == null || detail.isBlank() ? List.of() : px.wrap(detail, inner);
-        int shown = Math.min(3, lines.size());
+        int shown = Math.min(4, lines.size());
         int h = 15 + (shown == 0 ? 0 : shown * 10 + 2);
         int x = px.w - MARGIN - w, y = MARGIN + 19;
         px.box(x, y, w, h, T.panel(), T.edge());
@@ -170,16 +170,5 @@ final class PixelHud {
         if (icon != null) px.image(icon, x + 5, y + 3, 16, 16);
         px.text(text, x + textX, y + (h - 7) / 2, c);
         return h + 2;
-    }
-
-    // ── Button hint over something you can use ───────────────────────────────
-
-    /** Centered on a screen position, so it follows its owner smoothly instead of jumping by art pixels. */
-    void prompt(GdxRenderer g2, String text, int centerX, int centerY) {
-        begin(g2);
-        int w = px.textWidth(text) + 12, h = 15;
-        px.origin(centerX - w * px.p / 2, centerY - h * px.p / 2);
-        px.box(0, 0, w, h, T.button(), T.edge());
-        px.textCentered(text, 1, 4, w, T.text());
     }
 }

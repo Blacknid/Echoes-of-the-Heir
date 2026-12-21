@@ -309,6 +309,7 @@ public class MapManager {
 
     public void changeMap(String mapIdOrPath, int spawnCol, int spawnRow) {
         String path = mapRegistry.getOrDefault(mapIdOrPath, mapIdOrPath);
+        gp.player.thrown.bringBack();
 
         previousMapId = currentMapId;
         previousTriggerCol = gp.eHandler.lastTriggerCol;
@@ -372,6 +373,7 @@ public class MapManager {
             gp.aSetter.setNPC();
             gp.aSetter.setMonster();
             gp.aSetter.loadEntitiesFromTMX();
+            placeLeft();
         }
 
         gp.aSetter.loadEventsFromTMX();
@@ -474,7 +476,112 @@ public class MapManager {
 
     private final Map<String, java.util.List<tile.Breakable>> broken = new HashMap<>(); // a puzzle may need them again
 
+    private final Map<String, java.util.List<tile.IT_GrassPatch>> cut = new HashMap<>(); // grows again until the player comes back
+
+    public void cut(tile.IT_GrassPatch plant) { cut.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(plant); }
+
+    /** What is left of the plants that were cut here. */
+    public void drawStumps(gfx.GdxRenderer g2) {
+        java.util.List<tile.IT_GrassPatch> here = cut.get(currentMapId);
+        if (here != null) for (int i = 0; i < here.size(); i++) here.get(i).drawStump(g2);
+    }
+
+    /** The map editor has set them all up again. */
+    public void forgetCut() { cut.remove(currentMapId); }
+
+    private void growAgain(String mapId) {
+        java.util.List<tile.IT_GrassPatch> plants = cut.remove(mapId);
+        if (plants == null) return;
+        int i = 0;
+        for (tile.IT_GrassPatch p : plants) {
+            while (i < gp.iTile.length && gp.iTile[i] != null) i++;
+            if (i == gp.iTile.length) return;
+            p.grow();
+            gp.iTile[i] = p;
+        }
+    }
+
     public void broke(tile.Breakable b) { broken.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(b); }
+
+    // ── What the player put down, on every map ───────────────────────────────
+
+    private final Map<String, java.util.List<Entity>> left = new HashMap<>();
+
+    /** Lay something on this map. False if the map has no room for more things. */
+    public boolean leave(Entity item) {
+        for (int i = 0; i < gp.obj.length; i++) {
+            if (gp.obj[i] != null) continue;
+            gp.obj[i] = item;
+            item.leftOn = currentMapId;
+            left.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(item);
+            return true;
+        }
+        return false;
+    }
+
+    /** Somebody has it again. */
+    public void noLongerLeft(Entity item) {
+        if (item.leftOn != null) left.getOrDefault(item.leftOn, new java.util.ArrayList<>()).remove(item);
+        item.leftOn = null;
+    }
+
+    /** The same thing with new data, see util.LiveReload. */
+    public void swapLeft(Entity old, Entity now) {
+        if (old == now || old == null || old.leftOn == null) return;
+        now.leftOn = old.leftOn;
+        gp.player.thrown.swap(old, now);
+        left.getOrDefault(old.leftOn, new java.util.ArrayList<>()).replaceAll(e -> e == old ? now : e);
+    }
+
+    /** The map's things were made anew: put down again what was left here. */
+    public void placeLeft() {
+        for (Entity item : left.getOrDefault(currentMapId, new java.util.ArrayList<>())) {
+            int free = -1;
+            boolean there = false;
+            for (int i = gp.obj.length - 1; i >= 0; i--) {
+                if (gp.obj[i] == null) free = i;
+                there |= gp.obj[i] == item;
+            }
+            if (!there && free >= 0) gp.obj[free] = item;
+        }
+    }
+
+    /** For the save: map, item, how many, x, y, and "thrown" for the sword the player threw. */
+    public java.util.List<String> saveLeft(java.util.function.Function<Entity, String> id) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        left.forEach((map, items) -> {
+            for (Entity e : items) {
+                int[] at = gp.player.thrown.restsAt(e);
+                out.add(map + "|" + id.apply(e) + "|" + Math.max(1, e.amount) + "|" + at[0] + "|" + at[1] + (e == gp.player.thrown.item() ? "|thrown" : ""));
+            }
+        });
+        return out;
+    }
+
+    /** From a save. Null for one made before things could be put down; what cannot be read is skipped. */
+    public void loadLeft(java.util.List<String> saved, java.util.function.Function<String, Entity> make) {
+        left.clear();
+        for (Entity[] things : savedObjects.values()) for (int i = 0; i < things.length; i++) if (things[i] != null && things[i].leftOn != null) things[i] = null;
+        for (int i = 0; i < gp.obj.length; i++) if (gp.obj[i] != null && gp.obj[i].leftOn != null) gp.obj[i] = null;
+        if (saved == null) return;
+        for (String line : saved) {
+            String[] part = line == null ? new String[0] : line.split("\\|");
+            if (part.length < 5) continue;
+            Entity e = make.apply(part[1]);
+            if (e == null) continue;
+            try {
+                e.amount = Math.max(1, Integer.parseInt(part[2]));
+                e.worldX = Integer.parseInt(part[3]);
+                e.worldY = Integer.parseInt(part[4]);
+            } catch (NumberFormatException broken) {
+                continue;
+            }
+            e.leftOn = part[0];
+            if (part.length > 5) gp.player.thrown.lies(e);
+            left.computeIfAbsent(part[0], k -> new java.util.ArrayList<>()).add(e);
+        }
+        placeLeft();
+    }
 
     private void saveMapEntities(String mapId) {
         Entity[] objCopy = new Entity[gp.obj.length];
@@ -503,12 +610,14 @@ public class MapManager {
         if (npcCopy != null) System.arraycopy(npcCopy, 0, gp.npc, 0, gp.npc.length);
         if (monsterCopy != null) System.arraycopy(monsterCopy, 0, gp.monster, 0, gp.monster.length);
         if (iTileCopy != null) System.arraycopy(iTileCopy, 0, gp.iTile, 0, gp.iTile.length);
+        growAgain(mapId);
         for (interactiveTile t : gp.iTile) if (t instanceof tile.Breakable b) b.goHome(); // nothing stays where it blocks the way
         gp.eHandler.secrets.comeBack(broken.getOrDefault(mapId, new java.util.ArrayList<>()));
     }
 
     public void resetGame(boolean restart) {
         gp.deathSoundPlayed = false;
+        if (!restart) gp.player.thrown.bringBack();
 
         if (restart) {
             gp.titleScene.stop();
@@ -527,6 +636,8 @@ public class MapManager {
             savedMonsters.clear();
             savedITiles.clear();
             broken.clear();
+            cut.clear();
+            left.clear();
 
             for (int i = 0; i < gp.obj.length; i++) gp.obj[i] = null;
             for (int i = 0; i < gp.npc.length; i++) gp.npc[i] = null;
@@ -561,6 +672,7 @@ public class MapManager {
         gp.aSetter.setNPC();
         gp.aSetter.setMonster();
         gp.aSetter.loadEntitiesFromTMX();
+        placeLeft();
         gp.aSetter.loadEventsFromTMX();
 
         if (!restart && retrySpawnCol >= 0) {
@@ -594,5 +706,6 @@ public class MapManager {
         savedMonsters.remove(mapId);
         savedITiles.remove(mapId);
         broken.remove(mapId);
+        cut.remove(mapId);
     }
 }

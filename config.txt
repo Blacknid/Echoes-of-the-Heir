@@ -1,7 +1,7 @@
 fullscreen=On
 musicVolume=1
 seVolume=2
-ambienceVolume=3
+ambienceVolume=5
 vsync=On
 fpsTarget=60
 graphicsQuality=2

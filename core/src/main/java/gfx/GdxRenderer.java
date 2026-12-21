@@ -168,6 +168,10 @@ public class GdxRenderer {
     }
 
     // ── Graphics2D state API ──────────────────────────────────────────────────
+    private float shade = 1f;
+    /** How bright pictures are drawn, for whoever stands in a shadow. */
+    public void setShade(float s) { shade = s; }
+
     public void setColor(Color c) { if (c != null) this.color = c; }
     public Color getColor() { return color; }
 
@@ -260,7 +264,7 @@ public class GdxRenderer {
     public void drawImage(Sprite img, int x, int y, int w, int h) {
         if (img == null) return;
         useBatch();
-        batch.setColor(1f, 1f, 1f, alpha);
+        batch.setColor(shade, shade, shade, alpha);
         // y-down camera → draw region at top-left (x,y) with height growing downward.
         batch.draw(img.region(), x, y, w, h);
     }
@@ -275,7 +279,7 @@ public class GdxRenderer {
     public void drawImage(Sprite img, float x, float y, float w, float h) {
         if (img == null) return;
         useBatch();
-        batch.setColor(1f, 1f, 1f, alpha);
+        batch.setColor(shade, shade, shade, alpha);
         batch.draw(img.region(), x, y, w, h);
     }
 
@@ -458,7 +462,7 @@ public class GdxRenderer {
                                  boolean flipX, boolean flipY) {
         if (img == null) return;
         useBatch();
-        batch.setColor(1f, 1f, 1f, alpha);
+        batch.setColor(shade, shade, shade, alpha);
         com.badlogic.gdx.graphics.g2d.TextureRegion r = img.region();
         if (flipX || flipY) {
             r = flipScratch;
@@ -467,6 +471,26 @@ public class GdxRenderer {
         }
         // libGDX rotates CCW; y-down camera makes positive degrees clockwise on screen, matching AWT.
         batch.draw(r, x, y, originX, originY, w, h, 1f, 1f, rotationDeg);
+    }
+
+    /** Some rows of a picture, from this one on, in a colour of their own ({@code tint} may be null) and darker by {@code bright}. */
+    public void drawImageRows(Sprite img, int row, int rows, float x, float y, float w, float h, Color tint, float bright) {
+        if (img == null || img.region() == null) return;
+        useBatch();
+        if (tint == null) batch.setColor(bright, bright, bright, alpha);
+        else batch.setColor(tint.getRed() / 255f * bright, tint.getGreen() / 255f * bright, tint.getBlue() / 255f * bright, alpha);
+        com.badlogic.gdx.graphics.g2d.TextureRegion r = img.region();
+        float top = r.getV2(), each = (r.getV() - top) / img.nativeHeight();      // the regions of sprites are upside down
+        batch.draw(r.getTexture(), x, y, w, h, r.getU(), top + each * row, r.getU2(), top + each * (row + rows));
+        batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /** A plain square between pictures: cheaper there than {@link #fillRect}, for it does not end their batch. */
+    public void drawBlock(float x, float y, float w, float h, Color c) {
+        useBatch();
+        batch.setColor(c.getRed() / 255f, c.getGreen() / 255f, c.getBlue() / 255f, alpha);
+        batch.draw(white, x, y, w, h);
+        batch.setColor(1f, 1f, 1f, 1f);
     }
 
     /**
@@ -478,7 +502,7 @@ public class GdxRenderer {
                                 boolean fH, boolean fV, boolean fD) {
         if (img == null) return;
         useBatch();
-        batch.setColor(1f, 1f, 1f, alpha);
+        batch.setColor(shade, shade, shade, alpha);
         com.badlogic.gdx.graphics.g2d.TextureRegion r0 = img.region();
         // Reuse one scratch region (set from the source each call) instead of allocating a fresh
         // TextureRegion per flipped tile, flipped tiles are extremely common (every mirrored
@@ -610,7 +634,7 @@ public class GdxRenderer {
     /** Draw what {@link #beginOffscreen} collected, with the current alpha. */
     public void drawOffscreen(com.badlogic.gdx.graphics.glutils.FrameBuffer source, int x, int y, int w, int h) {
         useBatch();
-        batch.setColor(1f, 1f, 1f, alpha);
+        batch.setColor(shade, shade, shade, alpha);
         batch.draw(source.getColorBufferTexture(), x, y, w, h, 0f, 1f, 1f, 0f);
     }
 

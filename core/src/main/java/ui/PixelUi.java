@@ -252,6 +252,9 @@ public final class PixelUi {
         g.drawImage(s, ox + x * p, oy + y * p, w * p, h * p);
     }
 
+    /** A picture at screen pixels, for one that needs a size of its own. */
+    public void pixels(Sprite s, int screenX, int screenY, int w, int h) { g.drawImage(s, ox + screenX, oy + screenY, w, h); }
+
     /** A solid little triangle: dir -1 points left, 1 points right. */
     public void arrow(int x, int y, int dir, Color c) {
         for (int i = 0; i < 4; i++) rect(x + (dir < 0 ? i : 3 - i), y + 3 - i, 1, i * 2 + 1, c);

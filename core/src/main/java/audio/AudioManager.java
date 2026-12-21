@@ -47,6 +47,9 @@ public class AudioManager {
     /** A short sound with its own volume (1 = full) and pitch (1 = as it is). */
     public void playSE(int index, float gain, float pitch) { se.playEffect(index, gain, pitch); }
 
+    /** The same, from a side: -1 = left, 1 = right. */
+    public void playSE(int index, float gain, float pitch, float side) { se.playEffect(index, gain, pitch, side); }
+
     /** Call often: keep a sound going round at this volume (1 = full) and pitch, and stop it at 0. */
     public void ambience(int index, float gain, float pitch) { ambient.ambience(index, gain, pitch); }
 

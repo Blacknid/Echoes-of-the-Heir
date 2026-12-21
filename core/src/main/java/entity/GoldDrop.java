@@ -78,8 +78,8 @@ public final class GoldDrop extends Entity {
     public static void item(GamePanel gp, Entity item, int x, int foot) {
         if (item == null) return;
         if (item.down1 == null || item.down1.isHeadless()) { gp.player.canObtainItem(item); return; }
-        Sprite small = util.ResourceCache.loadImageIfPresent("/res/materials/" + item.itemId + "_ground.png"); // as it lies there
-        GoldDrop g = new GoldDrop(gp, 0, true, small == null || small.isHeadless() ? item.down1 : small, x, foot, Math.random() * 2 * Math.PI, 0.8);
+        Sprite small = GroundItem.small(item); // as it lies there
+        GoldDrop g = new GoldDrop(gp, 0, true, small == null ? item.down1 : small, x, foot, Math.random() * 2 * Math.PI, 0.8);
         g.item = item;
         gp.particleList.add(g);
     }
@@ -141,7 +141,7 @@ public final class GoldDrop extends Entity {
                 vy *= 0.55f;
                 if (vz == 0f) vx = vy = 0f;
             }
-        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (nugget ? 30 : 26) && Math.abs(dy) < 22 && (item == null || gp.player.hasRoomFor(item))) {
+        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (nugget ? 30 : 26) && Math.abs(dy) < 22 && (item == null || gp.player.hasRoomFor(item)) && !gp.eHandler.secrets.decks.apart(this, gp.player)) {
             taken = true;
             age = 0;
         }
@@ -151,7 +151,7 @@ public final class GoldDrop extends Entity {
 
     /** Walls, and what stands around: it must not end up where nobody can get to it. */
     private boolean solidAt(float x, float y) {
-        if (Particle.blocked(gp, x, y)) return true;
+        if (gp.cChecker.rectHitsCollision(this, new gfx.geom.Rect((int) x - 2, (int) y - 2, 4, 4))) return true;
         for (Entity t : gp.iTile) {
             if (t == null || !t.collision) continue;
             int left = t.worldX + t.solidArea.x, top = t.worldY + t.solidArea.y;

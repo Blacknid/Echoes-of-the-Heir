@@ -115,7 +115,16 @@ public class ItemFactory {
         entity.WeaponTraits plain = entity.WeaponTraits.PLAIN;
         item.traits = new entity.WeaponTraits(intVal(def, "swingSpeed", plain.speed()), intVal(def, "swingReach", plain.reach()),
                 intVal(def, "swingWalk", plain.walk()), "true".equals(def.get("piercing")), "true".equals(def.get("staggers")),
-                "true".equals(def.get("burning")), "true".equals(def.get("shadowStrike")), entity.DashAttack.of(def.get("dashAttack")));
+                "true".equals(def.get("burning")), "true".equals(def.get("shadowStrike")), entity.DashAttack.of(def.get("dashAttack")), entity.ThrowStyle.of(def.get("throw")));
+
+        if (def.get("glow") != null) {
+            try { item.glow = gfx.Color.decode(def.get("glow").trim()); }
+            catch (NumberFormatException e) { System.out.println("[ItemFactory] " + item.itemId + ": glow must look like \"#8cdcff\""); }
+        }
+        if (entity.GroundItem.isGear(item)) { // on the ground: taken with a key, from a step away
+            item.verb = item.type == Entity.TYPE_SHIELD ? "Take" : "Pull out";
+            item.interactRange = gp.tileSize / 2;
+        }
 
         int aw = intVal(def, "attackAreaW", 0);
         int ah = intVal(def, "attackAreaH", 0);

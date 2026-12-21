@@ -326,7 +326,7 @@ public abstract class Boss extends Entity {
     public boolean strikesSoon(int ticks) {
         if (!attackingNow || attackHitApplied || attackDodged || attackHitFrame * attackFrameSpeed - attackFrameCounter > ticks) return false;
         gfx.geom.Cone cone = new gfx.geom.Cone(getCenterX(), getCenterY(), gp.tileSize * attackConeRadiusScale, attackAngle, attackConeHalfAngle);
-        return gp.cChecker.checkEntityCone(cone, new Entity[]{gp.player}) != 999;
+        return gp.cChecker.checkEntityCone(this, cone, new Entity[]{gp.player}) != 999;
     }
 
     /** The player slipped away at the last moment, so this one cannot hurt any more. */
@@ -341,7 +341,7 @@ public abstract class Boss extends Entity {
         double radius = gp.tileSize * attackConeRadiusScale;
         attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, attackConeHalfAngle);
 
-        int hit = gp.cChecker.checkEntityCone(attackCone, new Entity[]{gp.player});
+        int hit = gp.cChecker.checkEntityCone(this, attackCone, new Entity[]{gp.player});
         if (hit != 999 && !gp.player.invincible && !attackDodged) gp.player.hurtBy(this);
     }
 

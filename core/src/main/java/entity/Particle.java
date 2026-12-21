@@ -43,6 +43,7 @@ public class Particle extends Entity implements Poolable {
     static final int STYLE_EXP = 12;
     static final int STYLE_RING = 13, STYLE_FOAM = 14;         // on the water
     static final int STYLE_FLASH = 15;
+    static final int STYLE_SEED = 16;
 
     int px;              // size of one art pixel
     float z, vz;         // height above the ground, and how fast it rises
@@ -123,6 +124,7 @@ public class Particle extends Entity implements Poolable {
                 case STYLE_SPARK -> { velocityX *= 0.85f; velocityY *= 0.85f; }
                 case STYLE_TRAIL -> { velocityX *= 0.92f; velocityY = velocityY * 0.92f - 0.04f; }
                 case STYLE_BOB   -> { velocityX *= 0.88f; velocityY = velocityY * 0.90f - 0.06f; }
+                case STYLE_SEED  -> { z = Math.max(2f, z + vz * (float) Math.sin(life * 0.07 + size)); velocityY *= 0.98f; velocityX += (gp.weather.lean(worldX, worldY) * 1.4f + Math.signum(velocityX) * 0.3f - velocityX) * 0.02f; }
                 case STYLE_DUST  -> { velocityX *= 0.92f; velocityY *= 0.92f; z += 0.12f; }
                 default -> { }
             }
@@ -325,6 +327,11 @@ public class Particle extends Entity implements Poolable {
                     int half = Math.abs(y) == r && r > 0 ? r - 1 : r;
                     dots(g2, -half, y, 2 * half + 1, 1, y == r ? mix(c, BLACK, 0.22f) : y == -r ? mix(c, WHITE, 0.4f) : c);
                 }
+            }
+            case STYLE_SEED -> {
+                g2.setAlpha(t < 0.2f ? 0.5f : 0.95f);
+                dots(g2, 0, 0, big ? 2 : 1, big ? 2 : 1, c);
+                dots(g2, 0, big ? 2 : 1, 1, 1, mix(c, BLACK, 0.45f));
             }
             case STYLE_IMPACT -> {
                 Sprite frame = frames != null && frames.length > 0 ? frames[Math.min(frames.length - 1, (int) ((1f - t) * frames.length))] : image;

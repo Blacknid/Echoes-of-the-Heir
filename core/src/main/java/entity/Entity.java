@@ -346,7 +346,18 @@ public class Entity {
     public String objectId = null;      // persistent ID set from Tiled 'id' property
     public boolean invisible = false;   // set from Tiled 'invisible' property (no draw)
     public int aggroRange = 160;        // aggro distance in pixels (default ~2.5 tiles)
+    /** What one does with it, for the tag over it: "Read". Null: no tag. */
+    public String verb;
     public int interactRange = 0;       // if > 0, player can interact when within this radius (facing the NPC)
+    /** Put down by the player: the map it lies on, otherwise null. */
+    public String leftOn;
+    /** Ticks since then, see {@link GroundItem}. */
+    int lying = GroundItem.SETTLED;
+    /** Where the hand was that threw it, seen from its place; and for how long somebody has been pulling at it. */
+    int fromX, fromY, pull;
+    /** The light of something rare on the ground, or null. */
+    public gfx.Color glow;
+    boolean justLeft;                   // not to be picked up again before the player has gone away once
     public int depthSortYOffset = 0;    // added to entityY in depth sort, positive pushes entity to draw in front of lower tiles
     public int tmxId = 0;               // this entity's object id in the map file; 0 = it did not come from there
     public int wanderRadius = 0;        // max wander pixel offset from spawn (0 = free)
@@ -608,7 +619,7 @@ public class Entity {
             npcStepIndex++; // advance now so next arrival loads the one after this
         }
     }
-    public void interact() {}
+    public void interact() { if (GroundItem.isGear(this)) gp.player.pullOut(this); }
     public void damageReaction() {}
 
     /** True if this is about to hurt the player, within so many ticks, where they stand now. */
@@ -730,6 +741,10 @@ public class Entity {
         try { startDialogue(entity, Integer.parseInt(dialogueName)); }
         catch (NumberFormatException e) { startDialogue(entity, 0); }
     }
+    public boolean isRooted() { return false; }
+    /** Whether this one is on a high bridge or below; see map.Decks. */
+    public map.Decks.Place deckPlace;
+
     public void checkCollision() {
         
         collisionOn = false;
@@ -1052,6 +1067,10 @@ public class Entity {
 
     public void draw(GdxRenderer g2) {
 
+        if (GroundItem.draws(this)) {
+            GroundItem.draw(g2, this);
+            return;
+        }
         Sprite currentSprite = null;
         
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;
@@ -1243,6 +1262,10 @@ public class Entity {
      */
     public void drawGroundShadowPass(GdxRenderer g2) {
         boolean person = this instanceof NPC_Generic || type == TYPE_NPC;
+        if (GroundItem.draws(this)) {
+            GroundItem.shadow(g2, this);
+            return;
+        }
         if (type >= TYPE_SWORD && type != TYPE_OBSTACLE && down1 != null) {
             GroundShadow.lying(g2, down1, worldX - gp.viewLeft(), worldY - gp.viewTop(), gp.tileSize);
             return;

@@ -28,7 +28,9 @@ final class PixelJournal {
     PixelJournal(GamePanel gp) { this.gp = gp; }
 
     /** How many rows there are. */
-    int size() { return (gp.memoryJournal == null ? 0 : gp.memoryJournal.getAllSorted().size()) + gp.eHandler.secrets.tornPaintings().size() + (gp.games.any() ? 1 : 0); }
+    int size() { return (gp.memoryJournal == null ? 0 : gp.memoryJournal.getAllSorted().size()) + gp.eHandler.secrets.tornPaintings().size() + (stone() ? 1 : 0) + (gp.games.any() ? 1 : 0); }
+
+    private boolean stone() { return object.OBJ_SwordStone.wasTried(gp); }
 
     void draw(GdxRenderer g2) {
         rows.clear();
@@ -41,7 +43,7 @@ final class PixelJournal {
 
         List<MemoryFragment> all = gp.memoryJournal.getAllSorted();
         List<String> torn = gp.eHandler.secrets.tornPaintings();
-        int total = all.size() + torn.size() + (gp.games.any() ? 1 : 0), chosen = Math.max(0, Math.min(total - 1, gp.ui.journalSelectedIndex));
+        int oath = stone() ? all.size() + torn.size() : -1, total = all.size() + torn.size() + (oath < 0 ? 0 : 1) + (gp.games.any() ? 1 : 0), chosen = Math.max(0, Math.min(total - 1, gp.ui.journalSelectedIndex));
         int w = Math.min(410, px.w - 12), h = Math.min(222, px.h - 12), x = (px.w - w) / 2, y = (px.h - h) / 2;
         int listW = 150;
         px.window(x, y, w, h);
@@ -58,7 +60,13 @@ final class PixelJournal {
             int ry = top + (i - first) * ROW;
             rows.add(new Rect((x + 8) * px.p, ry * px.p, listW * px.p, ROW * px.p));
             px.box(x + 8, ry, listW, ROW - 2, i == chosen ? T.buttonHi() : T.button(), i == chosen ? T.gold() : T.edgeLo());
-            if (i == all.size() + torn.size()) {
+            if (i == oath) {
+                Sprite s = ResourceCache.loadImageIfPresent("/res/weapons/Heirs Oath.png");
+                if (s != null) px.image(s, x + 7, ry - 6, 32, 32);
+                px.text("Sword in a stone", x + 39, ry + 6, T.text());
+                continue;
+            }
+            if (i >= all.size() + torn.size()) {
                 Sprite s = ResourceCache.loadImageIfPresent("/res/fish/river_perch.png");
                 if (s != null) px.image(s, x + 7, ry - 6, 32, 32);
                 px.text("Games and fish", x + 39, ry + 6, T.text());
@@ -84,6 +92,7 @@ final class PixelJournal {
         if (first + fit < total) px.rect(x + listW / 2, top + fit * ROW, 16, 1, T.gold());
 
         if (gp.games.any() && chosen == total - 1) gamesPage(x + listW + 14, top, w - listW - 22, h - 45);
+        else if (chosen == oath) stonePage(g2, x + listW + 14, top, w - listW - 22);
         else if (chosen >= all.size() && !torn.isEmpty()) tornPage(g2, torn.get(chosen - all.size()), x + listW + 14, top, w - listW - 22, h - 45);
         else if (!all.isEmpty()) page(g2, all.get(chosen), x + listW + 14, top, w - listW - 22, h - 45);
         String keys = gp.keyHints.touch() ? "" : "[" + gp.keyHints.key(InputBindings.MENU_UP) + "/" + gp.keyHints.key(InputBindings.MENU_DOWN)
@@ -128,6 +137,27 @@ final class PixelJournal {
         px.textCentered(gp.worldGuide.name(map), x, at, w, T.gold());
         px.textCentered(have < Secrets.PIECES ? "Pieces found: " + have + " of " + Secrets.PIECES : "The painting is whole again.", x, at + 15, w, T.text());
         if (have < Secrets.PIECES) px.textCentered("The others are still somewhere on that map.", x, at + 15 + LINE, w, T.dim());
+    }
+
+    private entity.Entity oathSword;
+
+    private void stonePage(GdxRenderer g2, int x, int y, int w) {
+        boolean taken = object.OBJ_SwordStone.wasTaken(gp);
+        Sprite sheet = ResourceCache.loadImageIfPresent("/res/Interactive/secrets/village/sword_stone.png");
+        if (oathSword == null) oathSword = data.ItemFactory.create(gp, "heirs_oath");
+        int at = y + 2, left = x + (w - (taken ? 164 : 96)) / 2;
+        if (sheet != null) px.image(sheet.getSubimage(taken ? 48 : 0, 0, 48, 48), left, at, 96, 96);
+        if (oathSword != null && taken) px.image(oathSword.down1, left + 100, at + 22, 64, 64);
+        else if (oathSword != null) object.OBJ_SwordStone.drawIn(g2, oathSword, (left + 46) * px.p, (at + 44) * px.p, 0, 2 * px.p);
+        at += 106;
+        px.textCentered("The sword in the stone", x, at, w, T.gold());
+        at += 16;
+        String text = taken ? "It let go. The stone was only keeping it warm until somebody came who did not want to be a hero, just to keep a promise."
+            : "It knows how strong I am. Every time I come back a little stronger, it sits a little looser.";
+        for (String part : px.wrap(text, w - 8)) {
+            px.textCentered(part, x, at, w, T.text());
+            at += LINE;
+        }
     }
 
     /** What was caught, map by map, and the best of every game. */

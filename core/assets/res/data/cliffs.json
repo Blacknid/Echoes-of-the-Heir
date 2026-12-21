@@ -1,0 +1,94 @@
+{
+  "looks": [
+    { "id": "village_grass", "name": "Village grass",
+      "sheet": "tiles/CANVAS VILLAGE/Field/ground_grasss.png", "foot": 16,
+      "tiles": {
+        "c": "25,1", "nw": "24,0", "n": "25,0 27,0 28,0", "ne": "26,0", "w": "24,1", "e": "26,1", "sw": "24,2", "s": "25,2 27,1 28,1", "se": "26,2",
+        "iNW": "27,3", "iNE": "28,3", "iSW": "33,0", "iSE": "34,0", "d1": "30,3", "d2": "31,3", "wf": "30,0", "ef": "31,0", "wff": "24,1",
+        "eff": "26,1", "swf": "30,1", "sef": "31,1", "swff": "24,2", "seff": "26,2", "faceL": "24,3", "face": "25,3", "faceR": "26,3",
+        "faceW": "33,1", "faceE": "34,1", "footL": "24,4", "foot": "25,4", "footR": "26,4"
+      },
+      "stairs": [
+        { "name": "Steps", "top": "11,2 12,2", "mid": "11,3 12,3", "mid2": "11,4 12,4", "foot": "11,5 12,5" },
+        { "name": "Vines", "top": "8,2 9,2", "mid": "8,3 9,3", "mid2": "8,4 9,4", "foot": "8,5 9,5" }
+      ] },
+    { "id": "village_earth", "name": "Village earth",
+      "sheet": "tiles/CANVAS VILLAGE/Field/ground_grasss.png", "foot": 16, "fill": true,
+      "tiles": {
+        "c": "39,1", "nw": "38,0", "n": "39,0 41,0 42,0", "ne": "40,0", "w": "38,1", "e": "40,1", "sw": "38,2", "s": "39,2 41,1 42,1", "se": "40,2",
+        "iNW": "41,3", "iNE": "42,3", "iSW": "47,0", "iSE": "48,0", "d1": "44,3", "d2": "45,3", "wf": "44,0", "ef": "45,0", "wff": "38,1",
+        "eff": "40,1", "swf": "44,1", "sef": "45,1", "swff": "38,2", "seff": "40,2", "faceL": "38,3", "face": "39,3", "faceR": "40,3",
+        "faceW": "47,1", "faceE": "48,1", "footL": "38,4", "foot": "39,4", "footR": "40,4"
+      },
+      "stairs": [
+        { "name": "Steps", "top": "17,3 18,3", "mid": "11,3 12,3", "mid2": "11,4 12,4", "foot": "17,5 18,5" }
+      ] },
+    { "id": "woods_grass", "name": "Woods grass",
+      "sheet": "tiles/ASHEN WOODS/Ground_grass.png", "foot": 16,
+      "tiles": {
+        "c": "2,25", "nw": "1,24", "n": "2,24", "ne": "3,24", "w": "1,25", "e": "3,25", "sw": "3,1", "s": "4,1", "se": "5,1", "iNW": "5,25",
+        "iNE": "4,25", "iSW": "2,1", "iSE": "1,1", "d1": "7,15", "d2": "8,15", "wf": "2,3", "ef": "1,3", "wff": "15,14", "eff": "14,14",
+        "swf": "7,3", "sef": "6,3", "swff": "15,12", "seff": "14,12", "faceL": "3,3", "face": "4,3 12,1 13,1", "faceR": "5,3", "faceW": "17,9",
+        "faceE": "16,9", "footL": "13,6", "foot": "14,6", "footR": "15,6"
+      },
+      "stairs": [
+        { "sheet": "tiles/ASHEN WOODS/stairs_grass.png", "name": "Steps", "top": "5,1 6,1", "mid": "5,2 6,2", "mid2": "5,3 6,3", "foot": "5,4 6,4", "below": "5,5 6,5" },
+        { "sheet": "tiles/ASHEN WOODS/stairs_grass.png", "name": "Vines", "top": "2,1 3,1", "mid": "2,2 3,2", "mid2": "2,3 3,3", "foot": "2,4 3,4", "below": "2,5 3,5" }
+      ] },
+    { "id": "woods_earth", "name": "Woods earth",
+      "sheet": "tiles/ASHEN WOODS/Ground_grass.png", "foot": 16, "fill": true,
+      "tiles": {
+        "c": "2,20", "nw": "1,19", "n": "2,19", "ne": "3,19", "w": "1,20", "e": "3,20", "sw": "3,5", "s": "4,5", "se": "5,5", "iNW": "5,20",
+        "iNE": "4,20", "swff": "3,5", "seff": "5,5", "wf": "2,7", "ef": "1,7", "wff": "12,12", "eff": "11,12", "faceL": "3,3",
+        "face": "4,3 12,1 13,1", "faceR": "5,3", "faceW": "17,9", "faceE": "16,9", "footL": "13,6", "foot": "14,6", "footR": "15,6"
+      },
+      "stairs": [
+        { "sheet": "tiles/ASHEN WOODS/stairs_grass.png", "name": "Steps", "top": "5,6 6,6", "mid": "5,2 6,2", "mid2": "5,3 6,3", "foot": "5,4 6,4", "below": "5,5 6,5" }
+      ] },
+    { "id": "cave_blue", "name": "Blue rock",
+      "sheet": "tiles/AWAKENING CAVE/Ground_walls.png", "foot": 4, "fill": true, "shaded": true,
+      "tiles": {
+        "c": "2,6", "nw": "1,5", "n": "2,5", "ne": "3,5", "w": "1,6", "e": "3,6", "sw": "1,7", "s": "2,7", "se": "3,7", "iSW": "7,5", "iSE": "5,5",
+        "wf": "7,6", "ef": "5,6", "wff": "1,6", "eff": "3,6", "swf": "10,6", "sef": "9,6", "swff": "1,7", "seff": "3,7", "faceL": "4,23",
+        "face": "8,23", "faceR": "14,23", "baseL": "1,8", "base": "2,8", "baseR": "3,8", "footL": "1,9", "foot": "2,9", "footR": "3,9"
+      } },
+    { "id": "cave_dark", "name": "Dark rock",
+      "sheet": "tiles/AWAKENING CAVE/Ground_walls.png", "foot": 4, "fill": true, "shaded": true,
+      "tiles": {
+        "c": "2,11", "nw": "1,10", "n": "2,10", "ne": "3,10", "w": "1,11", "e": "3,11", "sw": "1,12", "s": "2,12", "se": "3,12", "iSW": "7,10",
+        "iSE": "5,10", "wf": "7,11", "ef": "5,11", "wff": "1,11", "eff": "3,11", "swf": "10,11", "sef": "9,11", "swff": "1,12", "seff": "3,12",
+        "faceL": "18,23", "face": "21,23", "faceR": "24,23", "baseL": "1,13", "base": "2,13", "baseR": "3,13", "footL": "1,14", "foot": "2,14",
+        "footR": "3,14"
+      } },
+    { "id": "cave_red", "name": "Red rock",
+      "sheet": "tiles/CAVE/Ground.png", "foot": 14, "fill": true, "shaded": true,
+      "tiles": {
+        "c": "6,1", "nw": "1,1", "n": "2,1 3,1 4,1", "ne": "5,1", "w": "1,2 1,3", "e": "5,2 5,3", "sw": "1,4", "s": "2,4 3,4 4,4", "se": "5,4",
+        "iNW": "19,9", "iNE": "12,9", "iSE": "8,2", "iSW": "11,2", "wf": "11,3 11,4", "ef": "8,3 8,4", "swf": "10,2", "sef": "9,2", "faceL": "1,5",
+        "face": "2,5 3,5 4,5", "faceR": "5,5", "faceL2": "1,6", "face2": "2,6 3,6 4,6", "faceR2": "5,6", "faceW": "10,5", "faceE": "9,5",
+        "footL": "1,7", "foot": "2,7 3,7 4,7", "footR": "5,7"
+      } },
+    { "id": "dungeon_dark", "name": "Dark stone",
+      "sheet": "tiles/DUNGEON/walls_floor.png", "foot": 28, "fill": true, "shaded": true,
+      "tiles": {
+        "c": "2,2", "nw": "1,1", "n": "2,1", "ne": "3,1", "w": "1,2", "e": "3,2", "sw": "1,3", "s": "2,3", "se": "3,3", "iNW": "7,4", "iNE": "5,4",
+        "iSW": "7,1", "iSE": "5,1", "wf": "7,2", "ef": "5,2", "wff": "7,3", "eff": "5,3", "swf": "11,2", "sef": "9,2", "faceL": "1,4", "face": "2,4",
+        "faceR": "3,4", "faceW": "11,3", "faceE": "9,3", "footL": "1,5", "foot": "2,5", "footR": "3,5"
+      } },
+    { "id": "dungeon_low", "name": "Low stone",
+      "sheet": "tiles/DUNGEON/walls_floor.png", "foot": 28, "fill": true, "shaded": true, "max": 1,
+      "tiles": {
+        "c": "2,8", "nw": "1,7", "n": "2,7", "ne": "3,7", "w": "1,8", "e": "3,8", "sw": "1,9", "s": "2,9", "se": "3,9", "iNW": "7,9", "iNE": "5,9",
+        "iSW": "7,7", "iSE": "5,7", "wff": "7,8", "eff": "5,8", "swff": "11,7", "seff": "9,7", "footL": "1,10", "foot": "2,10", "footR": "3,10"
+      },
+      "stairs": [
+        { "name": "Steps", "top": "10,10 11,10", "foot": "10,11 11,11" }
+      ] },
+    { "id": "lake_earth", "name": "Lake bank",
+      "sheet": "tiles/SHATTERED LAKE/Grass.png", "fill": true, "max": 0,
+      "tiles": {
+        "c": "2,2", "nw": "1,1", "n": "2,1", "ne": "3,1", "w": "1,2", "e": "3,2", "sw": "1,3", "s": "2,3", "se": "3,3", "iNW": "5,2", "iNE": "4,2",
+        "iSW": "5,1", "iSE": "4,1", "d1": "7,1", "d2": "8,1"
+      } }
+  ]
+}

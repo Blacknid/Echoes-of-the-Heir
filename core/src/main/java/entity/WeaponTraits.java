@@ -11,10 +11,11 @@ package entity;
  * @param burning  hits set monsters on fire ("burning")
  * @param shadow   the third hit, the attack out of a dash and the spin are repeated by a shadow ("shadowStrike")
  * @param dash     what an attack out of a dash does ("dashAttack")
+ * @param thrown   how it flies when it is thrown ("throw")
  */
-public record WeaponTraits(int speed, int reach, int walk, boolean piercing, boolean heavy, boolean burning, boolean shadow, DashAttack dash) {
+public record WeaponTraits(int speed, int reach, int walk, boolean piercing, boolean heavy, boolean burning, boolean shadow, DashAttack dash, ThrowStyle thrown) {
 
-    public static final WeaponTraits PLAIN = new WeaponTraits(100, 100, 45, false, false, false, false, DashAttack.CUT);
+    public static final WeaponTraits PLAIN = new WeaponTraits(100, 100, 45, false, false, false, false, DashAttack.CUT, ThrowStyle.FAST);
 
     public WeaponTraits {
         speed = Math.max(40, Math.min(200, speed));

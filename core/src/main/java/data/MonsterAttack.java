@@ -92,7 +92,8 @@ final class MonsterAttack {
             case BREATH -> distance < range * 0.8 || distance < range && Math.min(Math.abs(dx), Math.abs(dy)) < gp.tileSize * 0.4;
             case LUNGE  -> distance < range;
         };
-        if (!near || gp.player.life <= 0) return false;
+        if (!near || gp.player.life <= 0 || distance > range / 2.0 && !me.everAggroed && gp.player.inHighGrass()) return false;
+        if (gp.eHandler.secrets.decks.apart(me, gp.player)) return false;
         if (style == Style.LUNGE && !wayIsFree(dx, dy, distance)) return false; // walk around it first
         me.faceTowardPlayer();
         if (wait == 0 && windingUpElsewhere() < AT_ONCE) {
@@ -110,7 +111,7 @@ final class MonsterAttack {
         for (double d = 12; d < distance - 24; d += 12) {
             int x = me.worldX + (int) (dx * d / distance), y = me.worldY + (int) (dy * d / distance);
             if (gp.cChecker.isSolidAt(me, x, y, false)
-                || gp.cChecker.rectHitsCollision(new Rect(x + me.solidArea.x, y + me.solidArea.y, me.solidArea.width, me.solidArea.height))) return false;
+                || gp.cChecker.rectHitsCollision(me, new Rect(x + me.solidArea.x, y + me.solidArea.y, me.solidArea.width, me.solidArea.height))) return false;
         }
         return true;
     }
@@ -200,6 +201,7 @@ final class MonsterAttack {
 
     /** Whether the strike touches the player with the monster standing at this place. */
     private boolean reaches(int worldX, int worldY) {
+        if (gp.eHandler.secrets.decks.apart(me, gp.player)) return false;
         if (style == Style.BURST) return inBurst(reach);
         Rect p = gp.player.solidArea;
         int px = gp.player.worldX + p.x, py = gp.player.worldY + p.y;

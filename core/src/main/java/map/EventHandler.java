@@ -353,6 +353,12 @@ public class EventHandler {
         return false;
     }
 
+    /** Water, whatever lies over it. */
+    boolean isWaterThere(Rect r) {
+        for (Shape zone : waterZones) if (zone.intersects(r.x, r.y, r.width, r.height)) return true;
+        return false;
+    }
+
     /** Within a tile of a way out, or of a door. Nothing may be pushed there. */
     public boolean isByAnExit(Rect at) {
         int ts = gp.tileSize;

@@ -31,7 +31,11 @@ public final class SecretArt {
         return "/res/Interactive/secrets/" + (PLACES.contains(style) ? style : placeOf(gp)) + "/";
     }
 
-    private static String placeOf(GamePanel gp) {
+    /** The map says something else about itself now. */
+    public static void forgetPlace() { knownMap = null; }
+
+    /** One of PLACES: what the map the player is on looks like. */
+    public static String placeOf(GamePanel gp) {
         String map = gp.mapManager.currentMapId;
         if (map.equals(knownMap)) return knownPlace;
         knownMap = map;

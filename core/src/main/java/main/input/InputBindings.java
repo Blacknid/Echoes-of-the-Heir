@@ -38,6 +38,8 @@ public final class InputBindings {
     public static final String ATTACK   = "attack";
     public static final String SHOOT    = "shoot";
     public static final String INTERACT = "interact";
+    /** Throw the sword, or call it back; the right mouse button throws it to the mouse. */
+    public static final String THROW    = "throw";
     /** Throw the line at the shore; a controller uses INTERACT for it. */
     public static final String FISH     = "fish";
 
@@ -62,6 +64,8 @@ public final class InputBindings {
     public static final String MENU_RIGHT   = "menu_right";
     public static final String MENU_CONFIRM = "menu_confirm";
     public static final String MENU_CANCEL  = "menu_cancel";
+    /** In the bag: put the chosen thing on the ground. */
+    public static final String DROP_ITEM    = "drop_item";
 
     private static final Map<String, List<String>> bindings = new HashMap<>();
     private static boolean loaded = false;
@@ -111,6 +115,7 @@ public final class InputBindings {
         bindings.put(SHOOT,    List.of("key:F", "controller:buttonR2"));
         bindings.put(INTERACT, List.of("key:ENTER", "controller:buttonA"));
 
+        bindings.put(THROW,    List.of("key:B", "controller:buttonA"));
         bindings.put(FISH,     List.of("key:G"));
 
         bindings.put(SKILL_SHOCKWAVE,  List.of("key:Z", "controller:buttonL1"));
@@ -133,6 +138,7 @@ public final class InputBindings {
         bindings.put(MENU_RIGHT,   List.of("key:D", "key:RIGHT", "controller:buttonDpadRight", "controller:axisLeftX+"));
         bindings.put(MENU_CONFIRM, List.of("key:ENTER", "controller:buttonA"));
         bindings.put(MENU_CANCEL,  List.of("key:ESCAPE", "controller:buttonB"));
+        bindings.put(DROP_ITEM,    List.of("key:BACKSPACE", "key:DEL", "controller:buttonY"));
     }
 
     /** Overlays res/data/keybindings.json onto the defaults, action by action. Missing/corrupt

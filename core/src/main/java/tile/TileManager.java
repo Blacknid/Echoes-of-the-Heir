@@ -103,6 +103,7 @@ public class TileManager {
         Tile[] tiles;
 
         public String name()    { return name; }
+        public String source()  { return sourcePath == null ? "" : sourcePath; }
         public int firstGID()   { return firstGID; }
         public int tileCount()  { return tileCount; }
         public int columns()    { return columns; }
@@ -126,6 +127,47 @@ public class TileManager {
         if ((flip & 2) != 0) raw |= GID_FLIP_V;
         if ((flip & 4) != 0) raw |= GID_FLIP_D;
         return raw;
+    }
+
+    // ── For the map editor, and only while it is open ──
+    private float[] editorOpacity;           // of each layer, or null
+    /** Roofs, tree tops and walls this near to this place of the world are drawn see-through; 0 = none. */
+    public int seeX, seeY, seeRadius;
+
+    /** How well each layer can be seen: 0 hides it. Null shows the map as it is. */
+    public void setEditorOpacity(float[] opacity) {
+        editorOpacity = opacity;
+        lastVisMinCol = -99;
+    }
+
+    /** Draw a tile that may hide something. */
+    private void drawUpper(GdxRenderer g2, VisibleTileDraw vt) {
+        int half = tileSize / 2;
+        float was = vt.opacity;
+        if (seeRadius > 0 && Math.hypot(vt.worldX + half - seeX, vt.baseWorldY + half - seeY) < seeRadius) vt.opacity *= 0.25f;
+        drawTile(g2, vt);
+        vt.opacity = was;
+    }
+
+    /** A new empty layer above all others that people walk on, for the map editor. It has no id until the map is saved. */
+    public int addLayer(String name) {
+        mapLayers.add(new int[gp.maxWorldCol][gp.maxWorldRow]);
+        mapFlipLayers.add(new byte[gp.maxWorldCol][gp.maxWorldRow]);
+        layerNames.add(name);
+        layerIds.add(-1);
+        layerParallaxX.add(1f);
+        layerParallaxY.add(1f);
+        layerBackground.add(true);
+        layerDepthSort.add(false);
+        layerForeground.add(false);
+        layerRenderBucket.add("background");
+        layerOpacity.add(1f);
+        layerTint.add(null);
+        layerGlobalIndex.add(layerGlobalIndex.stream().mapToInt(Integer::intValue).max().orElse(-1) + 1);
+        layerOffsetX.add(0f);
+        layerOffsetY.add(0f);
+        lastVisMinCol = -99;
+        return mapLayers.size() - 1;
     }
 
     /** Change one cell of the live map. {@code rawGid} uses the TMX encoding (see getRawGid). */
@@ -619,6 +661,7 @@ public class TileManager {
             int[][] layer = mapLayers.get(l);
             if (col < 0 || row < 0 || col >= layer.length || row >= layer[col].length || layer[col][row] == 0) continue;
             String name = layerNames.get(l).toLowerCase();
+            if (name.equals("cliffs") && gp.cliffs != null && gp.cliffs.isStair(col, row)) return Ground.STONE;
             boolean path = name.startsWith("path"), ground = name.startsWith("ground") || name.startsWith("floor");
             if (name.startsWith("boats") || name.contains("fishing") && ground || name.contains("stairs")) return Ground.WOOD;
             if (name.contains("dirt") || name.startsWith("mud")) return Ground.DIRT;
@@ -628,6 +671,55 @@ public class TileManager {
             if (path || ground) return bareGround;
         }
         return bareGround;
+    }
+
+    // Colours of the ground: 4 by 4 for each tile, worked out for a whole sheet at once
+    private static final HashMap<String, int[][]> tileColors = new HashMap<>();
+    private static final int PARTS = 4;
+
+    /** The colour of the ground at this place of the world, or null where there is none. */
+    public gfx.Color groundColorAt(int worldX, int worldY) {
+        int ts = gp.tileSize, col = Math.floorDiv(worldX, ts), row = Math.floorDiv(worldY, ts);
+        int part = Math.floorMod(worldY, ts) * PARTS / ts * PARTS + Math.floorMod(worldX, ts) * PARTS / ts;
+        for (int l = mapLayers.size() - 1; l >= 0 && l < layerNames.size(); l--) {
+            int[][] layer = mapLayers.get(l);
+            if (col < 0 || row < 0 || col >= layer.length || row >= layer[col].length || layer[col][row] == 0) continue;
+            String name = layerNames.get(l).toLowerCase();
+            if (!(name.startsWith("path") || name.startsWith("ground") || name.startsWith("floor") || name.contains("dirt") || name.startsWith("cliffs"))) continue;
+            Tileset sheet = getTilesetForGID(layer[col][row]);
+            if (sheet == null) continue;
+            int[] c = tileColors.computeIfAbsent(sheet.source() + "#" + sheet.tileCount, k -> colorsOf(sheet))[layer[col][row] - sheet.firstGID];
+            if (c != null && c[part] != 0) return new gfx.Color(c[part] >> 16 & 255, c[part] >> 8 & 255, c[part] & 255);
+        }
+        return null;
+    }
+
+    private static int[][] colorsOf(Tileset sheet) {
+        int[][] out = new int[sheet.tiles.length][];
+        Sprite.beginPixelBatch();
+        try {
+            for (int i = 0; i < out.length; i++) {
+                Sprite s = sheet.image(i);
+                if (s == null || s.isHeadless()) continue;
+                out[i] = new int[PARTS * PARTS];
+                int w = s.nativeWidth() / PARTS, h = s.nativeHeight() / PARTS;
+                for (int p = 0; p < out[i].length; p++) {
+                    int r = 0, g = 0, b = 0, n = 0;
+                    for (int y = 1; y < h; y += 2) for (int x = 1; x < w; x += 2) {
+                        int c = s.getRGB(p % PARTS * w + x, p / PARTS * h + y);
+                        if (c >>> 24 < 128) continue;
+                        r += c >> 16 & 255;
+                        g += c >> 8 & 255;
+                        b += c & 255;
+                        n++;
+                    }
+                    if (n * 2 >= (w / 2) * (h / 2)) out[i][p] = 0xFF000000 | r / n << 16 | g / n << 8 | b / n; // more tile than hole
+                }
+            }
+        } finally {
+            Sprite.endPixelBatch();
+        }
+        return out;
     }
 
     public Tile getTileByGID(int gid) {
@@ -743,6 +835,8 @@ public class TileManager {
             processLayerChildren(mapRoot, globalLayerIdx, infinite, offsetX, offsetY,
                                  1f, null, 0f, 0f);
 
+            // Without its layers this is the file of an older copy of the map.
+            gp.cliffs = layerNames.contains(map.Cliffs.OVER) ? map.Cliffs.load(path, currentMapCols, currentMapRows) : map.Cliffs.none(currentMapCols, currentMapRows);
             logLayerClassification();
 
             System.out.println("Loaded " + mapLayers.size() + " tile layers, "
@@ -1421,6 +1515,8 @@ public class TileManager {
             float px      = getLayerFloat(layerParallaxX, layerIndex, 1.0f);
             float py      = getLayerFloat(layerParallaxY, layerIndex, 1.0f);
             float opacity = getLayerFloat(layerOpacity, layerIndex, 1.0f);
+            if (editorOpacity != null && layerIndex < editorOpacity.length) opacity *= editorOpacity[layerIndex];
+            if (opacity <= 0f) continue;
             Color tint    = layerIndex < layerTint.size()      ? layerTint.get(layerIndex)       : null;
             float offX    = getLayerFloat(layerOffsetX, layerIndex, 0f);
             float offY    = getLayerFloat(layerOffsetY, layerIndex, 0f);
@@ -1607,7 +1703,7 @@ public class TileManager {
         }
         if (!hasFgImagesCache) {
             for (int i = 0, n = foregroundVisibleTiles.size(); i < n; i++) {
-                drawTile(g2, foregroundVisibleTiles.get(i));
+                drawUpper(g2, foregroundVisibleTiles.get(i));
             }
             return;
         }
@@ -1631,7 +1727,7 @@ public class TileManager {
                 }
                 lastOrder = vtd.renderOrder;
             }
-            drawTile(g2, vtd);
+            drawUpper(g2, vtd);
         }
         // Draw remaining foreground image layers
         while (imgCursor < numImg) {
@@ -1657,7 +1753,7 @@ public class TileManager {
     }
 
     public void drawDepthTile(GdxRenderer g2, int index) {
-        drawTile(g2, depthVisibleTiles.get(index));
+        drawUpper(g2, depthVisibleTiles.get(index));
     }
 
     /**

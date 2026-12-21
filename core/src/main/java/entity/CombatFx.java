@@ -73,6 +73,7 @@ final class CombatFx {
 
     void update() {
         tick++;
+        stirPlants();
         if (quakeAge < QUAKE_TICKS) quakeAge++;
         sinceSwing = player.attacking || player.chargePosition() > 0f ? 0 : Math.min(SHEATHE_AFTER, sinceSwing + 1);
         for (int i = sparks.size() - 1; i >= 0; i--) {
@@ -86,6 +87,32 @@ final class CombatFx {
         quakeX = worldX;
         quakeY = worldY;
         quakeAge = 0;
+        gp.stirring.slam(worldX, worldY, 3);
+    }
+
+    private double blade = -1;                                   // how far it has pushed plants in this swing, 0..1
+
+    /** Plants bend one after the other as the blade passes: beside a small sword, a tile further from a heavy one. */
+    private void stirPlants() {
+        float t = player.swingPosition();
+        if (!player.attacking || t < 0f || player.isHidden()) {
+            blade = -1;
+            return;
+        }
+        int cx = player.getCenterX(), cy = player.worldY + gp.tileSize / 2 + 8, ts = gp.tileSize;
+        if (player.isThrusting()) {
+            blade = -1;
+            if (t < 1f) gp.stirring.rush(cx + (int) (Math.cos(player.swingAngle()) * ts * 0.6), cy + (int) (Math.sin(player.swingAngle()) * ts * 0.6),
+                player.swingAngle(), ts * 1.1, 0.9f, environment.Stirring.SHORT);
+            return;
+        }
+        double now = head(t), from = blade < 0 || now < blade ? 0 : blade;
+        blade = now;
+        if (now <= from) return;
+        boolean round = player.isSpinning(), heavy = player.swingStaggers();
+        double half = round ? Math.PI : (player.swingIsHeavy() ? HALF_ARC_HEAVY : HALF_ARC) + 0.25;
+        double reach = (round ? player.spinReach() : 46 * player.swingReach() / 100.0) * pixel() + (heavy ? ts * 1.3 : round ? ts : ts * 0.85);
+        gp.stirring.sweep(cx, cy, player.swingAngle(), -half + 2 * half * from, -half + 2 * half * now, player.swingIsFlipped(), reach, heavy || round ? 1.1f : 0.85f);
     }
 
     /** Burning ground, and the cracks and the wave of a slam. */
@@ -585,34 +612,8 @@ final class CombatFx {
         g2.drawImageFlash(swords[use][i], handX - size / 2, handY - size / 2, size, size, shine);
     }
 
-    /** The item picture turned and made smaller: each new pixel takes the colour found most under it. */
+    /** The item picture as it is held at this angle, the hand in the middle. */
     private Sprite turned(double angle, float scale) {
-        Pixmap out = new Pixmap(SWORD_SIZE, SWORD_SIZE, Pixmap.Format.RGBA8888);
-        out.setBlending(Pixmap.Blending.None);
-        double grow = pictureW / 32.0, a = -(angle + Math.PI / 4), cos = Math.cos(a) / scale, sin = Math.sin(a) / scale;
-        int[] found = new int[9];
-        for (int y = 0; y < SWORD_SIZE; y++) {
-            for (int x = 0; x < SWORD_SIZE; x++) {
-                int n = 0;
-                for (int s = 0; s < 9; s++) {
-                    double dx = x + (s % 3 + 0.5) / 3 - SWORD_SIZE / 2.0, dy = y + (s / 3 + 0.5) / 3 - SWORD_SIZE / 2.0;
-                    int u = (int) Math.floor((dx * cos - dy * sin + GRIP_X) * grow), v = (int) Math.floor((dx * sin + dy * cos + GRIP_Y) * grow);
-                    if (u < 0 || v < 0 || u >= pictureW || v >= pictureH) continue;
-                    int p = pixels[v * pictureW + u];
-                    if ((p >>> 24) > 127) found[n++] = p;
-                }
-                if (n < 4) continue;
-                int best = found[0], most = 0;
-                for (int i = 0; i < n; i++) {
-                    int same = 0;
-                    for (int j = 0; j < n; j++) if (found[j] == found[i]) same++;
-                    if (same > most) { most = same; best = found[i]; }
-                }
-                out.drawPixel(x, y, best << 8 | 255);
-            }
-        }
-        Sprite s = new Sprite(new Texture(out));
-        out.dispose();
-        return s;
+        return Turned.sprite(Turned.turn(pixels, pictureW, pictureH, SWORD_SIZE, angle + Math.PI / 4, scale, scale, GRIP_X, GRIP_Y, pictureW / 32.0, 1));
     }
 }

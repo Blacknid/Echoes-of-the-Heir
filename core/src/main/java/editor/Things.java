@@ -38,9 +38,9 @@ final class Things {
     private static final List<String> PLAIN_ITEMS = List.of("Key", "Potion", "Coins");
     /** What the Secrets tool places. A chest that waits for a signal is a type of its own here. */
     static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge",
-        "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note");
+        "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone");
     /** Those that each place has its own picture of, see tile.SecretArt. */
-    private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note");
+    private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note", "SwordStone");
     private static final List<String> NUMBERS = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
 
     private static final List<String> BOSSES = List.of("withered_tree", "phantom");
@@ -82,7 +82,7 @@ final class Things {
                 if (PLAIN_ITEMS.contains(type)) return new Kind("Item", type);
                 if ("Door".equals(type)) return new Kind(type, "false".equals(property(el, "visible")) ? "hidden" : "visible");
                 if ("Chest".equals(type)) return new Kind(property(el, "after").isEmpty() ? type : "HiddenChest", "");
-                return "Note".equals(type) || "Board".equals(type) ? new Kind(type, "") : null;
+                return "Note".equals(type) || "Board".equals(type) || "SwordStone".equals(type) ? new Kind(type, "") : null;
             }
             case "Events" -> { return "MapTransition".equals(type) || "SpawnPoint".equals(type) ? new Kind(type, "") : null; }
             default -> { return null; }
@@ -93,7 +93,7 @@ final class Things {
         return switch (type) {
             case "NPC_Generic" -> "NPCs";
             case "Monster" -> "Monsters";
-            case "Chest", "HiddenChest", "Note", "Item", "Door", "Board" -> "Objects";
+            case "Chest", "HiddenChest", "Note", "Item", "Door", "Board", "SwordStone" -> "Objects";
             case "MapTransition", "SpawnPoint" -> "Events";
             default -> "InteractiveTiles";
         };
@@ -108,7 +108,7 @@ final class Things {
         return "";
     }
 
-    private static String property(String block, String name) {
+    static String property(String block, String name) {
         try {
             return property(TmxPatcher.parse(block), name);
         } catch (IOException e) {
@@ -153,7 +153,8 @@ final class Things {
     static List<EditorPanel.Item> secrets() {
         String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Fight area", "IT_FightArea"},
             {"Gate", "IT_Gate"}, {"Ink wall", "IT_InkWall"}, {"Hidden chest", "HiddenChest"}, {"Bridge", "IT_Bridge"},
-            {"Cracked wall", "IT_CrackedWall"}, {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"} };
+            {"Cracked wall", "IT_CrackedWall"}, {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"},
+            {"Sword in a stone", "SwordStone"} };
         List<EditorPanel.Item> out = new ArrayList<>();
         for (String[] a : all) out.add(new EditorPanel.Item(a[0], a[1], null, "", false));
         return out;
@@ -334,6 +335,17 @@ final class Things {
             case "IT_CrackedWall" -> {
                 boolean rock = "rock".equals(property(block, "look"));
                 out.add(new Setting("Look", rock ? "rock" : "as beside it", d -> change.accept(TmxPatcher.withProperty(block, "look", null, rock ? null : "rock"))));
+            }
+            case "SwordStone" -> {
+                int needs = number(block, "needs", 12);
+                out.add(new Setting("Level", "" + needs, d -> change.accept(TmxPatcher.withProperty(block, "needs", "int", "" + Math.max(1, Math.min(50, needs + d))))));
+                List<String> swords = new ArrayList<>();
+                for (String id : ItemFactory.getRegisteredIds()) {
+                    entity.Entity e = ItemFactory.create(gp, id);
+                    if (e != null && e.type == entity.Entity.TYPE_SWORD) swords.add(id);
+                }
+                String sword = property(block, "sword").isEmpty() ? "heirs_oath" : property(block, "sword");
+                out.add(new Setting("Sword", readable(sword), d -> change.accept(TmxPatcher.withProperty(block, "sword", null, next(swords, sword, d)))));
             }
             case "Note" -> {
                 String look = property(block, "look").isEmpty() ? "paper" : property(block, "look"), text = textOf(block);

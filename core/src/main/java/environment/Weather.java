@@ -87,6 +87,8 @@ public final class Weather {
     private float wind = -0.15f, windGoal = -0.15f; // sideways pixels for each one down; below 0 = to the left
     private float clouds = 0f;
     private final List<Gust> gusts = new ArrayList<>();
+    private final List<Gust> breezes = new ArrayList<>(); // the same in dry weather, only plants feel them
+    private int breezeIn = 60;
     private final List<Blown> blown = new ArrayList<>();
     private float due = 0f;                        // drops still to be made, with fractions
 
@@ -106,12 +108,16 @@ public final class Weather {
         recycle(drops, spareDrops);
         recycle(splashes, spareSplashes);
         gusts.clear();
+        breezes.clear();
         blown.clear();
         moodTicks = 0;
         surface = null;
         flakeX = null;
         flash = thunderIn = -1;
     }
+
+    /** The editor has painted: see where the water is again when somebody asks. */
+    public void groundChanged() { surface = null; }
 
     private static <T> void recycle(List<T> used, List<T> spare) { spare.addAll(used); used.clear(); }
 
@@ -182,6 +188,7 @@ public final class Weather {
         int px = px(), left = Math.floorDiv(gp.viewLeft(), px), top = Math.floorDiv(gp.viewTop(), px);
         int w = gp.screenWidth / px, h = gp.screenHeight / px;
         updateWind(rain && strength > 0.2f, left, top, w, h);
+        updateBreeze(!rain && inOpenAir(), left, top, w, h);
         if (rain && strength > 0.01f) {
             // As many for each part of the view, however large it is.
             float area = (w + MARGIN * 2) * (h + MARGIN + FALL) / 100000f;
@@ -292,10 +299,49 @@ public final class Weather {
     private float windAt(float x, float y) {
         float force = wind * (1f + 0.45f * (float) (Math.sin(x * 0.013f + y * 0.007f - ticks * 0.021f) * Math.sin(y * 0.011f + ticks * 0.013f)));
         for (Gust g : gusts) {
-            float behind = (g.x - x + (y - g.y) * 0.35f) * Math.signum(g.speed), all = g.width + 60f; // above 0: it has reached this place
-            if (behind > 0f && behind < all) force += g.strength * smooth(behind / 45f) * smooth((all - behind) / (g.width * 0.7f));
+            force += pushOf(g, x, y);
         }
         return Math.max(-0.95f, Math.min(0.95f, force));
+    }
+
+    private static float pushOf(Gust g, float x, float y) {
+        float behind = (g.x - x + (y - g.y) * 0.35f) * Math.signum(g.speed), all = g.width + 60f; // above 0: it has reached this place
+        return behind > 0f && behind < all ? g.strength * smooth(behind / 45f) * smooth((all - behind) / (g.width * 0.7f)) : 0f;
+    }
+
+    private boolean inOpenAir() { return !gp.eManager.isIndoors() && !"cave".equals(tile.SecretArt.placeOf(gp)); }
+
+    /** Every few seconds a soft one runs over the land, mostly from the same side. */
+    private void updateBreeze(boolean blows, int left, int top, int w, int h) {
+        if (ticks % 30 == 0) stir = inOpenAir() ? 1f : 0.35f;
+        if (blows && --breezeIn <= 0) {
+            breezeIn = 170 + random.nextInt(260);
+            Gust g = new Gust();
+            float side = random.nextInt(7) == 0 ? -1 : 1;
+            g.width = 50 + random.nextFloat() * 90;
+            g.strength = side * (0.32f + random.nextFloat() * 0.3f);
+            g.speed = side * (2.4f + random.nextFloat() * 1.4f);
+            g.x = side > 0 ? left - 130 : left + w + 130;
+            g.y = top + h / 2f;
+            breezes.add(g);
+        }
+        for (int i = breezes.size() - 1; i >= 0; i--) {
+            Gust g = breezes.get(i);
+            g.x += g.speed;
+            g.travelled += Math.abs(g.speed);
+            if (g.travelled > w + 700 + g.width) breezes.remove(i);
+        }
+    }
+
+    private float stir = 1f;
+    /** How much plants move by themselves here: less where no wind gets in. */
+    public float stir() { return stir; }
+
+    /** Like {@link #lean}, with the breezes of dry weather. */
+    public float leanPlants(int worldX, int worldY) {
+        float all = lean(worldX, worldY);
+        for (Gust g : breezes) all += pushOf(g, worldX / (float) px(), worldY / (float) px());
+        return Math.max(-0.95f, Math.min(0.95f, all));
     }
 
     /** How far the wind of the rain pushes trees and grass at this place of the world: -1 = hard to the left, 0 = not. */

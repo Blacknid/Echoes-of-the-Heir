@@ -7,7 +7,7 @@
     "knockBackPower": 2,
     "attackAreaW": 36,
     "attackAreaH": 36,
-    "description": "Light, you stay nimble.\nDash: two fast stabs.", "dashAttack": "stab",
+    "description": "Light, you stay nimble.\nDash: two fast stabs.", "dashAttack": "stab", "throw": "light",
     "swingSpeed": 122,
     "swingWalk": 75,
     "sprite": "/res/weapons/Wooden Sword",
@@ -21,7 +21,7 @@
     "knockBackPower": 2,
     "attackAreaW": 36,
     "attackAreaH": 36,
-    "description": "Third hit ignores armour.\nDash: cut through them.", "dashAttack": "cut",
+    "description": "Third hit ignores armour.\nDash: cut through them.", "dashAttack": "cut", "throw": "fast",
     "piercing": true,
     "sprite": "/res/weapons/Iron Sword",
     "solidArea": { "x": 16, "y": 16, "w": 32, "h": 32 }
@@ -34,7 +34,7 @@
     "knockBackPower": 6,
     "attackAreaW": 40,
     "attackAreaH": 40,
-    "description": "Hits break off attacks.\nDash: slam the ground.", "dashAttack": "slam",
+    "description": "Hits break off attacks.\nDash: slam the ground.", "dashAttack": "slam", "throw": "heavy",
     "swingSpeed": 80,
     "swingReach": 120,
     "swingWalk": 30,
@@ -50,9 +50,10 @@
     "knockBackPower": 3,
     "attackAreaW": 42,
     "attackAreaH": 42,
-    "description": "Sets monsters on fire.\nDash: a trail of flames.", "dashAttack": "fire",
+    "description": "Sets monsters on fire.\nDash: a trail of flames.", "dashAttack": "fire", "throw": "fire",
     "burning": true,
     "sprite": "/res/weapons/Royal Scepter",
+    "glow": "#ffb450",
     "solidArea": { "x": 16, "y": 16, "w": 32, "h": 32 }
   },
   {
@@ -63,10 +64,11 @@
     "knockBackPower": 4,
     "attackAreaW": 42,
     "attackAreaH": 46,
-    "description": "Third hit strikes twice.\nDash: step behind a foe.", "dashAttack": "shadowStep",
+    "description": "Third hit strikes twice.\nDash: step behind a foe.", "dashAttack": "shadowStep", "throw": "through",
     "swingSpeed": 108,
     "shadowStrike": true,
     "sprite": "/res/weapons/Shadow Blade",
+    "glow": "#b482ff",
     "solidArea": { "x": 16, "y": 16, "w": 32, "h": 32 }
   },
   {
@@ -103,6 +105,7 @@
     "defenseValue": 8,
     "description": "A golden locket.\nAn old family heirloom.\nOffering buffing properties.",
     "sprite": "/res/shields/Golden Locket",
+    "glow": "#ff8c50",
     "solidArea": { "x": 16, "y": 16, "w": 32, "h": 32 }
   },
   {
@@ -112,6 +115,7 @@
     "defenseValue": 4,
     "description": "A battered canvas guard.\nHistory unknown.",
     "sprite": "/res/shields/Canvas Guard",
+    "glow": "#ffd278",
     "solidArea": { "x": 16, "y": 16, "w": 32, "h": 32 }
   },
   {
@@ -208,7 +212,7 @@
     "attackAreaW": 38,
     "attackAreaH": 38,
     "description": "Third hit ignores armour.\nDash: cut through them.",
-    "dashAttack": "cut",
+    "dashAttack": "cut", "throw": "pierce",
     "swingSpeed": 106,
     "piercing": true,
     "sprite": "/res/weapons/Tempered Iron Sword",
@@ -223,11 +227,28 @@
     "attackAreaW": 42,
     "attackAreaH": 42,
     "description": "Reaches far, breaks off attacks.\nDash: step behind a foe.",
-    "dashAttack": "shadowStep",
+    "dashAttack": "shadowStep", "throw": "far",
     "swingSpeed": 102,
     "swingReach": 115,
     "staggers": true,
     "sprite": "/res/weapons/Inkheart Blade",
+    "glow": "#8cdcff",
+    "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
+  },
+  {
+    "id": "heirs_oath",
+    "name": "Heir's Oath",
+    "type": "sword",
+    "attackValue": 9,
+    "knockBackPower": 4,
+    "attackAreaW": 42,
+    "attackAreaH": 42,
+    "description": "It comes back when you call.\nDash: cut through them.",
+    "dashAttack": "cut", "throw": "oath",
+    "swingSpeed": 106,
+    "swingReach": 110,
+    "sprite": "/res/weapons/Heirs Oath",
+    "glow": "#ffe9a0",
     "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
   },
   {
@@ -237,6 +258,7 @@
     "defenseValue": 7,
     "description": "Iron with an ink heart in it.\nIt closes its own cracks.",
     "sprite": "/res/shields/Ink Shield",
+    "glow": "#a08cff",
     "solidArea": {"x": 16, "y": 16, "w": 32, "h": 32}
   },
   {

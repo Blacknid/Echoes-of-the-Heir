@@ -42,6 +42,8 @@ public class IT_Prop extends interactiveTile {
     private static final String DEFAULT_VARIANT = "default";
 
     private static final Map<String, Variant> VARIANTS = new HashMap<>();
+    /** Which place each rock is from. */
+    private static final Map<String, String> ROCKS = new HashMap<>();
     static {
         VARIANTS.put(DEFAULT_VARIANT, new Variant(
                 "/res/Interactive/Tree.png",
@@ -66,7 +68,32 @@ public class IT_Prop extends interactiveTile {
         VARIANTS.put("Glow2", new Variant(
                 "/res/Interactive/Glow2_Tree.png",
                 4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
+        rock("Rock", "Rock", "village", 4, 2.4f, 1.2f, -0.3f);
+        rock("Small rock", "Small_rock", "village", 2, 1.25f, 0.6f, -0.15f);
+        rock("Pale rock", "Pale_rock", "woods", 3, 1.9f, 1f, -0.15f);
+        rock("Brown rock", "Brown_rock", "woods", 2, 1.5f, 0.7f, -0.2f);
+        rock("Mossy rock", "Mossy_rock", "lake", 4, 2.5f, 1.2f, -0.25f);
+        rock("Lake rock", "Lake_rock", "lake", 3, 1.8f, 0.9f, -0.3f);
+        rock("Spike rock", "Spike_rock", "cave", 4, 1.75f, 0.8f, -0.2f);
+        rock("Dark rock", "Dark_rock", "cave", 3, 1.2f, 0.6f, -0.15f);
+    }
 
+    private static void rock(String id, String picture, String place, int tiles, float width, float height, float up) {
+        VARIANTS.put(id, new Variant("/res/Interactive/" + picture + ".png", 2, tiles, 0f, width, height, 0f, up));
+        ROCKS.put(id, place);
+    }
+
+    /** The rocks of a place, sorted. */
+    public static java.util.List<String> rocksOf(String place) {
+        return ROCKS.keySet().stream().filter(id -> ROCKS.get(id).equals(place)).sorted().toList();
+    }
+
+    /** What nobody can walk through, seen from the corner of the tile it stands on, in world pixels. */
+    public static gfx.geom.Rect footOf(GamePanel gp, String id) {
+        Variant v = VARIANTS.get(id);
+        int w = Math.round(gp.tileSize * v.hitboxWidth()), h = Math.round(gp.tileSize * v.hitboxHeight());
+        return new gfx.geom.Rect((gp.tileSize - w) / 2 + Math.round(gp.tileSize * v.hitboxOffsetX()),
+            gp.tileSize - h + Math.round(gp.tileSize * v.hitboxOffsetY()), w, h);
     }
 
     /** Every variant name usable as the Tiled "variant" property, sorted. */
@@ -102,6 +129,7 @@ public class IT_Prop extends interactiveTile {
 
     /** The colour of the leaves the wind takes from it, or null if it has none. */
     public Color leafColor() {
+        if (ROCKS.containsKey(variantId)) return null;
         return switch (variantId) {
             case "Statue" -> null;
             case "Yellow" -> YELLOW_LEAF;
@@ -400,6 +428,9 @@ public class IT_Prop extends interactiveTile {
         }
     }
 
+
+    /** It grows here: below a high bridge, never on it. */
+    @Override public boolean isRooted() { return true; }
 
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {

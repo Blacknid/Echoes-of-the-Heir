@@ -103,6 +103,39 @@ final class Terrain {
         new Work(ground, grid, random).run(cells, on);
     }
 
+    /**
+     * Cover or uncover corners between tiles: {col, row} is the upper left one of that tile. One row of them is a path as wide as
+     * a tile, so this can paint every width.
+     * @param thin also paints over tiles of no ground at the edge; a wide path only does so where it covers them all over
+     */
+    static void paintCorners(Ground ground, List<Ground> all, Grid grid, java.util.Collection<int[]> corners, boolean on, boolean thin) {
+        Map<Long, int[]> want = new LinkedHashMap<>(); // {col, row, corners of this tile}
+        for (int[] c : corners) for (int[] at : AROUND) {
+            int col = c[0] + at[0], row = c[1] + at[1];
+            want.computeIfAbsent((long) col << 32 | row & 0xFFFFFFFFL, k -> new int[]{ col, row, 0 })[2] |= 1 << at[2];
+        }
+        if (on) for (int[] w : want.values()) {
+            int gid = grid.get(w[0], w[1]);
+            if (gid <= 0 || ground.points.containsKey(gid)) continue;
+            for (Ground other : all) {
+                if (!other.points.containsKey(gid)) continue;
+                new Work(other, grid, null).run(List.of(new int[]{ w[0], w[1] }), false);
+                break;
+            }
+        }
+        new Work(ground, grid, null).run(want.values(), on, thin);
+    }
+
+    /** The four tiles at a corner, and which of their points it is. */
+    private static final int[][] AROUND = { {0, 0, 7}, {-1, 0, 1}, {-1, -1, 3}, {0, -1, 5} };
+    private static final int CORNERS = 0b10101010;
+
+    /** 1 if this ground has all tiles for a path as wide as one tile, else 2. */
+    static int narrowest(Ground g) {
+        for (int mask : new int[]{ 1 << 1, 1 << 3, 1 << 5, 1 << 7, 0b00001110, 0b00111000, 0b11100000, 0b10000011 }) if (!g.tiles.containsKey(mask)) return 2;
+        return 1;
+    }
+
     private static final class Work {
         final Ground ground;
         final Grid grid;
@@ -125,6 +158,32 @@ final class Terrain {
                 }
                 change(cell, on ? FULL : 0);
             }
+            fit(on);
+        }
+
+        /** The same with {col, row, corners}. */
+        void run(java.util.Collection<int[]> targets, boolean on, boolean thin) {
+            for (int[] t : targets) {
+                int[] cell = cell(t[0], t[1]);
+                if (cell[2] != FOREIGN) continue;
+                if (on && (thin || t[2] == CORNERS) && grid.get(t[0], t[1]) >= 0) cell[2] = 0;
+            }
+            for (int[] t : targets) {
+                int[] cell = cell(t[0], t[1]);
+                if (cell[2] == FOREIGN) continue;
+                int points = on ? cell[2] | t[2] : cell[2] & ~t[2];
+                for (int i = 0; i < 8; i += 2) { // an edge belongs to the corners at its ends
+                    boolean both = (points >> i + 1 & 1) != 0 && (points >> (i + 7) % 8 & 1) != 0;
+                    if (on && both) points |= 1 << i;
+                    if (!on && !both) points &= ~(1 << i);
+                }
+                change(cell, points);
+                unchecked.add(cell);
+            }
+            fit(on);
+        }
+
+        private void fit(boolean on) {
             // Where no tile has exactly these points, take the closest one that has more (or fewer, when
             // erasing). That moves the neighbours again, but only ever in one direction, so it ends.
             while (!unchecked.isEmpty()) {
@@ -141,8 +200,15 @@ final class Terrain {
             for (int[] cell : cells.values()) {
                 if (cell[2] == cell[3] || cell[2] == FOREIGN) continue;
                 List<Integer> fit = ground.tiles.get(cell[2]);
-                grid.set(cell[0], cell[1], cell[2] == 0 ? 0 : fit.get(random.nextInt(fit.size())));
+                grid.set(cell[0], cell[1], cell[2] == 0 ? 0 : fit.get(random != null ? random.nextInt(fit.size()) : always(cell[0], cell[1], fit.size())));
             }
+        }
+
+        /** Which of several that fit: at the same place always the same, so that one gets what was shown before. */
+        private static int always(int col, int row, int count) {
+            int mix = col * 73856093 ^ row * 19349663;
+            mix = (mix ^ mix >>> 15) * 0x85ebca6b;
+            return Math.floorMod(mix ^ mix >>> 13, count);
         }
 
         int[] cell(int col, int row) {

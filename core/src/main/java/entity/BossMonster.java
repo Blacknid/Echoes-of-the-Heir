@@ -92,6 +92,7 @@ public class BossMonster extends Entity {
             speed = defaultSpeed + phase2SpeedBoost;
             innerMonster.speed = speed;
             gp.screenShake.shakeMedium();
+            gp.stirring.slam(getCenterX(), worldY + gp.tileSize, 5);
             gp.triggerHitstop(8);
         }
 

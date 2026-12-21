@@ -2,6 +2,7 @@ package editor;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -35,6 +36,8 @@ public final class EditorSelfTest {
         File[] maps = new File("core/assets/res/maps").listFiles((d, n) -> n.endsWith(".tmx"));
         if (maps == null || maps.length == 0) throw new IllegalStateException("no maps found; run from the project root");
         Arrays.sort(maps);
+        util.ResourceCache.setDevSourcePath(new File("core/assets").getAbsolutePath());
+        testCliffs(new File("cliffs.json"));
         for (File map : maps) {
             int before = failures;
             try {
@@ -63,6 +66,13 @@ public final class EditorSelfTest {
         } finally {
             Files.deleteIfExists(copy.toPath());
         }
+
+        // One more layer: everything else stays, and it can be filled.
+        String more = TmxPatcher.withLayer(original, "Self test");
+        int its = TmxPatcher.nextLayerId(original);
+        check(map, "a new layer only adds lines", onlyAdds(original.replace("nextlayerid=\"" + its + "\"", ""), more.replace("nextlayerid=\"" + (its + 1) + "\"", "")));
+        check(map, "a new layer can be painted", TmxPatcher.parse(TmxPatcher.apply(more, List.of(new TileEdit(its, 3, 2, 9)), List.of(), List.of()).text()).getElementsByTagName("layer").getLength()
+            == TmxPatcher.parse(original).getElementsByTagName("layer").getLength() + 1);
 
         // One tile, with a flip bit: exactly one line changes, and at the right place in it.
         long gid = 0x80000000L | 7;
@@ -98,6 +108,14 @@ public final class EditorSelfTest {
             List.of(TmxPatcher.idOf(walled.addedBlocks().get(0))), List.of()).text();
         check(map, "removing the wall restores the list", TmxPatcher.objectsIn(unwalled, walls).equals(wallsBefore));
 
+        // Turning a wall left to right twice changes nothing.
+        for (String block : wallsBefore) {
+            String there = TmxPatcher.mirrored(block), back = TmxPatcher.mirrored(there);
+            TmxPatcher.parse(there);
+            check(map, "turned twice is the same", TmxPatcher.mirrored(back).equals(there) && TmxPatcher.idOf(back) == TmxPatcher.idOf(block));
+            check(map, "a copy has no number of its own", TmxPatcher.idOf(TmxPatcher.copied(TmxPatcher.at(block, 5, 6.5))) == 0);
+        }
+
         // Moving any real object keeps it valid XML and changes only where it is.
         for (String block : before) {
             String moved = TmxPatcher.moved(block, 12, 34, true);
@@ -106,6 +124,7 @@ public final class EditorSelfTest {
         }
 
         testThings(map, original);
+        testSettings(map, original);
         testTerrain(map, original);
 
         // Tiled saved something between our load and our save: both changes must be in the result.
@@ -127,6 +146,35 @@ public final class EditorSelfTest {
     }
 
     /** One of every other kind of thing: adding it only adds lines, changing it keeps the rest, removing it undoes it. */
+    /** The map's own properties: changed and put back, and an empty copy of the map as a new one. */
+    private static void testSettings(File map, String original) throws Exception {
+        List<String[]> was = TmxPatcher.mapProperties(original);
+        String fresh = TmxPatcher.withMapProperty(original, "selfTest", null, "a < \"b\" & c");
+        check(map, "a setting is written", TmxPatcher.mapProperties(fresh).stream().anyMatch(p -> p[0].equals("selfTest") && p[2].equals("a < \"b\" & c")));
+        check(map, "the other settings stay", TmxPatcher.mapProperties(fresh).size() == was.size() + 1);
+        check(map, "a setting only adds lines", onlyAdds(original, fresh));
+        check(map, "a setting added and removed", TmxPatcher.withMapProperty(fresh, "selfTest", null, null).equals(original));
+        for (String[] p : was) {
+            String changed = TmxPatcher.withMapProperty(original, p[0], p[1], "7");
+            check(map, "setting " + p[0] + " changed", TmxPatcher.mapProperties(changed).stream().anyMatch(q -> q[0].equals(p[0]) && q[2].equals("7")));
+            check(map, "setting " + p[0] + " taken away", TmxPatcher.mapProperties(TmxPatcher.withMapProperty(original, p[0], null, null)).size() == was.size() - 1);
+        }
+        String copy;
+        try {
+            copy = NewMap.emptied(original, "Self \"test\" & more", 40, 30, 2);
+        } catch (java.io.IOException e) {
+            System.out.println("  (" + map.getName() + " cannot be the start of a new map: " + e.getMessage() + ")");
+            return;
+        }
+        org.w3c.dom.Element made = TmxPatcher.parse(copy);
+        check(map, "a new map has all layers and tilesets", made.getElementsByTagName("layer").getLength() == TmxPatcher.parse(original).getElementsByTagName("layer").getLength()
+            && made.getElementsByTagName("tileset").getLength() == TmxPatcher.parse(original).getElementsByTagName("tileset").getLength());
+        check(map, "a new map has four walls and a spot", made.getElementsByTagName("object").getLength() == 5);
+        for (int i = 0; i < made.getElementsByTagName("data").getLength(); i++) {
+            check(map, "layer " + i + " of a new map is full size", made.getElementsByTagName("data").item(i).getTextContent().trim().split("\\s*,\\s*").length == 40 * 30);
+        }
+    }
+
     private static void testThings(File map, String original) throws Exception {
         List<EditorPanel.Item> kinds = new ArrayList<>(Things.ways());
         kinds.add(new EditorPanel.Item("Dancer", "NPC_Generic", "npcId", "dancer", false));
@@ -231,7 +279,13 @@ public final class EditorSelfTest {
                             if (now.get(c, r) >= 0) line.add(new int[]{ c, r });
                         }
                         boolean on = random.nextInt(3) > 0;
-                        Terrain.paint(ground, grounds, now, line, on, random);
+                        if (round % 2 == 1) { // the corners of the same tiles must do the same
+                            List<int[]> corners = new ArrayList<>();
+                            for (int[] c : line) for (int k = 0; k < 4; k++) corners.add(new int[]{ c[0] + k % 2, c[1] + k / 2 });
+                            Terrain.paintCorners(ground, grounds, now, corners, on, false);
+                        } else {
+                            Terrain.paint(ground, grounds, now, line, on, random);
+                        }
                         if (on) for (int[] c : line) check(map, what + ": painted cell is covered", ground.points().getOrDefault(now.get(c[0], c[1]), 0) == 255);
                     }
                     painted++;
@@ -240,7 +294,39 @@ public final class EditorSelfTest {
                 }
             }
         }
+        for (Terrain.Ground g : grounds) testWidths(map, g, grounds);
         if (painted > 0) System.out.println("      " + map.getName() + ": " + grounds.size() + " grounds, " + painted + " random paintings");
+    }
+
+    /** A straight path is as wide as it should be, fits together, and rubbing it out leaves nothing. */
+    private static void testWidths(File map, Terrain.Ground g, List<Terrain.Ground> grounds) {
+        for (int width = Terrain.narrowest(g); width <= PathTool.WIDEST; width++) for (int way = 0; way < 4; way++) {
+            Cells cells = new Cells(60, 60, new int[3600]);
+            List<int[]> corners = new ArrayList<>();
+            for (int k = 0; k < 14; k++) for (int s = 0; s < width; s++) for (int thick = 0; thick < (way < 2 ? 1 : 2); thick++) {
+                corners.add(way == 0 ? new int[]{ 20 + k, 20 + s } : way == 1 ? new int[]{ 20 + s, 20 + k } : way == 2 ? new int[]{ 20 + k + s + thick, 20 + k } : new int[]{ 20 + k + s + thick, 40 - k });
+            }
+            Terrain.paintCorners(g, grounds, cells, corners, true, width == 1);
+            String what = "\"" + g.name() + "\" path of " + width + ", way " + way;
+            check(map, what + " fits together", gaps(cells, List.of(g)) == 0);
+            if (way < 2) { // counted in halves of a tile, across its middle
+                int halves = 0;
+                for (int i = 0; i < 60; i++) {
+                    int m = g.points().getOrDefault(way == 0 ? cells.get(26, i) : cells.get(i, 26), 0);
+                    halves += way == 0 ? (m & 1) + (m >> 4 & 1) : (m >> 2 & 1) + (m >> 6 & 1);
+                }
+                check(map, what + " is " + halves / 2.0 + " wide", halves == width * 2);
+            }
+            java.util.Set<Long> wanted = new java.util.HashSet<>();
+            for (int[] c : corners) wanted.add(c[0] * 100L + c[1]);
+            boolean exact = true; // where a ground has no tile that fits, a path takes more room
+            for (int i = 0; i < 3600; i++) {
+                int m = g.points().getOrDefault(cells.gids[i], 0);
+                exact &= (m >> 7 & 1) == 0 || wanted.contains(i % 60 * 100L + i / 60);
+            }
+            Terrain.paintCorners(g, grounds, cells, corners, false, width == 1);
+            if (exact) check(map, what + " is gone again", Arrays.stream(cells.gids).allMatch(x -> x == 0));
+        }
     }
 
     /** Neighbours that disagree about the edge they share. An empty tile next to a covered edge counts too. */
@@ -260,6 +346,81 @@ public final class EditorSelfTest {
     }
 
     private static Integer points(Terrain.Ground g, int gid) { return gid == 0 ? Integer.valueOf(0) : g.points().get(gid); }
+
+    /** Many random hills and rooms of every kind: no form without a tile, no hole, nothing open that should block, and the file keeps them. */
+    private static void testCliffs(File file) {
+        int cols = 44, rows = 34, before = failures, shapes = 0, lost = 0;
+        Random random = new Random(11);
+        check(file, "has looks", map.Cliffs.looks().size() >= 10);
+        for (map.Cliffs.Look look : map.Cliffs.looks()) for (int height = look.max() == 0 ? 0 : 1; height <= look.max(); height++) for (int edges = 0; edges < 3; edges++) for (int n = 0; n < 24; n++) {
+            boolean room = n % 2 == 1;
+            java.util.BitSet cells = new java.util.BitSet();
+            for (int k = 1 + random.nextInt(9); k > 0; k--) {
+                int w = 1 + random.nextInt(9), h = 1 + random.nextInt(7), x = random.nextInt(cols - w), y = random.nextInt(rows - h);
+                for (int r = y; r < y + h; r++) cells.set(r * cols + x, r * cols + x + w);
+            }
+            map.Cliffs.Cliff c = new map.Cliffs.Cliff(1, room, look.id(), height, edges, true, true, n % 4 == 1, cells, List.of());
+            map.CliffShape s = map.Cliffs.none(cols, rows).with(c).shape(c);
+            if (!look.ways().isEmpty() && !room) {
+                List<map.Cliffs.Stair> stairs = new ArrayList<>();
+                for (int r = 0; r < rows && stairs.isEmpty(); r++) for (int x = 0; x < cols && stairs.isEmpty(); x++) {
+                    map.Cliffs.Stair t = s.stairAt(x, r, 2 + 2 * random.nextInt(3), look.ways().get(n / 2 % look.ways().size()).name());
+                    if (t != null) stairs.add(t);
+                }
+                map.Cliffs.Cliff with = c.withStairs(stairs);
+                map.CliffShape then = map.Cliffs.none(cols, rows).with(with).shape(with);
+                if (stairs.stream().allMatch(t -> then.edgeOf(t) >= 0)) c = with;
+                else lost++; // the tool does not put one there
+            }
+            map.Cliffs all = map.Cliffs.none(cols, rows).with(c);
+            s = all.shape(c);
+            String what = look.id() + " " + (room ? "room" : "hill") + " height " + height + " edges " + edges + " #" + n;
+            Map<Integer, int[]> tiles = all.tiles(sheet -> 1000, sheet -> 60);
+            boolean[][] solid = new boolean[cols * 4][rows * 4]; // every 8th of 32
+            for (int[] b : s.blocks(all)) for (int x = b[0] / 8; x * 8 < b[0] + b[2]; x++) for (int y = b[1] / 8; y * 8 < b[1] + b[3]; y++) if (x < cols * 4 && y < rows * 4) solid[x][y] = true;
+            boolean odd = false, hole = false;
+            for (int r = 0; r < rows; r++) for (int x = 0; x < cols; x++) {
+                odd |= s.isOdd(x, r);
+                boolean rock = s.isTop(x, r) ? !s.isInside(x, r) && (r > 0 || !room) : s.face(x, r) > 0;
+                int[] t = tiles.get(r * cols + x);
+                if (rock && (t == null || t[1] < 1000)) hole = true;
+                if (!room && !s.isTop(x, r) && s.face(x, r) == 0 && t != null && c.stairs().isEmpty()) hole = true;
+            }
+            check(file, what + ": every form has a tile", !odd);
+            check(file, what + ": no hole", !hole);
+            check(file, what + ": nobody gets in or out", height == 0 && look.max() > 0 || !leaks(s, solid, cols, rows, c, room));
+            check(file, what + ": the file keeps it", map.Cliffs.parse(all.write(), cols, rows).all.equals(all.all));
+            shapes++;
+        }
+        check(file, lost + " stairs have no place", lost < 10);
+        System.out.println((failures == before ? "ok    " : "FAIL  ") + shapes + " cliffs");
+    }
+
+    /** Whether one can go from the middle of the top (or of a room) to the other side without a stair. */
+    private static boolean leaks(map.CliffShape s, boolean[][] solid, int cols, int rows, map.Cliffs.Cliff c, boolean room) {
+        boolean[][] been = new boolean[cols * 4][rows * 4], stairs = new boolean[cols][rows];
+        for (map.Cliffs.Stair t : c.stairs()) for (int r = 0; r < rows; r++) for (int x = 0; x < cols; x++) stairs[x][r] |= s.isOnStair(t, x, r);
+        ArrayDeque<int[]> todo = new ArrayDeque<>();
+        for (int r = 0; r < rows; r++) for (int x = 0; x < cols; x++) {
+            boolean from = room ? !s.isTop(x, r) && s.face(x, r) == 0 : s.isInside(x, r) && x > 0 && r > 0 && x < cols - 1 && r < rows - 1;
+            if (from && !solid[x * 4 + 2][r * 4 + 2] && !been[x * 4 + 2][r * 4 + 2]) {
+                been[x * 4 + 2][r * 4 + 2] = true;
+                todo.add(new int[] { x * 4 + 2, r * 4 + 2 });
+            }
+        }
+        while (!todo.isEmpty()) {
+            int[] at = todo.poll();
+            for (int[] d : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) {
+                int x = at[0] + d[0], y = at[1] + d[1];
+                if (x < 0 || y < 0 || x >= cols * 4 || y >= rows * 4 || been[x][y] || solid[x][y] || stairs[x / 4][y / 4]) continue;
+                been[x][y] = true;
+                boolean out = room ? s.isInside(x / 4, y / 4) : !s.isTop(x / 4, y / 4) && s.face(x / 4, y / 4) == 0;
+                if (out) return true;
+                todo.add(new int[] { x, y });
+            }
+        }
+        return false;
+    }
 
     private static int bit(int mask, int i) { return mask >> i & 1; }
 

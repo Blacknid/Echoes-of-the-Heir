@@ -75,6 +75,9 @@ public class GameState implements Serializable {
     public ArrayList<String> exploredMaps = new ArrayList<>();
     public String mapPin = "";
 
+    /** What the player put down on any map, see {@link map.MapManager#saveLeft}. Null in older saves. */
+    public ArrayList<String> itemsLeft = new ArrayList<>();
+
     /** Unlocked skill tree node IDs, supersedes the individual boolean fields. */
     public ArrayList<String> unlockedSkillNodes = new ArrayList<>();
     public ArrayList<String> questIds = new ArrayList<>();

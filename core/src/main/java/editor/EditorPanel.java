@@ -21,6 +21,8 @@ import main.GamePanel;
 import tile.Breakable;
 import tile.IT_GrassPatch;
 import tile.IT_Prop;
+import tile.Plants;
+import tile.SecretArt;
 import tile.TileManager;
 import ui.PixelUi;
 import util.ResourceCache;
@@ -40,8 +42,9 @@ final class EditorPanel {
      */
     record Item(String label, String type, String prop, String value, boolean scatter) {}
 
-    private static final int INNER = 124, PAD = 7, WIDTH = INNER + PAD * 2; // art pixels
-    private static final int TOOL_SLOT = 20, ITEM_SLOT = 26, GAP = 6, ROW_GAP = 4;
+    private static final int INNER = 150, PAD = 7, WIDTH = INNER + PAD * 2; // art pixels
+    private static final int TOOL_SLOT = 18, PER_LINE = 7, ITEM_SLOT = 26, ROW_GAP = 4;
+    static final int PER_ROW = 5, ITEM_STEP = ITEM_SLOT + 5;
     private static final int TILE = 32; // screen pixels per tile in the sheet at 1x
     private static final Color SHEET_BG = new Color(86, 112, 164);
 
@@ -49,7 +52,16 @@ final class EditorPanel {
     private final MapEditor editor;
     final PixelUi ui = new PixelUi();
 
+    final Finder finder;
+
     boolean open = true;
+    /** What the lower part of the menu shows. */
+    private enum View { TOOL, FIND, LAYERS, MAP }
+    private View view = View.TOOL;
+    private Runnable tip; // drawn last, so that nothing covers it
+    private final Map<Item, String> measures = new HashMap<>();
+    private Stamps.Stamp doomed; // asked once whether to throw it away
+    private int stampScroll;
 
     private final Map<Tool, List<Item>> items = new EnumMap<>(Tool.class);
     // Never empty once asked for. The tools that scatter things may have several, and take a random one each time.
@@ -81,6 +93,70 @@ final class EditorPanel {
     EditorPanel(GamePanel gp, MapEditor editor) {
         this.gp = gp;
         this.editor = editor;
+        this.finder = new Finder(gp, editor, this);
+    }
+
+    // ── Finding ──────────────────────────────────────────────────────────────
+
+    /** From finding back to what belongs to the tool. False if it was not finding. The layers stay until they are not wanted. */
+    boolean showTool() {
+        finder.stop();
+        if (view == View.MAP) editor.mapWindow.dayAgain();
+        if (view != View.FIND && view != View.MAP) return false;
+        view = View.TOOL;
+        return true;
+    }
+
+    void find() {
+        if (view == View.FIND) {
+            showTool();
+            return;
+        }
+        open = true;
+        view = View.FIND;
+        finder.start();
+    }
+
+    void toggleMap() {
+        if (view == View.MAP && open) {
+            showTool();
+            return;
+        }
+        finder.stop();
+        view = View.MAP;
+        open = true;
+    }
+
+    void toggleLayers() {
+        finder.stop();
+        view = view == View.LAYERS && open ? View.TOOL : View.LAYERS;
+        open = true;
+    }
+
+    List<Item> itemsOf(Tool t) { return t == Tool.PATH || t == Tool.CLIFF || !items.containsKey(t) ? List.of() : items.get(t); }
+
+    Item itemNamed(String type, String value) {
+        for (Tool t : Tool.values()) for (Item it : itemsOf(t)) if (it.type().equals(type) && it.value().equals(value)) return it;
+        return null;
+    }
+
+    /** Found: go on with this one and its tool. */
+    void take(Item it) {
+        Tool t = selectItem(it.type(), it.value());
+        if (t != null) editor.setTool(t);
+        reveal = true;
+    }
+
+    void takeSheet(int index) {
+        editor.setTool(editor.tool == Tool.BUCKET ? Tool.BUCKET : Tool.BRUSH);
+        mix.clear();
+        showSheet(index);
+    }
+
+    /** The middle button on a small picture. */
+    void star(int x, int y) {
+        Item it = itemAt(x, y);
+        if (it != null && !isPlain(it)) finder.toggleFavourite(it);
     }
 
     // ── What can be placed ───────────────────────────────────────────────────
@@ -88,15 +164,20 @@ final class EditorPanel {
     /** Rebuild the object lists, picking up PNGs added to the Patches folder since last time. */
     void refreshItems(List<Terrain.Ground> grounds) {
         List<Item> plants = new ArrayList<>();
-        plants.add(new Item("grass", "IT_GrassPatch", null, "default", true));
-        plants.add(new Item("blades", "IT_Grass", null, "", false));
-        File patches = new File(ResourceCache.getDevSourceDir(), IT_GrassPatch.PATCH_DIR);
+        plants.add(new Item("Old grass", "IT_GrassPatch", null, "default", true));
+        String here = SecretArt.placeOf(gp);
+        for (boolean at : new boolean[] { true, false }) for (Plants.Kind k : Plants.all().values()) { // those of this place first
+            if (k.growsIn(here) != at || "default".equals(k.id())) continue;
+            plants.add("blades".equals(k.id()) ? new Item(k.name(), "IT_Grass", null, "", false)
+                : new Item(k.name(), "IT_GrassPatch", "variant", k.id(), k.nature() != Plants.Nature.TALL && k.nature() != Plants.Nature.LILY));
+        }
+        File patches = new File(ResourceCache.getDevSourceDir(), Plants.FOLDER);
         File[] pngs = patches.listFiles((d, n) -> n.toLowerCase().endsWith(".png"));
         if (pngs != null) {
             Arrays.sort(pngs);
             for (File f : pngs) {
                 String name = f.getName().substring(0, f.getName().length() - 4);
-                plants.add(new Item(name, "IT_GrassPatch", "variant", name, true));
+                if (!Plants.all().containsKey(name)) plants.add(new Item(name.replace('_', ' '), "IT_GrassPatch", "variant", name, true));
             }
         }
         List<Item> trees = new ArrayList<>();
@@ -121,6 +202,7 @@ final class EditorPanel {
             paths.add(new Item(grounds.get(i).name(), "Ground", String.valueOf(grounds.get(i).fullTile()), String.valueOf(i), false));
         }
         items.put(Tool.PATH, paths);
+        items.put(Tool.CLIFF, editor.cliff.looks());
         portraits.clear();
         editor.onGroundChanged();
     }
@@ -128,6 +210,7 @@ final class EditorPanel {
     /** Forget tileset positions that belong to the previous map. */
     void onMapChanged() {
         chosen.remove(Tool.PATH);
+        chosen.remove(Tool.CLIFF);
         mix.clear();
         showSheet(0);
         choosingSheet = false;
@@ -182,6 +265,7 @@ final class EditorPanel {
             list.add(it);
         }
         if (editor.tool == Tool.PATH) editor.onGroundChanged();
+        if (editor.tool == Tool.CLIFF) editor.cliff.onLookChanged();
     }
 
     private static boolean addKey() { return MapEditor.shiftDown() || MapEditor.ctrlDown(); }
@@ -315,7 +399,11 @@ final class EditorPanel {
         panning = overSheet(x, y);
         slid = false;
         Item it = panning ? null : itemAt(x, y);
-        if (it != null) choose(it, true);
+        if (it != null && view == View.TOOL) choose(it, true);
+        if (!panning && it == null && editor.tool == Tool.SELECT && stampHere != null && tip != null) {
+            if (doomed == stampHere) editor.stamps.remove(stampHere);
+            doomed = doomed == stampHere ? null : stampHere;
+        }
         panX = x;
         panY = y;
     }
@@ -375,10 +463,12 @@ final class EditorPanel {
     void draw(GdxRenderer g2) {
         ui.begin(g2, gp.screenWidth, gp.screenHeight, gp.mouseH.gameX, gp.mouseH.gameY);
         int mx = gp.mouseH.gameX, my = gp.mouseH.gameY;
-        boolean overList = overSheet(mx, my) || editor.tool.placesObjects() && itemAt(mx, my) != null;
+        boolean overList = overSheet(mx, my) || view == View.TOOL && editor.tool.placesObjects() && itemAt(mx, my) != null;
         cols = 0;
         shown.clear();
+        tip = null;
         madePortrait = false;
+        stampHere = null;
         editor.labelMarkers();
         drawZoom();
         if (editor.onErrand()) {
@@ -389,11 +479,14 @@ final class EditorPanel {
         }
         drawHints(overList);
         if (open) drawMenu(g2); else drawToolbar();
-        if (editor.isTyping()) drawWriting();
+        if (tip != null) tip.run();
+        if (editor.isWriting()) drawWriting();
+        if (editor.helpOpen) drawKeys();
         ui.end();
     }
 
     private void drawMenu(GdxRenderer g2) {
+        editor.stamps.paintPicture(g2);
         int px = ui.w - WIDTH - 5, py = 5, ph = ui.h - 10, x = px + PAD, bottom = py + ph - PAD;
         ui.hot(px, py, WIDTH, ph, null, null); // the menu never lets a click through to the map
         ui.box(px, py, WIDTH, ph, PixelUi.PANEL_LO, PixelUi.EDGE);
@@ -401,25 +494,51 @@ final class EditorPanel {
 
         int y = py + PAD;
         int small = 18;
-        ui.textButton("Save", x, y, 32, small, editor.isDirty() ? PixelUi.GOLD : PixelUi.EDGE, editor::save);
-        int bx = x + INNER - small * 4 - 3;
-        ui.iconButton("undo", bx, y, small, false, editor::undo);
-        ui.iconButton("redo", bx + small + 1, y, small, false, editor::redo);
-        ui.iconButton("grid", bx + (small + 1) * 2, y, small, editor.showGrid, () -> editor.showGrid = !editor.showGrid);
-        ui.iconButton("light", bx + (small + 1) * 3, y, small, editor.fullBright, () -> editor.fullBright = !editor.fullBright);
+        ui.textButton("Save", x, y, 34, small, editor.isDirty() ? PixelUi.GOLD : PixelUi.EDGE, editor::save);
+        if (ui.hover(x, y, 34, small)) tip("Save  Ctrl+S", editor.isDirty() ? null : "Nothing has changed.", y);
+        topButton(0, "undo", "Undo  Ctrl+Z", x, y, false, editor::undo);
+        topButton(1, "redo", "Redo  Ctrl+Y", x, y, false, editor::redo);
+        topButton(2, "grid", "Grid  G", x, y, editor.showGrid, () -> editor.showGrid = !editor.showGrid);
+        topButton(3, "light", "Full light  L", x, y, editor.fullBright, () -> editor.fullBright = !editor.fullBright);
+        topButton(4, "find", "Find  F", x, y, view == View.FIND, this::find);
+        topButton(5, "layers", "Layers  Y", x, y, view == View.LAYERS, this::toggleLayers);
         y += small + 4;
-
-        Tool named = editor.tool;
-        for (Tool t : Tool.values()) {
-            int tx = x + (t.ordinal() % 5) * (TOOL_SLOT + GAP), ty = y + (t.ordinal() / 5) * (TOOL_SLOT + ROW_GAP);
-            ui.slot(tx, ty, TOOL_SLOT, t == editor.tool, () -> editor.setTool(t));
-            ui.icon(t.icon, tx + 2, ty + 2);
-            if (ui.hover(tx, ty, TOOL_SLOT, TOOL_SLOT)) named = t;
+        if (view == View.MAP) {
+            int size = TOOL_SLOT;
+            ui.slot(x + INNER - size, y, size, true, this::showTool);
+            ui.icon("map", x + INNER - size + 1, y + 1);
+            if (ui.hover(x + INNER - size, y, size, size)) tip("Back to the tools  O", null, y);
+            editor.mapWindow.draw(this, x, y, INNER, INNER - size - 3, size, bottom);
+            closeButton(px, py);
+            return;
         }
-        y += (TOOL_SLOT + ROW_GAP) * ((Tool.values().length + 4) / 5) + 1;
 
-        ui.textCentered(named.job, x, y, INNER, PixelUi.TEXT);
-        y += 12;
+        for (int row = 0; row < Tool.ROWS.length; row++) {
+            ui.text(Tool.ROW_NAMES[row], x - 2, y + 7, PixelUi.DIM);
+            for (int i = 0; i < Tool.ROWS[row].length; i++) {
+                Tool t = Tool.ROWS[row][i];
+                int tx = x + INNER - (PER_LINE - i) * TOOL_SLOT;
+                ui.slot(tx, y, TOOL_SLOT, t == editor.tool, () -> editor.setTool(t));
+                ui.icon(t.icon, tx + 1, y + 1);
+                if (ui.hover(tx, y, TOOL_SLOT, TOOL_SLOT)) tip(t.title + "  " + t.key, t.about, y);
+            }
+            y += TOOL_SLOT + 1;
+        }
+        int mx = x + INNER - (PER_LINE - Tool.ROWS[Tool.ROWS.length - 1].length) * TOOL_SLOT, my = y - TOOL_SLOT - 1; // after the last tool
+        ui.slot(mx, my, TOOL_SLOT, false, this::toggleMap);
+        ui.icon("map", mx + 1, my + 1);
+        if (ui.hover(mx, my, TOOL_SLOT, TOOL_SLOT)) tip("Map  O", "Its light, weather and music. All maps, and new ones.", my);
+        y += 4;
+        if (view == View.FIND) {
+            finder.draw(g2, x, y, INNER, bottom);
+            closeButton(px, py);
+            return;
+        }
+        if (view == View.LAYERS) {
+            editor.layers.draw(this, x, y, INNER, bottom);
+            closeButton(px, py);
+            return;
+        }
 
         // The picture of what is being placed sits next to the settings, at its size in the game.
         int settingsW = INNER;
@@ -431,23 +550,190 @@ final class EditorPanel {
         int rowsUsed = 0;
         for (MapEditor.Setting s : editor.settings()) {
             ui.stepper(s.label(), s.value(), x, y + rowsUsed * 15, settingsW,
-                editor.tool.placesObjects() ? 25 : 32, s.step());
+                editor.tool.placesObjects() ? 25 : editor.tool == Tool.CLIFF ? 38 : 32, s.step());
             rowsUsed++;
         }
         y += editor.tool.placesObjects() ? 47 : rowsUsed * 15 + 1;
 
         if (editor.tool.placesSingles()) y = drawSelected(x, y);
 
-        if (editor.tool.paintsTiles()) drawTilePicker(g2, x, y, bottom);
-        else if (editor.tool == Tool.PATH && items.get(Tool.PATH).isEmpty()) drawHelp(x, y + 2);
-        else if (editor.tool.placesObjects() || editor.tool.placesSingles() || editor.tool == Tool.PATH) drawItemPicker(g2, x, y, bottom);
+        if (editor.tool == Tool.SELECT) drawSelection(g2, x, y + 1, bottom);
+        else if (editor.tool == Tool.NATURE) drawNature(x, y + 4);
+        else if (editor.tool.paintsTiles()) drawTilePicker(g2, x, y, bottom);
+        else if ((editor.tool == Tool.PATH || editor.tool == Tool.CLIFF) && items.get(editor.tool).isEmpty()) drawHelp(x, y + 2);
+        else if (editor.tool.placesObjects() || editor.tool.placesSingles() || editor.tool == Tool.PATH || editor.tool == Tool.CLIFF) drawItemPicker(g2, x, y, bottom);
         else drawHelp(x, y + 2);
+        closeButton(px, py);
+    }
 
-        // Close button, hanging off the corner.
+    private void topButton(int i, String icon, String name, int x, int y, boolean lit, Runnable click) {
+        int size = 18, bx = x + INNER - (6 - i) * (size + 1) + 1;
+        ui.iconButton(icon, bx, y, size, lit, click);
+        if (ui.hover(bx, y, size, size)) tip(name, null, y);
+    }
+
+    /** Hangs off the corner. */
+    private void closeButton(int px, int py) {
         int cx = px + WIDTH - 12, cy = py - 4;
         ui.box(cx, cy, 16, 16, ui.hover(cx, cy, 16, 16) ? new Color(255, 110, 100) : new Color(206, 50, 60), Color.WHITE);
         ui.icon("close", cx, cy);
         ui.hot(cx, cy, 16, 16, () -> open = false, null);
+    }
+
+    /** A few words beside the menu about what the mouse is on. */
+    void tip(String title, String about, int y) {
+        tip = () -> {
+            List<String> lines = about == null ? List.of() : ui.wrap(about, 130);
+            int w = ui.textWidth(title);
+            for (String l : lines) w = Math.max(w, ui.textWidth(l));
+            w += 13;
+            int h = 16 + lines.size() * 11, x = ui.w - WIDTH - 9 - w, top = clamp(y, 4, ui.h - h - 4);
+            ui.box(x, top, w, h, PixelUi.BUTTON, PixelUi.EDGE);
+            ui.text(title, x + 6, top + 5, PixelUi.GOLD);
+            for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 6, top + 16 + i * 11, PixelUi.TEXT);
+        };
+    }
+
+    /** The same with a big picture: a thing before it is chosen. */
+    private void show(GdxRenderer g2, Item it, int y) {
+        String size = measure(it);
+        tip = () -> {
+            int pic = 72, w = Math.max(pic + 10, Math.max(ui.textWidth(it.label()), ui.textWidth(size)) + 12), h = pic + 32;
+            int x = ui.w - WIDTH - 9 - w, top = clamp(y - h / 2 + 13, 4, ui.h - h - 4);
+            ui.box(x, top, w, h, PixelUi.BUTTON, PixelUi.EDGE);
+            ui.box(x + (w - pic) / 2, top + 5, pic, pic, PixelUi.SLOT, PixelUi.EDGE);
+            drawItem(g2, it, (x + (w - pic) / 2) * ui.p, (top + 5) * ui.p, pic * ui.p, ui.p, 4f);
+            ui.textCentered(it.label(), x, top + pic + 9, w, PixelUi.GOLD);
+            ui.textCentered(size, x, top + pic + 20, w, PixelUi.DIM);
+        };
+    }
+
+    /** How many tiles wide and high it is in the game. */
+    private String measure(Item it) {
+        if (measures.containsKey(it) || isPlain(it) || Things.groupOf(it.type()).equals("Events")) return measures.getOrDefault(it, "");
+        String out = "";
+        try {
+            Entity e = gp.mapObjectLoader.buildEntity(Things.groupOf(it.type()), TmxPatcher.parse(Things.block(it, 0, 0, 0, 0, false)));
+            gfx.geom.Rect r = e == null ? null : e.artBounds();
+            if (r != null) out = tiles(r.width) + " x " + tiles(r.height) + " tiles";
+            if (out.equals("1 x 1 tiles")) out = "1 tile";
+        } catch (java.io.IOException | RuntimeException e) {
+            System.out.println("[MapEditor] no size for " + it.label() + ": " + e);
+        }
+        measures.put(it, out);
+        return out;
+    }
+
+    private String tiles(int pixels) {
+        int half = Math.max(1, Math.round(pixels * 2f / gp.tileSize));
+        return half % 2 == 0 ? "" + half / 2 : half / 2 + ".5";
+    }
+
+    // ── Selecting ────────────────────────────────────────────────────────────
+
+    private void drawSelection(GdxRenderer g2, int x, int y, int bottom) {
+        Selection s = editor.selection;
+        int w = 48;
+        ui.textButton("Tiles", x, y, w, 14, s.tiles ? PixelUi.GOLD : PixelUi.EDGE, () -> s.tiles = !s.tiles);
+        ui.textButton("Things", x + 51, y, w, 14, s.things ? PixelUi.GOLD : PixelUi.EDGE, () -> s.things = !s.things);
+        ui.textButton("Walls", x + 102, y, w, 14, s.walls ? PixelUi.GOLD : PixelUi.EDGE, () -> s.walls = !s.walls);
+        if (ui.hover(x, y, INNER, 14)) tip("What the box takes", null, y);
+        y += 18;
+        String says = s.says();
+        ui.textCentered(ui.fit(says == null ? "Drag a box on the map" : says, INNER), x, y, INNER, says == null ? PixelUi.DIM : PixelUi.TEXT);
+        y += 12;
+        String[][] buttons = { { "Copy", "Ctrl+C" }, { "Cut", "Ctrl+X" }, { "Paste", "Ctrl+V" }, { "Turn", "X" }, { "Delete", "Del" }, { "Keep", "As a stamp, for all maps" } };
+        Runnable[] does = { s::copyBox, s::cut, s::paste, s::turn, s::delete, editor::keepStamp };
+        for (int i = 0; i < 6; i++) {
+            int bx = x + i % 3 * 51, by = y + i / 3 * 16;
+            boolean can = i == 2 ? s.canPaste() : s.hasBox() || s.isPasting() && (i == 3 || i == 5);
+            ui.textButton(buttons[i][0], bx, by, w, 14, can ? PixelUi.EDGE : PixelUi.PANEL_LO, does[i]);
+            if (ui.hover(bx, by, w, 14)) tip(buttons[i][0] + "  " + buttons[i][1], null, by);
+        }
+        y += 35;
+        drawStamps(x, y, bottom);
+    }
+
+    private void drawStamps(int x, int y, int bottom) {
+        List<Stamps.Stamp> all = editor.stamps.all();
+        ui.text("Stamps", x, y, PixelUi.GOLD);
+        y += 11;
+        if (all.isEmpty()) {
+            ui.text("\"Keep\" makes the first one.", x, y, PixelUi.DIM);
+            return;
+        }
+        int pitch = ITEM_SLOT + ROW_GAP, visible = Math.max(1, (bottom - y + ROW_GAP) / pitch), total = (all.size() + PER_ROW - 1) / PER_ROW;
+        stampScroll = clamp(stampScroll, 0, Math.max(0, total - visible));
+        ui.hot(x, y, INNER, bottom - y, null, dir -> stampScroll += dir);
+        boolean sure = false;
+        for (int i = stampScroll * PER_ROW; i < Math.min(all.size(), (stampScroll + visible) * PER_ROW); i++) {
+            Stamps.Stamp s = all.get(i);
+            int sx = x + i % PER_ROW * ITEM_STEP, sy = y + (i / PER_ROW - stampScroll) * pitch;
+            ui.slot(sx, sy, ITEM_SLOT, false, () -> {
+                Clip c = editor.stamps.clip(s);
+                if (c != null) editor.selection.hang(c);
+            });
+            picture(s, sx + 2, sy + 2, ITEM_SLOT - 4);
+            if (!ui.hover(sx, sy, ITEM_SLOT, ITEM_SLOT)) continue;
+            stampHere = s;
+            sure = doomed == s;
+            boolean ask = sure;
+            tip = () -> {
+                int pic = 72, w = Math.max(pic + 10, Math.max(ui.textWidth(s.name), ui.textWidth("Right click: throw away")) + 12), h = pic + 32;
+                int bx = ui.w - WIDTH - 9 - w, top = clamp(sy - h / 2 + 13, 4, ui.h - h - 4);
+                ui.box(bx, top, w, h, PixelUi.BUTTON, PixelUi.EDGE);
+                ui.box(bx + (w - pic) / 2, top + 5, pic, pic, PixelUi.SLOT, PixelUi.EDGE);
+                picture(s, bx + (w - pic) / 2 + 4, top + 9, pic - 8);
+                ui.textCentered(s.name, bx, top + pic + 9, w, PixelUi.GOLD);
+                ui.textCentered(ask ? "Again: throw it away" : "Right click: throw away", bx, top + pic + 20, w, ask ? PixelUi.RED : PixelUi.DIM);
+            };
+        }
+        if (!sure) doomed = null;
+        if (total > visible) scrollbar(x + INNER + 1, y, bottom - y, stampScroll, visible, total);
+    }
+
+    private Stamps.Stamp stampHere; // under the mouse
+
+    private void picture(Stamps.Stamp s, int x, int y, int box) {
+        Sprite pic = editor.stamps.picture(s);
+        if (pic == null) return;
+        int room = box * ui.p;
+        float k = 4f;
+        while (k > 0.13f && Math.max(pic.getWidth(), pic.getHeight()) * k > room) k /= 2f;
+        int w = Math.round(pic.getWidth() * k), h = Math.round(pic.getHeight() * k);
+        ui.pixels(pic, x * ui.p + (room - w) / 2, y * ui.p + (room - h) / 2, w, h);
+    }
+
+    // ── All keys ─────────────────────────────────────────────────────────────
+
+    private void drawKeys() {
+        int w = Math.min(400, ui.w - 16), h = 240, x = (ui.w - w) / 2, y = (ui.h - h) / 2, half = w / 2;
+        ui.box(x, y, w, h, PixelUi.PANEL_LO, PixelUi.GOLD);
+        ui.textCentered("All keys", x, y + 7, w, PixelUi.GOLD);
+        int ry = y + 20;
+        for (int r = 0; r < Tool.ROWS.length; r++) {
+            ui.text(Tool.ROW_NAMES[r], x + 10, ry, PixelUi.DIM);
+            ry += 10;
+            for (Tool t : Tool.ROWS[r]) {
+                keyRow("" + t.key, t.title, x + 10, ry);
+                ry += 10;
+            }
+            ry += 1;
+        }
+        String[][] keys = { { "W A S D", "Move" }, { "Wheel", "Size, or zoom with Ctrl" }, { "Shift", "Free place. Wheel: cliff height" }, { "Enter", "Keep a line, Esc drops it" }, { "Tab", "Hide the menu" },
+            { "F  Y", "Find, layers" }, { "T", "See through" }, { "G  L", "Grid, full light" }, { "O", "Maps, new map, settings" }, { "F5", "Play from here" }, null,
+            { "Ctrl+C", "Copy the box" }, { "Ctrl+X", "Cut it" }, { "Ctrl+V", "Put it down" }, { "X", "Turn left to right" }, { "Del", "Delete what is in it" }, null,
+            { "Ctrl+Z Y", "Undo, redo" }, { "Ctrl+S", "Save" }, { "Ctrl+R", "Load again" }, { "Esc", "Back, close" } };
+        ry = y + 24;
+        for (String[] k : keys) {
+            if (k != null) keyRow(k[0], k[1], x + half - 20, ry);
+            ry += k == null ? 5 : 10;
+        }
+    }
+
+    private void keyRow(String key, String what, int x, int y) {
+        ui.text(key, x, y, PixelUi.GOLD);
+        ui.text(what, x + (key.length() == 1 && x < ui.w / 3 ? 16 : 50), y, PixelUi.TEXT);
     }
 
     /** The chosen person, chest or exit and what can be changed about it. Returns where the rest of the menu goes on. */
@@ -478,26 +764,28 @@ final class EditorPanel {
         List<String> lines = ui.wrap(editor.typed() + (gp.ticks() / 20 % 2 == 0 ? "_" : " "), w - 16);
         int h = Math.max(3, lines.size()) * 11 + 38, y = (ui.h - h) / 2;
         ui.box(x, y, w, h, PixelUi.BUTTON, PixelUi.GOLD);
-        ui.textCentered("What does it say?", x, y + 6, w, PixelUi.GOLD);
+        ui.textCentered(editor.question(), x, y + 6, w, PixelUi.GOLD);
         for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 8, y + 20 + i * 11, PixelUi.TEXT);
-        ui.textCentered("Enter: done   Esc: cancel   |: new page", x, y + h - 13, w, PixelUi.DIM);
+        ui.textCentered(editor.questionHint(), x, y + h - 13, w, PixelUi.DIM);
     }
 
     private void drawToolbar() {
-        Tool[] tools = Tool.values();
-        int step = TOOL_SLOT + 1, w = (tools.length + 1) * step + 11, h = TOOL_SLOT + 8;
+        int step = TOOL_SLOT + 1, w = (Tool.values().length + 1) * step + 7 + Tool.ROWS.length * 4, h = TOOL_SLOT + 8;
         int px = (ui.w - w) / 2, py = ui.h - h - 4;
         ui.hot(px, py, w, h, null, null);
         ui.box(px, py, w, h, PixelUi.PANEL, PixelUi.EDGE);
-        for (Tool t : tools) {
-            int x = px + 4 + t.ordinal() * step;
-            ui.slot(x, py + 4, TOOL_SLOT, t == editor.tool, () -> editor.setTool(t));
-            ui.icon(t.icon, x + 2, py + 6);
-            if (ui.hover(x, py + 4, TOOL_SLOT, TOOL_SLOT)) plaque(t.title + ": " + t.job, ui.w / 2, py - 17);
+        int x = px + 4;
+        for (Tool[] row : Tool.ROWS) {
+            for (Tool t : row) {
+                ui.slot(x, py + 4, TOOL_SLOT, t == editor.tool, () -> editor.setTool(t));
+                ui.icon(t.icon, x + 1, py + 5);
+                if (ui.hover(x, py + 4, TOOL_SLOT, TOOL_SLOT)) plaque(t.title + "  " + t.key, ui.w / 2, py - 17);
+                x += step;
+            }
+            x += 4;
         }
-        int x = px + 8 + tools.length * step;
         ui.slot(x, py + 4, TOOL_SLOT, false, () -> open = true);
-        ui.icon("menu", x + 2, py + 6);
+        ui.icon("menu", x + 1, py + 5);
         if (ui.hover(x, py + 4, TOOL_SLOT, TOOL_SLOT)) plaque("Open the menu (Tab)", ui.w / 2, py - 17);
     }
 
@@ -516,6 +804,13 @@ final class EditorPanel {
         ui.textButton("-", x, y, size, size, PixelUi.EDGE, () -> editor.zoomBy(-1));
         ui.textButton(editor.zoomText(), x + size + 1, y, w - size * 2 - 2, size, PixelUi.EDGE, editor::resetZoom);
         ui.textButton("+", x + w - size, y, size, size, PixelUi.EDGE, () -> editor.zoomBy(1));
+        if (!editor.onErrand()) {
+            ui.iconButton("play", x - size - 5, y, size, false, editor::playFromHere);
+            if (ui.hover(x - size - 5, y, size, size)) {
+                String play = "Play from here  F5";
+                plaque(play, x + w - (ui.textWidth(play) + 11) / 2, y + size + 2);
+            }
+        }
         if (!ui.hover(x, y, w, size)) return;
         String hint = "Ctrl + wheel, or + and -";
         plaque(hint, x + w - (ui.textWidth(hint) + 11) / 2, y + size + 2);
@@ -534,6 +829,21 @@ final class EditorPanel {
         if (overList) {
             left = "Choose this";
             right = "Choose several";
+        } else if (t == Tool.SELECT && editor.selection.isPasting()) {
+            left = "Put it here";
+            right = "Stop";
+        } else if (t == Tool.SELECT && editor.selection.hasBox()) {
+            left = "New box, or drag this one";
+        } else if (t == Tool.NATURE && editor.nature.isShowing()) {
+            left = "Keep it, or drag a new box";
+        } else if (t == Tool.NATURE) {
+            right = null;
+        } else if (t == Tool.PATH) {
+            left = editor.path.hints()[0];
+            right = editor.path.hints()[1];
+        } else if (t == Tool.CLIFF) {
+            left = editor.cliff.hints()[0];
+            right = editor.cliff.hints()[1];
         }
         int w = Math.max(ui.textWidth(left), right == null ? 0 : ui.textWidth(right)) + 23;
         if (target != null) w = Math.max(w, ui.textWidth(target) + 11);
@@ -555,11 +865,37 @@ final class EditorPanel {
         if (status != null) plaque(ui.fit(status, free - 24), free / 2, ui.h - (open ? 22 : 51));
     }
 
+    /** What can grow, and what to do with what has grown. */
+    private void drawNature(int x, int y) {
+        int i = 0;
+        for (Nature.Look l : Nature.Look.values()) {
+            int lx = x + i++ * ITEM_STEP;
+            ui.slot(lx, y, ITEM_SLOT, l == editor.nature.look, () -> editor.nature.choose(l));
+            if (ui.hover(lx, y, ITEM_SLOT, ITEM_SLOT)) tip(l.title, null, y);
+            Sprite s = Plants.icon(l.icon);
+            if (s == null) continue;
+            int k = Math.max(1, Math.min(ui.p, (ITEM_SLOT - 4) * ui.p * 2 / Math.max(s.getWidth(), s.getHeight()))), pw = s.getWidth() * k / 2, ph = s.getHeight() * k / 2;
+            ui.pixels(s, (lx + ITEM_SLOT / 2) * ui.p - pw / 2, (y + ITEM_SLOT / 2) * ui.p - ph / 2, pw, ph);
+        }
+        y += ITEM_SLOT + 4;
+        if (!editor.nature.isShowing()) {
+            ui.textCentered("Drag a box on the map", x, y + 4, INNER, PixelUi.DIM);
+            return;
+        }
+        String[][] buttons = { { "Keep", "Enter" }, { "Other", "R" }, { "Away", "Esc" } };
+        Runnable[] does = { editor.nature::keep, editor.nature::other, editor.nature::letGo };
+        for (i = 0; i < 3; i++) {
+            ui.textButton(buttons[i][0], x + i * 51, y, 48, 16, i == 0 ? PixelUi.GOLD : PixelUi.EDGE, does[i]);
+            if (ui.hover(x + i * 51, y, 48, 16)) tip(buttons[i][0] + "  " + buttons[i][1], i == 1 ? "Another one of the same sort. The wheel makes it thicker or thinner." : null, y);
+        }
+    }
+
     private void drawHelp(int x, int y) {
         String[] lines = switch (editor.tool) {
             case WALL -> new String[]{ "Drag a box where", "nobody may walk.", "Red = blocked.", "", "Shift: exact size" };
             case HAND -> new String[]{ "Grab anything and", "drag it somewhere", "else." };
             case PATH -> new String[]{ "This map has no", "terrain sets yet.", "", "Make one in Tiled:", "open a tileset and", "choose Terrain Sets." };
+            case CLIFF -> new String[]{ "This map has no", "cliff tiles.", "", "Make a new map from", "one that has them." };
             case BROOM -> new String[]{ "Drag over what", "should go away." };
             case DROPPER -> new String[]{ "Click anything on", "the map to get more", "of it.", "", "Middle click does", "this with any tool." };
             default -> new String[0];
@@ -574,15 +910,15 @@ final class EditorPanel {
         List<Item> mixed = chosen(editor.tool);
         int n = mixed.size() == 1 ? 1 : mixed.size() <= 4 ? 2 : 3, part = size / n;
         for (int i = 0; i < Math.min(mixed.size(), n * n); i++) {
-            drawItem(g2, mixed.get(i), (x + i % n * part) * ui.p, (y + i / n * part) * ui.p, part * ui.p, 0);
+            drawItem(g2, mixed.get(i), (x + i % n * part) * ui.p, (y + i / n * part) * ui.p, part * ui.p, 0, 2f);
         }
     }
 
     private void drawItemPicker(GdxRenderer g2, int x, int y, int bottom) {
         List<Item> list = items.get(editor.tool);
-        int perRow = 4, pitch = ITEM_SLOT + ROW_GAP, stepX = ITEM_SLOT + GAP;
+        int perRow = PER_ROW, pitch = ITEM_SLOT + ROW_GAP;
         List<Item> picks = chosen(editor.tool);
-        Item current = picks.get(picks.size() - 1), named = null;
+        Item current = picks.get(picks.size() - 1);
         int gridY = y + 12;
         if (bottom - gridY < ITEM_SLOT) return; // the chosen thing's settings need the room
         int visible = Math.max(1, (bottom - gridY + ROW_GAP) / pitch);
@@ -596,24 +932,50 @@ final class EditorPanel {
         ui.hot(x, gridY, INNER, bottom - gridY, null, dir -> itemScroll += dir);
 
         for (int i = itemScroll * perRow; i < Math.min(list.size(), (itemScroll + visible) * perRow); i++) {
-            int sx = x + 1 + i % perRow * stepX, sy = gridY + (i / perRow - itemScroll) * pitch;
             Item it = list.get(i);
-            ui.slot(sx, sy, ITEM_SLOT, picks.contains(it), () -> choose(it, addKey()));
-            shown.put(it, new int[]{ sx, sy });
-            drawItem(g2, it, sx * ui.p, sy * ui.p, ITEM_SLOT * ui.p, ui.p);
-            if (ui.hover(sx, sy, ITEM_SLOT, ITEM_SLOT)) named = it;
+            drawSlot(g2, it, x + i % perRow * ITEM_STEP, gridY + (i / perRow - itemScroll) * pitch, picks.contains(it), () -> choose(it, addKey()));
         }
-        String title = named != null ? named.label() : picks.size() > 1 ? picks.size() + " kinds, mixed" : current.label();
-        ui.textCentered(ui.fit(title, INNER), x, y, INNER, PixelUi.GOLD);
+        String title = picks.size() > 1 ? picks.size() + " kinds, mixed" : current.label();
+        ui.textCentered(ui.fit(title, INNER - 26), x, y, INNER, PixelUi.GOLD);
+        if (picks.size() == 1 && !isPlain(current)) {
+            int sx = x + INNER - 11;
+            boolean over = ui.hover(sx - 2, y - 2, 13, 13);
+            star(sx, y - 1, finder.isFavourite(current) ? PixelUi.GOLD : over ? PixelUi.TEXT : PixelUi.EDGE);
+            ui.hot(sx - 2, y - 2, 13, 13, () -> finder.toggleFavourite(current), null);
+            if (over) tip(finder.isFavourite(current) ? "No favourite any more" : "Favourite", "The middle button on a picture does the same.", y);
+        }
         if (total > visible) scrollbar(x + INNER + 1, gridY, bottom - gridY, itemScroll, visible, total);
     }
+
+    /** One small picture, with a big one beside the menu while the mouse is on it. */
+    void drawSlot(GdxRenderer g2, Item it, int x, int y, boolean chosen, Runnable click) {
+        ui.slot(x, y, ITEM_SLOT, chosen, click);
+        shown.put(it, new int[]{ x, y });
+        drawItem(g2, it, x * ui.p, y * ui.p, ITEM_SLOT * ui.p, ui.p, 2f);
+        if (!isPlain(it) && finder.isFavourite(it)) ui.rect(x + ITEM_SLOT - 5, y + 2, 3, 3, PixelUi.GOLD);
+        if (ui.hover(x, y, ITEM_SLOT, ITEM_SLOT)) show(g2, it, y);
+    }
+
+    private void star(int x, int y, Color c) {
+        ui.rect(x + 4, y, 1, 9, c);
+        ui.rect(x + 3, y + 2, 3, 5, c);
+        ui.rect(x, y + 3, 9, 1, c);
+        ui.rect(x + 1, y + 4, 7, 1, c);
+        ui.rect(x + 2, y + 5, 5, 2, c);
+        ui.rect(x + 1, y + 7, 2, 1, c);
+        ui.rect(x + 6, y + 7, 2, 1, c);
+        ui.rect(x + 4, y + 7, 1, 2, PixelUi.PANEL);
+    }
+
+    /** Not a thing, only what something is painted with. */
+    private static boolean isPlain(Item it) { return it.type().equals("Ground") || it.type().equals("Cliff"); }
 
     static String wayIcon(Item it) {
         return it.type().equals("SpawnPoint") ? "spot" : it.type().equals("MapTransition") ? "exit" : "door";
     }
 
-    /** Draw an item centred in a box, only ever at 2x, 1x, 1/2 or 1/4 of its art so pixels stay even. */
-    private void drawItem(GdxRenderer g2, Item it, int x, int y, int box, int border) {
+    /** Draw an item centred in a box, at most this many times its art and only ever 4x, 2x, 1x, 1/2 or 1/4, so pixels stay even. */
+    private void drawItem(GdxRenderer g2, Item it, int x, int y, int box, int border, float most) {
         int room = box - border * 4;
         if ("IT_Prop".equals(it.type())) {
             int size = IT_Prop.worldSize(gp, it.value());
@@ -632,18 +994,18 @@ final class EditorPanel {
             return;
         }
         Sprite s = switch (it.type()) {
-            case "Ground" -> {
+            case "Ground", "Cliff" -> {
                 tile.Tile t = gp.tileM.getTileByGID(Integer.parseInt(it.prop()));
                 yield t == null ? null : t.image;
             }
             case "NPC_Generic", "Monster", "Chest", "Item", "Door", "Board" -> portrait(it);
-            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note" -> portrait(it);
+            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
             case "IT_GrassPatch" -> IT_GrassPatch.spriteFor(it.value());
-            case "IT_Grass" -> ResourceCache.loadImageIfPresent("/res/Interactive/Grass_Blade1.png");
+            case "IT_Grass" -> Plants.icon("blades");
             default -> ResourceCache.loadImageIfPresent(Breakable.KINDS.get(it.value()).spritePath());
         };
         if (s == null) return;
-        float k = 2f;
+        float k = most;
         while (k > 0.25f && Math.max(s.getWidth(), s.getHeight()) * k > room + border * 2) k /= 2f;
         int w = Math.round(s.getWidth() * k), h = Math.round(s.getHeight() * k);
         g2.drawImage(s, x + (box - w) / 2, y + (box - h) / 2, w, h);
@@ -699,7 +1061,7 @@ final class EditorPanel {
         if (over) plaque(on ? "Random tiles: on" : "Random tiles: off", x - WIDTH, y);
     }
 
-    private static String pretty(String name) { return name.replace('_', ' '); }
+    static String pretty(String name) { return name.replace('_', ' '); }
 
     private void drawSheetList(int x, int y, int bottom) {
         List<TileManager.Tileset> all = gp.tileM.getTilesets();
@@ -763,7 +1125,7 @@ final class EditorPanel {
         }
     }
 
-    private void scrollbar(int x, int y, int h, int first, int visible, int total) {
+    void scrollbar(int x, int y, int h, int first, int visible, int total) {
         int bar = Math.max(6, h * visible / total);
         ui.rect(x, y, 2, h, PixelUi.PANEL_LO);
         ui.rect(x, y + (h - bar) * first / Math.max(1, total - visible), 2, bar, PixelUi.EDGE);

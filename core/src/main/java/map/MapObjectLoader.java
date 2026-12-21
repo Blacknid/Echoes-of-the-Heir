@@ -182,6 +182,21 @@ public class MapObjectLoader {
         }
     }
 
+    /** The settings of the map one is on have changed (map editor). Where one arrives and its titles stay as they are. */
+    public void changeMapProperties(Element map) {
+        MapManager m = gp.mapManager;
+        int col = m.defaultSpawnCol, row = m.defaultSpawnRow;
+        boolean newGame = m.hasNewGameSpawn;
+        applyMapProperties(map);
+        m.defaultSpawnCol = col;
+        m.defaultSpawnRow = row;
+        m.hasNewGameSpawn = newGame;
+        m.pendingDialogueTrigger = m.pendingActTitle = "";
+        gp.cloudLayer.clearAll();
+        gp.dustFogLayer.clearAll();
+        gp.fireflyLayer.clearAll();
+    }
+
     /** The map's property ambience, or null. */
     public String ambienceOf(String mapId) {
         try {
@@ -578,6 +593,8 @@ public class MapObjectLoader {
         }
         gp.eManager.settleWeather();
         gp.weather.mapLoaded();
+        gp.fallenLeaves.clear();
+        gp.stirring.clear();
 
         // weatherCycle: when false, there is no day and night
         if (!getBoolProperty(mapEl, "weatherCycle", true)) {
@@ -743,6 +760,7 @@ public class MapObjectLoader {
                 return door;
             }
             case "Board" -> { return new object.OBJ_Board(gp); }
+            case "SwordStone" -> { return new object.OBJ_SwordStone(gp, getStringProperty(obj, "sword", "heirs_oath"), getIntProperty(obj, "needs", 12)); }
             case "Note" -> {
                 object.OBJ_Note note = new object.OBJ_Note(gp, getStringProperty(obj, "look", "paper"), getStringProperty(obj, "text", "").replace("\\n", "\n"));
                 note.signal = getStringProperty(obj, "signal", "");
@@ -1229,7 +1247,7 @@ public class MapObjectLoader {
             case "IT_Pot"   -> { return new IT_Pot(gp, col, row); }
             case "IT_Grass" -> { return new IT_Grass(gp, col, row); }
             case "IT_Prop"  -> { return new IT_Prop(gp, col, row, getStringProperty(obj, "variant", "default")); }
-            case "IT_GrassPatch" -> { return new IT_GrassPatch(gp, col, row, getStringProperty(obj, "variant", "default")); }
+            case "IT_GrassPatch" -> { return tile.Plants.make(gp, col, row, getStringProperty(obj, "variant", "default")); }
             case "Breakable" -> {
                 tile.Breakable b = tile.Breakable.atPixel(gp, worldX, worldY, getStringProperty(obj, "kind", "crate_dark"));
                 b.hard = "charge".equals(getStringProperty(obj, "needs", ""));
@@ -1295,6 +1313,7 @@ public class MapObjectLoader {
         if (getBoolProperty(obj, "invisible", false)) entity.invisible = true;
         if (entity instanceof tile.interactiveTile t) t.style = getStringProperty(obj, "style", "");
         if (entity instanceof object.OBJ_Note note) note.style = getStringProperty(obj, "style", "");
+        if (entity instanceof object.OBJ_SwordStone stone) stone.style = getStringProperty(obj, "style", "");
         entity.removeOnPickup = getBoolProperty(obj, "removeOnPickup", entity.removeOnPickup);
     }
 

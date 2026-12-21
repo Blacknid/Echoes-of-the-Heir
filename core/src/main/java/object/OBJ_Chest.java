@@ -32,6 +32,7 @@ public class OBJ_Chest extends Entity {
 
         type = TYPE_OBSTACLE;
         name = "Chest";
+        verb = "Open";
         collision = true;
 
         solidArea.x      = gp.tileSize / 8;          // 8 at 64px
@@ -138,7 +139,7 @@ public class OBJ_Chest extends Entity {
             return;
         }
 
-        boolean room = loot == null || gp.player.inventory.size() < gp.player.maxInventorySize
+        boolean room = loot == null || gp.player.freeSlots() > 0
             || loot.stackable && gp.player.searchItemInInventory(loot.name) != 999;
         if (!room) { // before a key is used up for nothing
             gp.ui.addMessage("Your bag is full. Make some room first.", new Color(255, 100, 100));

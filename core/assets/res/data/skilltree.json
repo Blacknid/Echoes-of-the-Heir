@@ -25,5 +25,9 @@
   { "id": "SECOND_WIND",    "name": "Second Wind",      "description": "Revive once per area at 30% HP", "cost": 2, "col": 2, "row": 3, "requires": "THORNS" },
   { "id": "VAMPIRIC_STRIKE","name": "Vampiric Strike",  "description": "15% chance to heal 1 HP on hit", "cost": 2, "col": 3, "row": 3, "requires": "SECOND_WIND" },
   { "id": "LAST_STAND",     "name": "Last Stand",       "description": "Below 20% HP: +6 def, no knockback","cost": 3, "col": 4, "row": 3, "requires": "VAMPIRIC_STRIKE" },
-  { "id": "UNDYING_WILL",   "name": "Undying Will",     "description": "Survive lethal hit once (90s cd)","cost": 3, "col": 5, "row": 3, "requires": "LAST_STAND" }
+  { "id": "UNDYING_WILL",   "name": "Undying Will",     "description": "Survive lethal hit once (90s cd)","cost": 3, "col": 5, "row": 3, "requires": "LAST_STAND" },
+
+  { "id": "STRONG_ARM",     "name": "Strong Arm",       "description": "Thrown swords fly further and hit harder", "cost": 1, "col": 0, "row": 4, "requires": null },
+  { "id": "CALL_BACK",      "name": "Call Back",        "description": "Press throw again: your sword returns", "cost": 2, "col": 1, "row": 4, "requires": "STRONG_ARM" },
+  { "id": "QUICK_HANDS",    "name": "Quick Hands",      "description": "Catch your sword: the next hit is strong", "cost": 2, "col": 2, "row": 4, "requires": "CALL_BACK" }
 ]

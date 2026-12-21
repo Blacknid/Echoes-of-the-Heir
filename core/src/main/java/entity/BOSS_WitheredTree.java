@@ -279,6 +279,7 @@ public class BOSS_WitheredTree extends Entity {
 
         // Dramatic screen shake
         gp.screenShake.shakeHeavy();
+        gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 7);
         gp.triggerHitstop(8);
         gp.playSE(SFX.HIT_HEAVY, 1.5f, 0.65f);
 
@@ -545,6 +546,7 @@ public class BOSS_WitheredTree extends Entity {
             defaultSpeed = speed;
             invincibleDuration = 8;
             gp.screenShake.shakeHeavy();
+            gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 7);
             gp.playSE(SFX.HIT_HEAVY, 1.5f, 0.6f);
             for (int i = 0; i < 30; i++) {
                 Particle ep = gp.particlePool.get();
@@ -777,6 +779,7 @@ public class BOSS_WitheredTree extends Entity {
         // Impact frame
         if (stompTimer == 1) {
             gp.screenShake.shakeHeavy();
+            gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 6);
             gp.triggerHitstop(5);
             gp.playSE(SFX.HIT_HEAVY, 1.6f, 0.6f);
             attackFrameIndex = ATTACK_HIT_FRAME;
@@ -992,6 +995,7 @@ public class BOSS_WitheredTree extends Entity {
         if (thornRingTimer == THORN_RING_WINDUP && !thornRingFired) {
             thornRingFired = true;
             gp.screenShake.shakeMedium();
+            gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 5);
             gp.triggerHitstop(4);
             spawnSwingParticle();
 

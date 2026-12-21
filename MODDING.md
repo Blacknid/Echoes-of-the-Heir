@@ -88,6 +88,9 @@ swinging) in percent; `piercing` (heavy hits ignore armour), `staggers` (every h
 each `true` or left out. The weapon's picture is 32x32 and points to the upper right.
 `dashAttack` is what an attack out of a dash does: `cut` (through everybody, the usual one), `stab` (two quick stabs),
 `slam` (a jump that hits all around), `fire` (leaves burning ground) or `shadowStep` (appears behind the nearest monster).
+`throw` is how it flies when it is thrown: `light` (short), `fast`, `pierce` (ignores armour), `heavy` (slow, shakes the ground,
+breaks cracked walls), `fire` (leaves burning ground), `through` (through all monsters), `far` (furthest, stops attacks) or
+`oath` (through all monsters, and comes back when called without the skill).
 
 #### People
 
@@ -101,7 +104,8 @@ dialogue shows the NPC's own picture. The marks over their heads follow from the
 
 `chat` is small talk: `"chat": [{"say": ["First box.", "Second box."], "after": "a_quest"}, ...]`. It is said when there is nothing
 about a quest to say, first what was not heard yet. Every entry can have conditions: `after`, `during` and `before` (a quest),
-`boss` (that one is beaten), `memory` (the player has it), `time` (`night`) and `weather` (`rain`).
+`boss` (that one is beaten), `memory` (the player has it), `time` (`night`), `weather` (`rain`)
+and `stone` (`there` or `taken`: the sword in the stone; nothing is said while no map has one).
 
 A shop can open later, with `"afterQuest": "a_quest"` inside `shop`. An item in it can have `"needs": "iron_ore:3, ink_heart:2"`:
 materials that are paid besides the coins. Such a thing can be made once.
@@ -360,24 +364,111 @@ These wait for a mark in their property `after` (without it they are there from 
 |---|---|
 | `SpawnZone` | its monsters come. `ink` = true lets them crawl out of puddles. A zone with `after` = `gallery_wrong` sends one monster for every mistake in the puzzle `gallery` |
 | `IT_Gate` | it opens. With `startsOpen` = true it is open at first, and shut only during the fight with that signal |
-| `IT_Bridge` | planks come out over its whole box, and one can walk on them |
+| `IT_Bridge` | planks come out over its whole box, and one can walk on them. From hill to hill it is a high bridge by itself: see below |
 | `Chest` | it appears. It stays empty for good once it was opened |
 | `IT_InkWall` | one tile of living ink in the way; it melts |
 | `Lighting` | it begins to shine. With `near` = 5 only while the player is within 5 tiles |
 | `ThoughtTrigger` | it can be heard. `voice` = true makes it the voice of somebody else |
 | `KeyHint` | it can be seen |
 
+**High bridges.** A bridge is high if there is a wall below it at both ends (the edges of two hills, up to one tile behind an end) and ground to walk on between them. Nothing has to be set. Who comes over an end is on it; who comes from the ground between is below it, behind the planks, and cannot get up there. The ropes hold everybody, but the hero jumps down if they keep walking against one (not on the upper side). Those on it and those below cannot hit, push or talk to each other. All other bridges, for example over water, are flat.
+
 `GreyZone` takes the colour out of a place `until` its mark is raised (not with graphics on Low).
+
+### The map editor
+
+Ctrl+E opens it (with the debug keys on, Ctrl+D). F1 shows all keys; the mouse on a tool shows its name, its key and what it does.
+
+- **Select** (B): drag a box, then copy (Ctrl+C), cut (Ctrl+X), put down (Ctrl+V, then click), turn left to right (X) or delete (Del). Drag the box to move what is in it. "Layer: No ground" leaves the floor where it is; "All" takes it too. Each of these is one step for Ctrl+Z.
+- **Stamps**: "Keep" gives the chosen part a name, for all maps. They are files in `tools/stamps/` (one `.json` and one `.png` each) and are not part of the game. Another map leaves out tiles whose tileset it does not have, and says how many.
+- A copied puzzle (with what sends the signal and what waits for it) gets a signal of its own, unless a quest waits for exactly that one. A copied arrival spot gets a new name.
+- **Find** (F): a word finds people, monsters, items, props and tilesets. With no word it shows what was used last and the favourites (the star beside a name, or the middle button on a picture; kept in `tools/stamps/favourites.json`).
+- **Layers** (Y): eye = hide, lock = nothing changes there, square = only this one. A click on the name works on that layer. **See through** (T) makes roofs and trees near the mouse thin. None of this is saved.
+- **Path** (P): *Width* is 1 to 12 tiles as you see it on the map (also with the wheel). What a click would paint shows at the mouse. *Draw* is Free, or Line and Curve: click point after point, Enter or a second click on the last point keeps the path, Backspace or the right button takes the last point back, Esc throws it away. With Shift a line goes only level, upright or diagonal. *Do* paints or erases.
+- **Cliffs** (H): hills, rooms and long walls with a height; the editor finds the tile for each place and blocks the edges by itself. See "Cliffs" below.
+- **Nature** (R): choose Meadow, Forest, Shore, Cave floor or Flowers and drag a box. You see plants, trees and rocks before anything is changed: R shows another version, the wheel makes it thicker or thinner, Enter or a click keeps it, Esc throws it away. It keeps off roads, water, walls, doors and all you placed, and never closes a way. "Path" adds a small winding path, on maps that have a path ground; "Old" clears the plants that were there.
+- **Map** (O): *This map* sets its title, music, sounds, weather, light, air and so on; you see it at once, Ctrl+Z takes it back and Ctrl+S saves it. *Open* goes to another map. *New* makes one: an empty copy of a map with that look, so it has the same tilesets, layers and path grounds. The file is in `res/maps`, named after the map, and never replaces one that is there.
+- **Play from here** (F5, or the green arrow): the hero stands at the mouse and the game runs, with map changes that are not saved yet too. F5 again goes back, and everything is as before: health, bag, gold, quests, monsters, what was broken. Nothing is saved meanwhile. Exits work once the map is saved.
+
+### Cliffs
+
+*Draw* says what you make, *Height* (also Shift and the wheel) how many tiles the wall is high, *Width* (the wheel) how wide the brush is. You see it at the mouse before the click.
+
+- **Hill**: paint the top. **Room**: paint the floor, the rock grows around it; *Around* is only the wall, or all rock. **Long wall**: click point after point, Enter keeps it. The right button cuts something off.
+- **Stairs**: click on a wall. Steps or vines, 2, 4 or 6 wide. They need a straight edge that is one tile wider on both sides. The caves have no tiles for them.
+- A click on a cliff chooses it: the settings and the kind of rock then change this one. Painting from its edge makes it bigger. Esc lets go, and the next one is new. Painting from the middle of a hill puts a new hill on top of it.
+- *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment.
+- Where there is no tile for a form (a ridge one tile wide), the form gets a little bigger.
+
+The tiles are in two layers of their own, `Cliffs_under` and `Cliffs`; your other walls are never changed, and a tile of a cliff that you change by hand stays as you made it. What the editor knows about the cliffs is in `res/maps/<map>.cliffs`, beside the map: keep the two together. Without that file the cliffs stay on the map as normal tiles, but the tool cannot change them and nobody can jump off them.
+
+The kinds of rock are in `res/data/cliffs.json`. A map can use those whose `sheet` is one of its tilesets. All places are `column,row` in the sheet, counted from 0; more than one place = one of them by chance.
+
+| Name | Tile |
+|---|---|
+| `c` | the ground on top |
+| `nw n ne w e sw s se` | the edge of the top; `s` is the one above the wall |
+| `iNW iNE iSW iSE` | the top where only this corner is missing |
+| `d1 d2` | both corners are missing: NW and SE, or NE and SW |
+| `faceL face faceR` | the wall, repeated for the height (`faceL2 face2 faceR2`: every second row) |
+| `footL foot footR` | its lowest row (`baseL base baseR`: the row above, if it is another one) |
+| `wf ef swf sef` | `w e sw se` with a wall beside it; with one more `f` at the end: with the foot of a wall beside it |
+| `faceW faceE` | the wall where a part that comes forward stands beside it |
+
+`foot` is how far down the lowest row blocks, in pixels of 32. `max` is the greatest height. `shaded: true` means that the sheet has a shadow of its own. `fill: true` lays the ground `c` on the top as well. `stairs` has a `name` and the pairs of tiles `top`, `mid` (`mid2`), `foot` and `below`, and its own `sheet` if they are in another one.
+
+### Plants
+
+`res/data/plants.json` lists them, the pictures are `res/Interactive/Patches/<id>.png`: the looks side by side in cells of the same size, drawn in blocks of
+2x2 pixels like the tilesets, the foot in the middle of the lowest row. A picture without a line in the file is a simple tuft that moves as one leaf.
+
+**Leaves.** To let the leaves move by themselves, make the picture higher: the first row of cells is the whole plant, and below it comes one row for each
+leaf, from back to front, each leaf at the same place in its cell as in the whole plant. Then write how many rows there are in `leaves`. Every leaf bends
+above the foot, in its own rhythm; the foot itself stands still. Let them overlap by two or three dots, so that no holes open. Of `soft`, `glow` and `bush` plants the first leaf is the one behind
+all others: it moves less, and that of a bush not at all. Flowers can have `heads`: the last rows are then the heads, in the order of their stems, and
+follow them a moment later. `reeds.png` and `flower_red.png` are good examples.
+
+**Leaf piles and lily pads.** A pile is laid leaf by leaf in its `color`; its picture is only for the menu of the editor. The picture of a lily pad has a column for each
+of its `looks` and six rows: one round of rocking on the water. Every tree that has leaves also has some on the ground below it, in its own colour.
+
+The game draws the shadow below the lowest leaves, and a few blades of the lawn (or crumbs of earth) in front of the foot, in the colour of the tile below.
+So leave both out of the picture.
+
+People are drawn before or behind a plant by where the lowest dots of its picture are, so leave no loose dots below the foot.
+
+| Field | Meaning |
+|---|---|
+| `id`, `name` | its picture and what maps call it; the name in the editor |
+| `places` | `village`, `woods`, `lake`, `cave`: where the editor and the Nature tool offer it |
+| `kind` | `soft`, `flower`, `mushroom`, `bush` (nobody walks through), `tall` (monsters see you later in it), `glow` (lights up when somebody is near), `seeds` (the wind takes them; the last look is the bare one), `puff` (dust), `leaves` (a pile of leaves on the ground), `lily` (lily pads, only on water) |
+| `looks` | how many pictures are side by side; each plant on the map takes one |
+| `leaves`, `heads` | rows with single leaves below the whole plant, and how many of them are heads; 0 is usual |
+| `hits`, `solid` | blows it takes; for a bush how wide it blocks the way, for each look, in dots |
+| `sway` | how much it leans in the wind, 1 is usual |
+| `stiff` | how quickly it springs back, 1 is light grass; heavy things have less, and without it, it goes by the `kind` |
+| `light` | the colour of a `glow` |
+| `color` | the colour of `leaves` |
+| `big` | `true` for a large pile, and for lily pads that a frog may sit on |
+| `sound` | what one hears of somebody who walks into it: `grass`, `bush`, `reeds`, `leaves` or `none`; without it, it goes by the `kind` |
+| `fruit` | chance in percent for a fruit |
+| `item`, `itemChance` | an item that may be in it |
+
+`coin`, `heart` and `critter` at the top are chances in percent for every plant. Cut plants grow again when the player comes back to the map.
+Until then short stubs stay in the ground, in the colours of the leaves (a bush leaves twigs); the game makes them by itself. Where people walk often, plants lie flat:
+about three times over the same place is enough, and after a good minute they stand again. Bushes and mushrooms do not. High grass that lies flat hides nobody.
+One that gave something stays empty for ten minutes. In multiplayer they drop nothing. A map holds 4000 plants, trees and crates.
 
 ### Puzzles and secrets in the map editor
 
-Ctrl+E opens the editor (with the debug keys on, Ctrl+D). The tool **Secrets** places all of this without Tiled. The "Signal" in the
+The tool **Secrets** (Q) places all of this without Tiled. The "Signal" in the
 menu is the mark: give the same number to what sends it and to what waits for it, and a dotted line shows the pair.
 
 - What is solved stays solved. Levers and statues of an unsolved puzzle go back when the player comes to the map again, and broken crates near an unsolved plate are there again.
 - `IT_CrackedWall`: breaks from a spin or a dash attack. It looks like the wall tiles beside it, or like a rock with `look` = `rock`. Paint the floor first, then put the wall on it. What blocks the way under it no longer counts when it is broken.
 - `IT_PaintingPiece` with `piece` = 1 to 5: five on a map make its painting whole (1 skill point and 100 coins). The journal shows it.
 - `Note` with `text` and `look` (`paper`, `sign`, `stone`): a `|` in the text begins a new page.
+- `SwordStone`: a sword in an old stone. `needs` is the level that pulls it out (12), `sword` any item of type `sword` (`heirs_oath`), `style` the look. It says how close the player is, looks looser with every third level, and stays empty for good.
+- A thrown sword pulls levers, turns statues, breaks pots and crates and cuts grass, so a lever behind water can be a puzzle. It never lands in water or in a wall. Cracked walls fall only to a `heavy` one, crates with `needs` not at all.
 - Crates cannot be pushed in multiplayer, so do not put a plate in the only way on.
 
 ### Teaching a key
@@ -409,8 +500,10 @@ The game makes these itself, and uses your file as soon as it exists.
 - `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow.
 - `res/Interactive/gold_nugget.png`: gold on the ground.
 - `res/paintings/<map id>.png`, 96x56: the torn painting of a map. Without one, `unknown.png` is shown.
-- `res/Interactive/secrets/<look>/`: plates, statues, bridge, rock, cracks and notes, once for each look: `village`, `lake`, `woods` and `cave`. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
-- `res/materials/<item id>_ground.png`: a small picture of a material lying on the ground. Without one its picture in the bag is shown.
+- `res/Interactive/secrets/<look>/`: plates, statues, bridge, rock, cracks, notes and `sword_stone.png` (four frames of 48x48: whole, broken, the crack in white, with a sword for the editor) `bridge_posts.png` (24x16: a post, 8x3 of rope and 8x5 of the front of a plank) and `gravestone.png` (20x20, drawn as big as the rocks: a `Note` with the look `stone`), once for each look: `village`, `lake`, `woods` and `cave`. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
+- `res/materials/<item id>_ground.png`: a small picture of an item lying on the ground. Without one its picture in the bag is shown. Fish flap a little when they land.
+- `res/materials/<item id>_stuck.png`, 13 wide: a sword that stands in a `SwordStone`, hilt up. Its lowest 3 rows are only seen when it is pulled. Without one its picture in the bag is turned.
+- A weapon or shield needs nothing extra: its picture from the bag is turned, and it sticks in the ground or leans on something. With `"glow": "#8cdcff"` in `items.json` it gives light and sparks of that colour while it lies there (any item can have it). A weapon with a heavy head (much more to see in the upper right than in the lower left) stands on its handle.
 
 Do not paint a shadow under people, monsters, crates, vases, statues, signs, stones or chests: the game draws it.
 

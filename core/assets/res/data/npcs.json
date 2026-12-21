@@ -76,7 +76,9 @@
       { "say": ["The Dancer is a cobold too. We share a cousin. And a hat."] },
       { "say": ["One day I will go to the woods. Alone!", "Well. Maybe with you."], "after": "defeat_hollow_king" },
       { "say": ["Grey Fang is gone? Pfff. I was going to do that tomorrow."], "after": "grey_fang" },
-      { "say": ["Why is it so dark? Who did that?", "I am not holding your hand. You are holding mine."], "time": "night" }
+      { "say": ["Why is it so dark? Who did that?", "I am not holding your hand. You are holding mine."], "time": "night" },
+      { "say": ["I nearly had the sword out of the stone! Nearly!", "It moved. Or I moved. One of us moved."], "stone": "there" },
+      { "say": ["You pulled it out? I made it loose for you.", "You are welcome."], "stone": "taken" }
     ],
     "reactions": {
       "hurt": ["Ha! Even the shark looks better than you!"],
@@ -143,7 +145,9 @@
       { "say": ["Iron hides in strange bellies. Stumps grow around it. Guards are painted with it.", "If you find ore, it is worth carrying."], "before": "iron_and_ink" },
       { "say": ["You brought the first good ore in years.", "I could hear the hammer smile."], "after": "iron_and_ink" },
       { "say": ["Ink that beats like a heart. I still think about it.", "Who paints something like that? And for whom?"], "after": "iron_and_ink" },
-      { "say": ["They say you cut down the Withered Tree.", "Show me the edge... Hm. Not one notch. I am proud, and I did not even make it."], "boss": "1" }
+      { "say": ["They say you cut down the Withered Tree.", "Show me the edge... Hm. Not one notch. I am proud, and I did not even make it."], "boss": "1" },
+      { "say": ["There is a sword stuck in an old stone, out there.", "I pulled at it when I was young. My back still remembers."], "stone": "there" },
+      { "say": ["Show me... I did not make this. Nobody I know made this.", "The stone kept it sharp. All those years."], "stone": "taken" }
     ],
     "reactions": {
       "hurt": ["You're hurt. Sit down before you fall."],
@@ -291,6 +295,10 @@
     "hurtArea": { "x": 20, "y": 10, "width": 22, "height": 46 },
     "name": "Soldier",
     "greetings": ["You made it out!", "My arm is better. Look!"],
+    "chat": [
+      { "say": ["At the castle we told new soldiers about the stone.", "It lets go of nobody who only wants a sword."], "stone": "there" },
+      { "say": ["So it let go. Then it was yours all along.", "Hold it low when you greet people. It frightens them."], "stone": "taken" }
+    ],
     "reactions": {
       "swing": ["Good form. Keep your wrist firm."],
       "withered_tree": ["You felled that tree with my sword? Ha."]
@@ -630,7 +638,9 @@
       { "say": ["Look at the edge of the map. There is always one more line."] },
       { "say": ["My people called that place the Dungeon of Souls.", "You went in and you came out. That is rare."], "boss": "2" },
       { "say": ["Three stones, one sentence. I wrote it on the first page of my book."], "after": "the_three_stones" },
-      { "say": ["On a clear night you can see the Cave breathe.", "Just a little. In, and out."], "time": "night" }
+      { "say": ["On a clear night you can see the Cave breathe.", "Just a little. In, and out."], "time": "night" },
+      { "say": ["I found signs on an old stone. A sword stands in it.", "I read them twice. 'Come back stronger', it says. How rude."], "stone": "there" },
+      { "say": ["You have it! And I only have a drawing of it.", "The empty stone will get its own page in my book."], "stone": "taken" }
     ],
     "reactions": {
       "hurt": ["Rest first. The ruins can wait."],

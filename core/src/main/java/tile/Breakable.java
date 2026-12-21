@@ -209,7 +209,7 @@ public class Breakable extends interactiveTile {
 
     private boolean canStand(int x, int y) {
         gfx.geom.Rect at = new gfx.geom.Rect(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
-        return !gp.cChecker.rectHitsCollision(at) && !gp.cChecker.isSolidAt(this, x, y)
+        return !gp.cChecker.rectHitsCollision(this, at) && !gp.cChecker.isSolidAt(this, x, y)
             && !gp.eHandler.isInWaterZone(at.x, at.y, at.width, at.height) && !gp.eHandler.isByAnExit(at);
     }
 

@@ -98,6 +98,9 @@ public class GamePanel {
      * minimum of 1x1 is enforced; passing the current size is a cheap no-op for the arrays that key
      * off it (they're rebuilt per map anyway).
      */
+    /** Hills and rooms of this map, for whoever wants to know how high an edge is. No value here: the first map is loaded before. */
+    public map.Cliffs cliffs;
+
     public void setWorldDimensions(int cols, int rows) {
         maxWorldCol = Math.max(1, cols);
         maxWorldRow = Math.max(1, rows);
@@ -149,6 +152,8 @@ public class GamePanel {
     public environment.LightBeams lightBeams = new environment.LightBeams(this);
     public final environment.Drips drips = new environment.Drips(this);
     public final environment.Weather weather = new environment.Weather(this);
+    public final environment.FallenLeaves fallenLeaves = new environment.FallenLeaves(this);
+    public final environment.Stirring stirring = new environment.Stirring(this);
     public final environment.Ambience ambience = new environment.Ambience(this);
     public environment.TensionBeats tensionBeats = new environment.TensionBeats(this);
     public MapShaderManager mapShader;
@@ -326,7 +331,7 @@ public class GamePanel {
     // appeared for it even though its JSON/sprite/placement were all otherwise correct.
     public Entity npc[] = new Entity[64];
     public Entity monster[] = new Entity[64];
-    public interactiveTile iTile[] = new interactiveTile[1024]; // room for grass painted in the map editor
+    public interactiveTile iTile[] = new interactiveTile[4096]; // room for plants painted in the map editor
     public ArrayList<Entity> projectilesList = new ArrayList<>();
     public ArrayList<Entity> particleList = new ArrayList<>();
     public ObjectPool<Projectile> projectilePool;
@@ -720,6 +725,7 @@ public class GamePanel {
 
     public void update() {
         tickCounter++;
+        mapEditor.updateTest();
         if (!Headless.isEnabled()) {
             weather.updateSound();
             ambience.update();
@@ -872,7 +878,7 @@ public class GamePanel {
             for (int i = 0; i < obj.length; i++) {
                 if (obj[i] instanceof object.OBJ_Door door && door.doorOpening) {
                     door.update();
-                }
+                } else if (obj[i] != null && obj[i].leftOn != null) entity.GroundItem.update(obj[i]);
             }
             for ( int i = 0 ; i < npc.length; i++ ) {
                 if ( npc[i] != null ) {
@@ -972,6 +978,8 @@ public class GamePanel {
                 fireflyLayer.update();
                 ambientParticles.update();
                 lightBeams.update();
+                stirring.update();
+                fallenLeaves.update();
                 drips.update();
                 tensionBeats.update();
             }
@@ -1065,6 +1073,12 @@ public class GamePanel {
         // NPC lights (e.g. a glowing figure beckoning in a dark cave) get a colored glow too.
         addColoredGlows(npc, flickerBase, 100f);
         addColoredGlows(monster, flickerBase, 200f);
+        for (Entity e : obj) {
+            if (e instanceof object.OBJ_Board board) board.addLight(eManager.lightning);
+            else if (e instanceof object.OBJ_SwordStone stone) stone.addLight(eManager.lightning);
+            else if (e != null) entity.GroundItem.addLight(eManager.lightning, e);
+        }
+        for (tile.interactiveTile t : iTile) if (t instanceof tile.IT_GrassPatch plant) plant.addLight(eManager.lightning);
         player.addSwingLight(eManager.lightning);
         // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
         // broadcast the same warm glow as the local player's own torch light, see
@@ -1459,6 +1473,7 @@ public class GamePanel {
         aSetter.setNPC();
         aSetter.setMonster();
         aSetter.loadEntitiesFromTMX();
+        mapManager.placeLeft();
         aSetter.loadEventsFromTMX();
         cChecker.updateCollisionRectsCache();
         if (minimap != null) {
@@ -1496,6 +1511,7 @@ public class GamePanel {
         aSetter.setInteractiveTile();
         aSetter.loadEntitiesFromTMX("Objects");
         aSetter.loadEntitiesFromTMX("InteractiveTiles");
+        mapManager.placeLeft();
         eHandler.reset();
         aSetter.loadEventsFromTMX(); // the lights of the Events layer live among the objects
         ui.addMessage("Objects reloaded", new gfx.Color(255, 220, 100), 120);

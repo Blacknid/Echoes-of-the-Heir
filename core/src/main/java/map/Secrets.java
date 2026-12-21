@@ -38,6 +38,9 @@ public final class Secrets {
 
     private final GamePanel gp;
     private final SignalLook look;
+    /** The high ones among the bridges: one can be on them or below. */
+    public final Decks decks;
+    private final List<IT_Bridge> bridges = new ArrayList<>();
     private final List<Rect> ways = new ArrayList<>();     // open bridges and broken walls: what lies below no longer counts
     private final Set<String> fights = new HashSet<>();    // signals of the fights that go on right now
     private final Set<String> seen = new HashSet<>();
@@ -45,12 +48,14 @@ public final class Secrets {
     Secrets(GamePanel gp) {
         this.gp = gp;
         look = new SignalLook(gp);
+        decks = new Decks(gp);
     }
 
     /** Another map. */
     void clear() {
         ways.clear();
         fights.clear();
+        decks.clear();
         look.stop();
     }
 
@@ -62,6 +67,7 @@ public final class Secrets {
         if (Headless.isEnabled()) return;
         ways.clear();
         fights.clear();
+        bridges.clear();
         boolean plates = false;
         for (interactiveTile t : gp.iTile) {
             if (t == null) continue;
@@ -70,7 +76,7 @@ public final class Secrets {
                 plates = true;
             } else if (t instanceof IT_Bridge b) {
                 b.tick();
-                if (b.isOpen()) ways.add(b.artBounds());
+                if (b.isOpen()) bridges.add(b);
             } else if (t instanceof IT_CrackedWall w) {
                 if (w.isBroken()) ways.add(w.artBounds());
             } else if (t instanceof IT_FightArea f) {
@@ -79,6 +85,8 @@ public final class Secrets {
                 p.tick();
             }
         }
+        decks.tick(bridges);
+        for (IT_Bridge b : bridges) if (decks.of(b) == null) ways.add(b.artBounds());
         for (Entity e : gp.obj) if (e instanceof OBJ_Chest c) c.tickHidden();
         if (plates) checkPlates();
     }
@@ -169,7 +177,7 @@ public final class Secrets {
         return out;
     }
 
-    private static void cut(Rect r, Rect w, List<Rect> out) {
+    static void cut(Rect r, Rect w, List<Rect> out) {
         if (!w.intersects(r)) {
             out.add(r);
             return;

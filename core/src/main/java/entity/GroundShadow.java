@@ -40,12 +40,41 @@ public final class GroundShadow {
         g2.setAlpha(1f);
     }
 
+    /** Of something thin that stands: it falls to the side and gets thinner. */
+    static void streak(GdxRenderer g2, int x, int y, int length, int px) {
+        g2.setAlpha(STRENGTH);
+        g2.setColor(COLOR);
+        for (int i = -4; i < length; i++) {
+            int tall = i < 5 ? 3 : i < 9 ? 2 : 1;
+            g2.fillRect(x + i * px, y - Math.max(0, i) / 3 * px - (tall - 2) * px, px, tall * px);
+        }
+        g2.setAlpha(1f);
+    }
+
     /** For things with a flat bottom: a strip that looks out a little on every side. x, y is its lower left corner. */
     public static void box(GdxRenderer g2, int x, int y, int w, int px) {
         g2.setAlpha(STRENGTH);
         g2.setColor(COLOR);
         g2.fillRect(x - px, y - 5 * px, w + 2 * px, 6 * px);
         g2.fillRect(x, y + px, w, px);
+        g2.setAlpha(1f);
+    }
+
+    /** Of a row that goes on in the next tile: just as wide, so that two do not lie over each other. */
+    public static void strip(GdxRenderer g2, int x, int y, int w, int px) {
+        g2.setAlpha(STRENGTH * 0.7f);
+        g2.setColor(COLOR);
+        g2.fillRect(x, y - px, w, 4 * px);
+        g2.setAlpha(1f);
+    }
+
+    /** Of leaves that hang near the ground, as {column, row, columns, 1 for the dark middle}. Only its rim moves {@code aside}. */
+    public static void under(GdxRenderer g2, java.util.List<int[]> parts, int x, int y, int dot, int aside) {
+        g2.setColor(COLOR);
+        for (int[] p : parts) {
+            g2.setAlpha(STRENGTH * (p[3] == 1 ? 1f : 0.6f));
+            g2.fillRect(x + p[0] * dot + (p[3] == 1 ? 0 : aside), y + p[1] * dot, p[2] * dot, dot);
+        }
         g2.setAlpha(1f);
     }
 
@@ -56,7 +85,7 @@ public final class GroundShadow {
         if (f.width() > 0f) oval(g2, x + Math.round(f.middle() * size / px) * px, y + Math.round(f.ground() * size / px) * px - px, f.width() * size / px * 0.72f, 0, px, 0.9f);
     }
 
-    static void forget() { FEET.clear(); }
+    static void forget() { FEET.clear(); GroundItem.forget(); Critter.forget(); }
 
     /** Look where in a picture somebody stands. */
     static Feet feet(Sprite s) { return feet(s, 0.4f); }

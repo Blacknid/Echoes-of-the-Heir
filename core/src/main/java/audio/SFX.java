@@ -76,6 +76,13 @@ public final class SFX {
     public static final int BREAK_CLAY     = 72;
     public static final int MEMORY         = 73; // a memory returns
 
+    // Somebody walks through plants, res/sound/plants: three of each, and one for a dash.
+    public static final int RUSTLE_GRASS   = 74;
+    public static final int RUSTLE_BUSH    = 77;
+    public static final int RUSTLE_REEDS   = 80;
+    public static final int RUSTLE_LEAVES  = 83;
+    public static final int RUSTLE_DASH    = 86;
+
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {
         return switch (name == null ? "" : name.trim().toLowerCase()) {

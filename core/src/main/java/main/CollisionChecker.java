@@ -34,6 +34,7 @@ public class CollisionChecker {
     // OPTIMIZATION: Build spatial grid index for collision rectangles
     @SuppressWarnings("unchecked")
     public void updateCollisionRectsCache() {
+        wallsVersion++;
         int shapeCount = gp.tileM.collisionShapes.size();
 
         // Allocate / grow dedup array to match shape count
@@ -72,12 +73,25 @@ public class CollisionChecker {
         }
     }
 
+    private int wallsVersion;
+    /** Another number each time the walls of the map have changed. */
+    public int wallsVersion() { return wallsVersion; }
+
+    private map.Decks decks() { return gp.eHandler.secrets.decks; }
+
+    /** One is on a high bridge and the other one below it. */
+    private boolean apart(Entity a, Entity b) { return !decks().isEmpty() && decks().apart(a, b); }
+
     /**
      * Checks whether a Rect hits any collision shape using the spatial grid.
      * O(k) where k = shapes in nearby cells, vs the previous O(n) full scan.
      * Used by PathFinder to avoid iterating all collision bounds per A* node.
      */
-    public boolean rectHitsCollision(Rect r) {
+    public boolean rectHitsCollision(Rect r) { return rectHitsCollision(null, r); }
+
+    /** @param who for whom, because of high bridges; null: somebody on the ground */
+    public boolean rectHitsCollision(Entity who, Rect r) {
+        if (who != null && !decks().isEmpty() && decks().concerns(r)) return decks().isHit(who, r, true, this::shapesHit);
         if (gp.eHandler.secrets.hasWays()) {
             java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(r);
             if (beside != null) {
@@ -116,7 +130,16 @@ public class CollisionChecker {
     }
 
     /** A wall: a shape of the map, or a tile that blocks as a whole. */
-    public boolean hitsWall(Rect r) {
+    public boolean hitsWall(Rect r) { return hitsWall(null, r, true); }
+
+    /** The same on a way that is only looked for; see Decks.plan. */
+    public boolean hitsWall(boolean[] overBridges, Rect r) {
+        return !decks().isEmpty() && decks().concerns(r) ? decks().isHit(overBridges, r, this::wallHits) : hitsWall(r);
+    }
+
+    /** @param who for whom, because of high bridges; null: somebody on the ground. {@code ropes}: whether those hold them */
+    public boolean hitsWall(Entity who, Rect r, boolean ropes) {
+        if (who != null && !decks().isEmpty() && decks().concerns(r)) return decks().isHit(who, r, ropes, this::wallHits);
         if (gp.eHandler.secrets.hasWays()) {
             java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(r);
             if (beside != null) {
@@ -127,7 +150,21 @@ public class CollisionChecker {
         return wallHits(r);
     }
 
-    private boolean wallHits(Rect r) {
+    /** Somebody can stand here: no wall and nobody else. */
+    public boolean isFree(Rect feet) {
+        if (feet.x < 0 || feet.y < 0 || feet.x + feet.width > gp.tileM.currentMapCols * gp.tileSize || feet.y + feet.height > gp.tileM.currentMapRows * gp.tileSize) return false;
+        if (hitsWall(feet)) return false;
+        for (Entity[] all : java.util.List.of(gp.obj, gp.iTile, gp.npc, gp.monster)) {
+            for (Entity e : all) {
+                if (e != null && (e.collision || all == gp.npc || all == gp.monster)
+                    && new Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height).intersects(feet)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Only what the map says, without bridges and broken walls. */
+    public boolean wallHits(Rect r) {
         if (!gp.tileM.collisionTileLayers.isEmpty()) {
             int ts = gp.tileSize;
             for (int row = r.y / ts; row <= (r.y + r.height) / ts; row++)
@@ -167,14 +204,14 @@ public class CollisionChecker {
     public boolean mayStep(Entity me, int dx, int dy) {
         Rect b = me.solidArea;
         stepTo.setBounds(me.worldX + b.x + dx, me.worldY + b.y + dy, b.width, b.height);
-        return !hitsWall(stepTo) && !runsInto(me, gp.obj, dx, dy) && !runsInto(me, gp.iTile, dx, dy) && !runsInto(me, gp.npc, dx, dy)
-            && !runsInto(me, gp.monster, dx, dy) && !runsInto(me, gp.player, dx, dy);
+        return !hitsWall(me, stepTo, true) && !runsInto(me, gp.obj, dx, dy) && !runsInto(me, gp.iTile, dx, dy) && !runsInto(me, gp.npc, dx, dy)
+            && !runsInto(me, gp.monster, dx, dy) && !(runsInto(me, gp.player, dx, dy) && !apart(me, gp.player));
     }
 
     private boolean runsInto(Entity me, Entity[] those, int dx, int dy) {
         for (Entity e : those) {
             if (e == null || e == me || !e.collision || e.type == Entity.TYPE_MONSTER && (e.dying || !e.alive) || those == gp.obj && e.lightSource) continue;
-            if (runsInto(me, e, dx, dy)) return true;
+            if (runsInto(me, e, dx, dy) && !apart(me, e)) return true;
         }
         return false;
     }
@@ -338,6 +375,10 @@ public class CollisionChecker {
 
     /** Where a bridge or a broken wall makes a way, only what is beside it counts. */
     private boolean onWay(Entity entity) {
+        if (!decks().isEmpty() && decks().concerns(tempRect)) {
+            entity.collisionOn = decks().isHit(entity, tempRect, true, this::wallHits);
+            return true;
+        }
         if (!gp.eHandler.secrets.hasWays()) return false;
         java.util.List<Rect> beside = gp.eHandler.secrets.besideWays(tempRect);
         if (beside == null) return false;
@@ -439,7 +480,7 @@ public class CollisionChecker {
             int ex = e.worldX + e.solidArea.x;
             int ey = e.worldY + e.solidArea.y;
             if (entityX < ex + e.solidArea.width && entityR > ex &&
-                entityY < ey + e.solidArea.height && entityB > ey) {
+                entityY < ey + e.solidArea.height && entityB > ey && !apart(self, e)) {
                 return true;
             }
         }
@@ -482,7 +523,7 @@ public class CollisionChecker {
                 if (entityX < objX + gp.obj[i].solidArea.width &&
                     entityX + entity.solidArea.width > objX &&
                     entityY < objY + gp.obj[i].solidArea.height &&
-                    entityY + entity.solidArea.height > objY) {
+                    entityY + entity.solidArea.height > objY && !apart(entity, gp.obj[i])) {
                     if (gp.obj[i].collision) entity.collisionOn = true;
                     if (player) index = i;
                 }
@@ -542,7 +583,7 @@ public class CollisionChecker {
                           entityY < targetY + target[i].solidArea.height &&
                           entityY + entity.solidArea.height > targetY;
                 }
-                if (hit) {
+                if (hit && !apart(entity, target[i])) {
                     if (target[i].collision) {
                         entity.collisionOn = true;
                     }
@@ -566,15 +607,17 @@ public class CollisionChecker {
     }
 
     /** The first one an attack touches, or 999. */
-    public int checkEntityCone(gfx.geom.Cone cone, Entity[] target) {
-        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i])) return i;
+    public int checkEntityCone(Entity by, gfx.geom.Cone cone, Entity[] target) {
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !apart(by, target[i])) return i;
         return 999;
     }
 
     /** Everyone an attack touches. */
-    public java.util.List<Integer> checkEntityConeAll(gfx.geom.Cone cone, Entity[] target) {
+    public java.util.List<Integer> checkEntityConeAll(gfx.geom.Cone cone, Entity[] target) { return checkEntityConeAll(gp.player, cone, target); }
+
+    public java.util.List<Integer> checkEntityConeAll(Entity by, gfx.geom.Cone cone, Entity[] target) {
         java.util.List<Integer> hits = new java.util.ArrayList<>();
-        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i])) hits.add(i);
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !apart(by, target[i])) hits.add(i);
         return hits;
     }
 
@@ -583,6 +626,7 @@ public class CollisionChecker {
      * Monsters, and what breaks from this swing, do not count. The point where it does goes into {@code at}.
      */
     public boolean checkAttackEnvironmentHit(gfx.geom.Cone cone, Rect at) {
+        if (!decks().isEmpty() && decks().on(gp.player) != null) return hitsSolid(cone, gp.obj, at) || hitsSolid(cone, gp.iTile, at) || hitsSolid(cone, gp.npc, at);
         Rect cb = cone.getBounds();
         int ts = gp.tileSize;
         if (!gp.tileM.collisionTileLayers.isEmpty()) {
@@ -603,7 +647,7 @@ public class CollisionChecker {
     private boolean hitsSolid(gfx.geom.Cone cone, Entity[] arr, Rect at) {
         if (arr == null) return false;
         for (Entity e : arr) {
-            if (e == null || !e.collision || !touches(cone, e)) continue;
+            if (e == null || !e.collision || !touches(cone, e) || apart(gp.player, e)) continue;
             if (e instanceof tile.interactiveTile t && t.destructible && t.isCorrectItem(gp.player)) continue;
             return e.hurtPolygon != null ? meets(cone, e.hurtPolygon, e.worldX, e.worldY, at)
                                          : meets(cone, e.solidArea, e.worldX, e.worldY, at);
@@ -644,7 +688,7 @@ public class CollisionChecker {
         if (entityX < playerX + gp.player.solidArea.width &&
             entityX + entity.solidArea.width > playerX &&
             entityY < playerY + gp.player.solidArea.height &&
-            entityY + entity.solidArea.height > playerY) {
+            entityY + entity.solidArea.height > playerY && !apart(entity, gp.player)) {
             entity.collisionOn = true;
             contactPlayer = true;
         }

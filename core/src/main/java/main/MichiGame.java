@@ -48,6 +48,7 @@ public class MichiGame extends ApplicationAdapter {
         // rendering (wrong texture bound to a recycled GL id) if not cleared before anything loads.
         util.ResourceCache.resetImages();
         entity.PieceArt.forget();
+        tile.Plants.forget();
 
         // Online license activation/login, same call on every backend (desktop, Android).
         // First run on this install: ACTIVATE issues a fresh license and persists only an
@@ -215,6 +216,7 @@ public class MichiGame extends ApplicationAdapter {
         // saving from the title screen would overwrite a real save with default state, the
         // game-over screen would persist a dead run, and multiplayer state belongs to the server.
         // "Quit without saving" is unaffected — that path returns to the title screen first.
+        if (gp != null && gp.mapEditor.isTesting()) gp.mapEditor.backFromTest(); // the game before the test is the one to keep
         if (gp != null && gp.saveLoad != null && !gp.multiplayerMode
                 && gp.gameState != GamePanel.titleState
                 && gp.gameState != GamePanel.gameOverState) {

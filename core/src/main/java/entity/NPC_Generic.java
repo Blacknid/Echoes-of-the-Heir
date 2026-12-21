@@ -59,7 +59,7 @@ public class NPC_Generic extends Entity {
     /**
      * A few sentences of small talk. npcs.json: chat. Each is said once before anything is repeated, news first.
      * When it fits: after (a quest done), during (a quest running), before (a quest not done), boss (its number),
-     * memory (its id), time (day or night), weather (rain).
+     * memory (its id), time (day or night), weather (rain), stone (there or taken: the sword in the stone, if a map has one).
      */
     public record Chat(int number, String[] say, java.util.Map<String, String> when) {
         boolean fits(main.GamePanel gp) {
@@ -73,6 +73,7 @@ public class NPC_Generic extends Entity {
                     case "memory"  -> gp.memoryJournal != null && gp.memoryJournal.has(v);
                     case "time"    -> gp.eManager.isNight() == "night".equals(v);
                     case "weather" -> gp.eManager.isRainy() == "rain".equals(v);
+                    case "stone"   -> object.OBJ_SwordStone.isSomewhere(gp) && object.OBJ_SwordStone.wasTaken(gp) == "taken".equals(v);
                     default        -> false;
                 };
                 if (!ok) return false;

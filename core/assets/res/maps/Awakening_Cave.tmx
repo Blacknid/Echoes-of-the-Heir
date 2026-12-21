@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="25" nextobjectid="213">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="26" nextobjectid="331">
  <properties>
   <property name="ambience" value="cave"/>
   <property name="ambientLight" type="float" value="1"/>
   <property name="footsteps" value="stone"/>
   <property name="lightBeams" value="cave"/>
   <property name="mapName" value="Awakening Cave"/>
-  <property name="music" type="int" value="1"/>
+  <property name="music" type="int" value="2"/>
   <property name="particles" value="spores"/>
   <property name="weather" value="CLEAR"/>
-  <property name="weatherCycle" type="bool" value="false"/>
+  <property name="weatherCycle" type="bool" value="true"/>
  </properties>
  <tileset firstgid="1" name="Ground_walls" tilewidth="32" tileheight="32" tilecount="672" columns="28">
   <properties>
@@ -4070,25 +4070,25 @@
 0,0,0,0,0,0,1464,1465,1466,1411,1412,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1503,1504,0,0,1234,0,0,0,1277,0,0,0,0,0,
 0,0,0,0,0,0,1485,1486,1487,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1499,1524,1525,0,0,1255,0,0,0,0,0,0,0,0,0,
 0,1448,1449,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1492,0,1520,1513,1514,0,0,1276,0,0,0,0,0,0,0,0,0,
-0,1469,1470,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1448,1449,0,1453,1454,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,1457,1458,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1469,1470,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,1469,1470,1448,1449,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1448,1449,0,1453,1454,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,1469,1470,1457,1458,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1469,1470,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,1478,1479,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1453,1454,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,1513,1514,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1499,0,0,0,0,0,1499,0,0,
 0,0,0,1501,1502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1450,0,1475,0,1520,1448,1449,0,0,1516,1520,0,0,
-0,0,0,1522,1523,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1469,1470,1494,0,1455,1456,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1490,1491,0,0,0,0,0,0,0,0,1515,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1511,1512,0,0,0,0,0,1501,1502,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1522,1523,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,1497,1498,1501,1502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,1522,1523,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1487,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+1448,1449,0,1522,1523,0,1497,1498,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1469,1470,1494,0,1455,1456,0,0,
+1469,1470,0,0,0,1499,1500,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1490,1491,0,0,0,0,0,0,0,0,1515,0,0,0,0,0,
+0,0,0,0,0,1520,1521,0,0,0,0,0,0,0,0,0,0,1448,1449,0,0,0,0,0,1511,1512,0,0,0,0,0,1501,1502,0,0,0,0,0,0,0,
+0,0,0,0,0,0,1448,1449,0,0,0,0,0,0,0,0,0,1469,1470,0,0,0,0,0,0,0,0,0,0,0,0,1522,1523,0,0,0,0,0,0,0,
+0,0,1497,1498,0,0,1469,1470,0,1497,1498,1501,1502,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,1522,1499,1500,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+1499,1500,0,0,0,0,0,1497,1498,0,0,0,1520,1521,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+1520,1521,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1487,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1507,1508,0,0,0,0,0,0,0,0,0,1501,1502,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,1499,1500,0,0,0,0,0,0,0,0,0,0,1455,1456,0,0,0,0,0,0,0,1522,1523,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,0,1520,1521,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,1501,1502,0,0,0,0,0,0,0,0,0,0,0,0,0,1545,1546,0,0,0,0,0,0,0,0,0,0,0,0,
-0,1459,1460,0,0,0,0,0,0,0,0,1522,1523,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-0,1480,1481,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,1499,1500,0,0,0,0,0,0,0,0,0,1499,1500,0,0,0,0,0,0,0,0,0,0,1455,1456,0,0,0,0,0,0,0,1522,1523,0,0,0,0,
+0,0,1520,1521,0,1448,1449,0,0,0,0,0,0,1520,1521,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,1469,1470,0,0,0,0,1501,1502,0,0,0,0,0,0,0,0,0,0,0,0,0,1545,1546,0,0,0,0,0,0,0,0,0,0,0,0,
+0,1459,1460,0,0,1499,1500,0,0,0,0,1522,1523,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,1480,1481,0,0,1520,1521,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,1475,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 0,0,1513,1514,0,0,0,1464,1465,1466,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -4979,6 +4979,829 @@ Keep searching.</property>
     <property name="message" value="Do not look for me. Please."/>
     <property name="voice" type="bool" value="true"/>
    </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="25" name="InteractiveTiles">
+  <object id="213" name="Dark fern" type="IT_GrassPatch" x="1178" y="286">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="214" name="Dark fern" type="IT_GrassPatch" x="920" y="288">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="215" name="Light flower" type="IT_GrassPatch" x="860" y="288">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="216" name="Dark fern" type="IT_GrassPatch" x="1016" y="344">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="217" name="Light flower" type="IT_GrassPatch" x="970" y="348">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="218" name="Blue leaf" type="IT_GrassPatch" x="1056" y="376">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="219" name="Dark fern" type="IT_GrassPatch" x="1156" y="382">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="220" name="Glowing fern" type="IT_GrassPatch" x="1018" y="378">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="221" name="Dark fern" type="IT_GrassPatch" x="864" y="390">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="222" name="Dark fern" type="IT_GrassPatch" x="1054" y="416">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="223" name="Puff mushroom" type="IT_GrassPatch" x="864" y="416">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="224" name="Glowing fern" type="IT_GrassPatch" x="996" y="420">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="225" name="Light flower" type="IT_GrassPatch" x="1148" y="422">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="226" name="Mint fern" type="IT_GrassPatch" x="994" y="444">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="227" name="Puff mushroom" type="IT_GrassPatch" x="1152" y="448">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="228" name="Dark rock" type="IT_Prop" x="128" y="672">
+   <properties>
+    <property name="variant" value="Dark rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="229" name="Dark fern" type="IT_GrassPatch" x="96" y="698">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="230" name="Dark fern" type="IT_GrassPatch" x="26" y="742">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="231" name="Dark fern" type="IT_GrassPatch" x="88" y="766">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="232" name="Dark fern" type="IT_GrassPatch" x="28" y="774">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="233" name="Dark fern" type="IT_GrassPatch" x="0" y="832">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="234" name="Glowing fern" type="IT_GrassPatch" x="32" y="832">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="235" name="Dark fern" type="IT_GrassPatch" x="248" y="376">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="236" name="Dark fern" type="IT_GrassPatch" x="62" y="376">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="237" name="Dark fern" type="IT_GrassPatch" x="0" y="380">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="238" name="Dark rock" type="IT_Prop" x="128" y="384">
+   <properties>
+    <property name="variant" value="Dark rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="239" name="Dark fern" type="IT_GrassPatch" x="158" y="420">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="240" name="Dark fern" type="IT_GrassPatch" x="224" y="448">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="241" name="Dark fern" type="IT_GrassPatch" x="284" y="450">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="242" name="Dark fern" type="IT_GrassPatch" x="162" y="448">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="243" name="Dark fern" type="IT_GrassPatch" x="0" y="508">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="244" name="Dark fern" type="IT_GrassPatch" x="86" y="508">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="245" name="Dark fern" type="IT_GrassPatch" x="166" y="514">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="246" name="Dark fern" type="IT_GrassPatch" x="260" y="538">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="247" name="Dark fern" type="IT_GrassPatch" x="188" y="574">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="248" name="Dark fern" type="IT_GrassPatch" x="232" y="586">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="249" name="Dark fern" type="IT_GrassPatch" x="122" y="604">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="250" name="Puff mushroom" type="IT_GrassPatch" x="230" y="602">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="251" name="Dark fern" type="IT_GrassPatch" x="30" y="124">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="252" name="White mushrooms" type="IT_GrassPatch" x="0" y="194">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="253" name="Dark fern" type="IT_GrassPatch" x="196" y="220">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="254" name="Dark fern" type="IT_GrassPatch" x="200" y="248">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="255" name="Blue leaf" type="IT_GrassPatch" x="28" y="246">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="256" name="Dark fern" type="IT_GrassPatch" x="90" y="296">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="257" name="Dark fern" type="IT_GrassPatch" x="252" y="318">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="258" name="Dark fern" type="IT_GrassPatch" x="424" y="152">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="259" name="Dark fern" type="IT_GrassPatch" x="610" y="170">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="260" name="Mint fern" type="IT_GrassPatch" x="662" y="166">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="261" name="Light flower" type="IT_GrassPatch" x="664" y="184">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="262" name="Dark fern" type="IT_GrassPatch" x="608" y="190">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="263" name="Dark fern" type="IT_GrassPatch" x="510" y="194">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="264" name="Dark fern" type="IT_GrassPatch" x="572" y="194">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="265" name="Dark fern" type="IT_GrassPatch" x="548" y="214">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="266" name="Dark fern" type="IT_GrassPatch" x="508" y="222">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="267" name="Mint fern" type="IT_GrassPatch" x="706" y="260">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="268" name="Dark rock" type="IT_Prop" x="544" y="256">
+   <properties>
+    <property name="variant" value="Dark rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="269" name="Blue leaf" type="IT_GrassPatch" x="610" y="282">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="270" name="Dark fern" type="IT_GrassPatch" x="662" y="294">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="271" name="Dark fern" type="IT_GrassPatch" x="708" y="296">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="272" name="Glowing fern" type="IT_GrassPatch" x="420" y="296">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="273" name="Blue leaf" type="IT_GrassPatch" x="480" y="320">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="274" name="Blue leaf" type="IT_GrassPatch" x="694" y="326">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="275" name="Dark fern" type="IT_GrassPatch" x="480" y="348">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="276" name="Puff mushroom" type="IT_GrassPatch" x="616" y="344">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="277" name="Glowing fern" type="IT_GrassPatch" x="550" y="348">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="278" name="White mushrooms" type="IT_GrassPatch" x="584" y="354">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="279" name="Dark fern" type="IT_GrassPatch" x="538" y="382">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="280" name="Dark fern" type="IT_GrassPatch" x="616" y="384">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="281" name="Puff mushroom" type="IT_GrassPatch" x="512" y="376">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="282" name="Dark fern" type="IT_GrassPatch" x="646" y="412">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="283" name="Dark fern" type="IT_GrassPatch" x="422" y="440">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="284" name="Dark fern" type="IT_GrassPatch" x="606" y="446">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="285" name="White mushrooms" type="IT_GrassPatch" x="550" y="440">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="286" name="Dark fern" type="IT_GrassPatch" x="444" y="448">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="287" name="Glowing fern" type="IT_GrassPatch" x="670" y="442">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="288" name="Dark fern" type="IT_GrassPatch" x="482" y="456">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="289" name="Dark fern" type="IT_GrassPatch" x="456" y="478">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="290" name="Puff mushroom" type="IT_GrassPatch" x="416" y="480">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="puff_mushroom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="291" name="Dark fern" type="IT_GrassPatch" x="534" y="488">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="292" name="Light flower" type="IT_GrassPatch" x="576" y="506">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="293" name="Dark fern" type="IT_GrassPatch" x="416" y="512">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="294" name="Dark fern" type="IT_GrassPatch" x="644" y="514">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="295" name="Glowing fern" type="IT_GrassPatch" x="670" y="510">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="glow_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="296" name="White mushrooms" type="IT_GrassPatch" x="706" y="514">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="297" name="Dark fern" type="IT_GrassPatch" x="676" y="548">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="298" name="Spike rock" type="IT_Prop" x="480" y="544">
+   <properties>
+    <property name="variant" value="Spike rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="299" name="Dark rock" type="IT_Prop" x="608" y="544">
+   <properties>
+    <property name="variant" value="Dark rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="300" name="Dark fern" type="IT_GrassPatch" x="702" y="572">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="301" name="Dark fern" type="IT_GrassPatch" x="482" y="572">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="302" name="Dark fern" type="IT_GrassPatch" x="580" y="574">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="303" name="Dark fern" type="IT_GrassPatch" x="520" y="576">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="304" name="White mushrooms" type="IT_GrassPatch" x="672" y="572">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="305" name="White mushrooms" type="IT_GrassPatch" x="636" y="574">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="306" name="Mint fern" type="IT_GrassPatch" x="386" y="640">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="307" name="Dark fern" type="IT_GrassPatch" x="186" y="674">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="308" name="White mushrooms" type="IT_GrassPatch" x="420" y="680">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="white_mushrooms"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="309" name="Mint fern" type="IT_GrassPatch" x="388" y="680">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="310" name="Dark fern" type="IT_GrassPatch" x="380" y="734">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="311" name="Dark fern" type="IT_GrassPatch" x="386" y="766">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="312" name="Dark fern" type="IT_GrassPatch" x="358" y="808">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="313" name="Dark fern" type="IT_GrassPatch" x="410" y="862">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="314" name="Dark fern" type="IT_GrassPatch" x="288" y="868">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="315" name="Dark fern" type="IT_GrassPatch" x="354" y="874">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="316" name="Dark fern" type="IT_GrassPatch" x="296" y="892">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="317" name="Dark fern" type="IT_GrassPatch" x="384" y="896">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="318" name="Dark fern" type="IT_GrassPatch" x="486" y="612">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="319" name="Mint fern" type="IT_GrassPatch" x="458" y="610">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="320" name="Mint fern" type="IT_GrassPatch" x="488" y="650">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="321" name="Dark fern" type="IT_GrassPatch" x="536" y="664">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="322" name="Light flower" type="IT_GrassPatch" x="516" y="662">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="323" name="Dark fern" type="IT_GrassPatch" x="606" y="672">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="324" name="Light flower" type="IT_GrassPatch" x="446" y="670">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="325" name="Mint fern" type="IT_GrassPatch" x="572" y="708">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="326" name="Mint fern" type="IT_GrassPatch" x="516" y="732">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="mint_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="327" name="Light flower" type="IT_GrassPatch" x="488" y="734">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="light_flower"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="328" name="Dark fern" type="IT_GrassPatch" x="472" y="776">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="329" name="Dark fern" type="IT_GrassPatch" x="512" y="832">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dark_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="330" name="Blue leaf" type="IT_GrassPatch" x="470" y="842">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_leaf"/>
+   </properties>
+   <point/>
   </object>
  </objectgroup>
 </map>

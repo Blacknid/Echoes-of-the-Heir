@@ -233,7 +233,7 @@ public class DataDrivenMonster extends Entity {
                 searchPath(gp.player.getTileCol(), gp.player.getTileRow());
             }
         } else {
-            if (isPlayerInRange(aggroRange)) {
+            if (notices()) {
                 onPath = true;
                 if (!everAggroed) { everAggroed = true; alertTick = 60; }
             } else {
@@ -241,6 +241,10 @@ public class DataDrivenMonster extends Entity {
             }
         }
     }
+
+    /** How far away it finds the player: in high grass only half as far, until it has found them. */
+    private int seesAsFarAs() { return !everAggroed && gp.player.inHighGrass() ? aggroRange / 2 : aggroRange; }
+    private boolean notices() { return isPlayerInRange(seesAsFarAs()); }
 
     private void setActionRanged() {
         if (shootCooldown > 0) shootCooldown--;
@@ -260,7 +264,7 @@ public class DataDrivenMonster extends Entity {
             return;
         }
 
-        int aggroTiles = aggroRange / gp.tileSize;
+        double aggroTiles = seesAsFarAs() / gp.tileSize;
         if (dist < aggroTiles) {
             if (!everAggroed) { everAggroed = true; onPath = true; alertTick = 60; }
             if (dist < fleeDist) {
@@ -357,7 +361,7 @@ public class DataDrivenMonster extends Entity {
         if (atBay > 0) atBay--;
         if (atBay > 0 || packNearby) {
             setActionMelee();
-        } else if (isPlayerInRange(aggroRange)) {
+        } else if (notices()) {
             // Alone, flee from player
             speed = defaultSpeed;
             runAway();

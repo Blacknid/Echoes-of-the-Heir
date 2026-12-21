@@ -43,7 +43,9 @@ public class MouseHandler implements InputProcessor {
     }
 
     @Override public boolean touchDragged(int screenX, int screenY, int pointer) {
-        updatePos(screenX, screenY); handleHover();
+        updatePos(screenX, screenY);
+        if (dragItem()) return false;
+        handleHover();
         if (leftPressed && mapOpen()) gp.minimap.drag(gameX, gameY);
         else if (leftPressed) tryApplyVolumeSlider();
         return false;
@@ -66,18 +68,27 @@ public class MouseHandler implements InputProcessor {
             if (button == Input.Buttons.RIGHT) gp.minimap.pin(gameX, gameY);
             return false;
         }
+        if (button == Input.Buttons.RIGHT && gp.gameState == GamePanel.playState && !gp.mapEditor.isActive() && !gp.keyH.isOverlayOpen()
+                && !(gp.windPainter != null && gp.windPainter.isActive())) {
+            rightClicked = false;
+            gp.player.askThrow(true);
+            return false;
+        }
         handleClick();
         return false;
     }
 
     @Override public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+        updatePos(screenX, screenY);
         if (button == Input.Buttons.LEFT && gp.minimap != null) gp.minimap.release();
+        if (button == Input.Buttons.LEFT) letGoOfItem();
         if (button == Input.Buttons.LEFT)  { leftPressed  = false; gp.actions.setPhysical("mouse:left_click", false); }
         if (button == Input.Buttons.RIGHT) { rightPressed = false; gp.actions.setPhysical("mouse:right_click", false); }
         return false;
     }
 
     @Override public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
+        held = null;
         return touchUp(screenX, screenY, pointer, button);
     }
 
@@ -154,7 +165,13 @@ public class MouseHandler implements InputProcessor {
         switch (gp.gameState) {
             case GamePanel.titleState     -> clickTitle();
             case GamePanel.pauseState     -> clickPause();
-            case GamePanel.characterState -> clickInventory();
+            case GamePanel.characterState -> {
+                if (!rightPressed) holdItem();
+                else if (inventorySlotUnderMouse() != null) {
+                    hoverInventory();
+                    gp.player.dropItem(gp.actions.isDown(main.input.InputBindings.DASH));
+                }
+            }
             case GamePanel.levelUpState   -> clickLevelUp();
             case GamePanel.dialogueState  -> clickDialogue();
             case GamePanel.gameOverState  -> clickGameOver();
@@ -550,13 +567,51 @@ public class MouseHandler implements InputProcessor {
         }
     }
 
-    private void clickInventory() {
+    private entity.Entity held;         // the item the button went down on
+    private int heldX, heldY;
+    private boolean dragging;
+
+    /** The item that is being dragged out of the bag, or null. */
+    public entity.Entity draggedItem() { return dragging && gp.gameState == GamePanel.characterState ? held : null; }
+
+    private void holdItem() {
         int[] slot = inventorySlotUnderMouse();
+        held = null;
+        dragging = false;
         if (slot == null) return;
         gp.ui.slotCol = slot[0];
         gp.ui.slotRow = slot[1];
-        gp.player.selectItem();
-        leftClicked = false;
+        int i = gp.ui.getItemIndexOnSlot();
+        if (i < gp.player.inventory.size()) held = gp.player.inventory.get(i);
+        heldX = gameX;
+        heldY = gameY;
+    }
+
+    /** True while an item follows the pointer. */
+    private boolean dragItem() {
+        if (held == null || gp.gameState != GamePanel.characterState) return false;
+        if (Math.hypot(gameX - heldX, gameY - heldY) > 10) dragging = true;
+        return dragging;
+    }
+
+    /** Outside the bag it is thrown there. A click without moving uses it, or puts it on. */
+    private void letGoOfItem() {
+        entity.Entity item = held;
+        boolean far = dragging;
+        held = null;
+        dragging = false;
+        int i = -1;
+        for (int k = 0; k < gp.player.inventory.size(); k++) if (item != null && gp.player.inventory.get(k) == item) i = k;
+        if (i < 0 || gp.gameState != GamePanel.characterState) return;
+        if (!far) {
+            gp.ui.slotCol = i % 5;
+            gp.ui.slotRow = i / 5;
+            gp.player.selectItem();
+            leftClicked = false;
+        } else if (gameX < gp.screenWidth - Math.min(384, (int) (gp.screenWidth * 0.30f)) - 16) {
+            int x = gameX - gp.player.screenX + gp.getCamWorldX(), y = gameY - gp.player.screenY + gp.getCamWorldY();
+            gp.player.dropItem(i, gp.actions.isDown(main.input.InputBindings.DASH), new int[]{ x, y });
+        } else hoverInventory();
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -681,7 +736,7 @@ public class MouseHandler implements InputProcessor {
 
     // Apply a slider click/drag for music (row 4), SFX (row 5) or ambience (row 6).
     private void tryApplyVolumeSlider() {
-        if (gp.ui.subState != 0) return;
+        if (gp.gameState != GamePanel.optionsState || gp.ui.subState != 0) return; // the menu remembers where it was drawn last
         int music = sliderValueUnderMouse(4);
         if (music >= 0) {
             gp.ui.commandNum = 4;
@@ -826,7 +881,7 @@ public class MouseHandler implements InputProcessor {
     private static final int ST_HEADER_H  = 56;
     private static final int ST_NODE_R    = 26;
     private static final int ST_TIER_STEP = 110;
-    private static final int ST_COL_STEP  = (ST_PW - 20) / 4;  // 170
+    private static final int ST_COL_STEP  = (ST_PW - 20) / 5;  // 136
 
     private int skillTreeNodeUnderMouse() {
         SkillTree st = gp.player.skillTree;
@@ -877,10 +932,24 @@ public class MouseHandler implements InputProcessor {
 
         // Only a click on somebody talks to them, every other click is a swing (Player.update reads leftClicked).
         Entity n = personUnderMouse();
-        if (n == null) return;
+        if (n == null) {
+            Entity thing = thingUnderMouse();
+            if (thing == null) return;
+            leftClicked = false;
+            thing.interact();
+            return;
+        }
         gp.player.lookAt(n);
         n.speak();
         leftClicked = false;
+    }
+
+    /** The thing in reach (a board, a chest), if the pointer is on it. */
+    public Entity thingUnderMouse() {
+        Entity e = gp.nearbyInteractable;
+        if (gp.gameState != GamePanel.playState || e == null || e.verb == null) return null;
+        int x = gameX - gp.player.screenX + gp.getCamWorldX(), y = gameY - gp.player.screenY + gp.getCamWorldY();
+        return e.artBounds().contains(x, y) ? e : null;
     }
 
     /** Whoever the pointer is on and who is close enough to talk to, or null. */

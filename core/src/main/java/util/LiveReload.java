@@ -113,7 +113,7 @@ public final class LiveReload {
         }
         if (!shown.isEmpty()) tell("Reloaded " + (shown.size() == 1 ? shown.iterator().next() : shown.size() + " files"), GOOD);
 
-        boolean calm = gp.gameState == GamePanel.playState && (gp.mapEditor.isActive() || !gp.cameraLocked);
+        boolean calm = !gp.mapEditor.isTesting() && gp.gameState == GamePanel.playState && (gp.mapEditor.isActive() || !gp.cameraLocked);
         if (calm && (map || items || !groups.isEmpty())) changeWorld();
     }
 
@@ -187,6 +187,11 @@ public final class LiveReload {
             case "monsters.json" -> groups.add("Monsters");
             case "items.json" -> items = true;
             case "quests.json" -> gp.questManager.refreshQuests();
+            case "plants.json" -> {
+                tile.Plants.forget();
+                tell("Enter the map again to see the new plants", GOOD);
+                return false;
+            }
             default -> {
                 tell("Restart the game to see the new " + name, GOOD);
                 return false;
@@ -209,7 +214,9 @@ public final class LiveReload {
         for (int i = 0; i < gp.obj.length; i++) {
             if (gp.obj[i] == null) continue;
             gp.obj[i].loot = renewed(gp.obj[i].loot);
-            gp.obj[i] = renewed(gp.obj[i]);
+            Entity old = gp.obj[i];
+            gp.obj[i] = renewed(old);
+            gp.mapManager.swapLeft(old, gp.obj[i]);
         }
         gp.mapEditor.onEntitiesRebuilt(Set.of("Objects"));
     }

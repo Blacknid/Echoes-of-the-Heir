@@ -52,6 +52,12 @@ public final class Walker {
             lookAt = again = 0;
         }
         calledAt = now;
+        int[] round = chases ? gp.eHandler.secrets.decks.wayRound(me) : null;
+        if (round != null) {                        // one is on a bridge and the other below: first to its end
+            x = round[0];
+            y = round[1];
+            chases = false;
+        }
         double far = Math.hypot(x - cx, y - cy);
         if (chases && touchesPlayer()) {
             me.faceTowardPlayer();
@@ -148,7 +154,7 @@ public final class Walker {
     private boolean touchesPlayer() {
         gfx.geom.Rect p = gp.player.solidArea, b = me.solidArea;
         int x = me.worldX + b.x - 2, y = me.worldY + b.y - 2, px = gp.player.worldX + p.x, py = gp.player.worldY + p.y;
-        return x < px + p.width && x + b.width + 4 > px && y < py + p.height && y + b.height + 4 > py;
+        return x < px + p.width && x + b.width + 4 > px && y < py + p.height && y + b.height + 4 > py && !gp.eHandler.secrets.decks.apart(me, gp.player);
     }
 
     /** One step, as long as its speed, along whatever is in the way. False if nothing gives. */

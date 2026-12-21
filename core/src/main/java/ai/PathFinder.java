@@ -34,6 +34,7 @@ public class PathFinder {
     private final Rect box = new Rect();
     private int w, h;                               // of the one who walks
     private Rect zone;
+    private boolean[] over;                         // which high bridges the way may lead over; see map.Decks
 
     /** The way found last, from the first place to go to. */
     public int[] wayX = new int[64], wayY = new int[64];
@@ -75,6 +76,8 @@ public class PathFinder {
         w = Math.max(8, walks.solidArea.width);
         h = Math.max(8, walks.solidArea.height);
         zone = walks.confinementZone;
+        map.Decks decks = gp.eHandler.secrets.decks;
+        over = decks.isEmpty() ? null : decks.plan(walks, chases);
         solid.clear();
         crowd.clear();
         int left = Math.min(x0, x1) - room, right = Math.max(x0, x1) + room, top = Math.min(y0, y1) - room, bottom = Math.max(y0, y1) + room;
@@ -82,7 +85,7 @@ public class PathFinder {
         add(solid, gp.obj, walks, left, top, right, bottom);
         add(solid, gp.npc, walks, left, top, right, bottom);
         add(crowd, gp.monster, walks, left, top, right, bottom);
-        if (!chases) solid.add(boxOf(gp.player));
+        if (!chases && !decks.apart(walks, gp.player)) solid.add(boxOf(gp.player));
     }
 
     private static Rect boxOf(Entity e) { return new Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height); }
@@ -92,7 +95,7 @@ public class PathFinder {
             if (e == null || e == walks || !e.collision || those == gp.obj && e.lightSource) continue;
             if (e.type == Entity.TYPE_MONSTER && (e.dying || !e.alive)) continue;
             Rect r = boxOf(e);
-            if (r.x < right && r.x + r.width > left && r.y < bottom && r.y + r.height > top) to.add(r);
+            if (r.x < right && r.x + r.width > left && r.y < bottom && r.y + r.height > top && !gp.eHandler.secrets.decks.apart(walks, e)) to.add(r);
         }
     }
 
@@ -101,7 +104,7 @@ public class PathFinder {
         box.setBounds(x - w / 2 - more, y - h / 2 - more, w + 2 * more, h + 2 * more);
         if (box.x < 0 || box.y < 0 || box.x + box.width > gp.worldWidth || box.y + box.height > gp.worldHeight) return true;
         if (zone != null && (box.x < zone.x || box.y < zone.y || box.x + box.width > zone.x + zone.width || box.y + box.height > zone.y + zone.height)) return true;
-        if (gp.cChecker.hitsWall(box)) return true;
+        if (over == null ? gp.cChecker.hitsWall(box) : gp.cChecker.hitsWall(over, box)) return true;
         for (int i = 0, n = solid.size(); i < n; i++) if (solid.get(i).intersects(box)) return true;
         return false;
     }
@@ -191,8 +194,20 @@ public class PathFinder {
      * @param chases the player is the goal, and not in the way
      */
     public boolean find(Entity walks, int gx, int gy, boolean chases) {
+        prepare(walks, walks.getCenterX(), walks.getCenterY(), gx, gy, gp.tileSize * 14, chases);
+        boolean found = search(walks, gx, gy);
+        if (whole || over == null) return found;
+        boolean[] first = over, other = gp.eHandler.secrets.decks.otherwise(over, walks, chases);
+        if (other == null) return found;
+        over = other;                               // perhaps below a bridge instead of over it, or the other way round
+        found = search(walks, gx, gy);
+        if (whole) return found;
+        over = first;
+        return search(walks, gx, gy);
+    }
+
+    private boolean search(Entity walks, int gx, int gy) {
         int sx = walks.getCenterX(), sy = walks.getCenterY();
-        prepare(walks, sx, sy, gx, gy, gp.tileSize * 14, chases);
         if (++round == 0) {
             Arrays.fill(search, 0);
             round = 1;

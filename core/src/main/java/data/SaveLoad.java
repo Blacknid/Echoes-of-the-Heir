@@ -94,6 +94,9 @@ public class SaveLoad {
             case "Potion" -> {
                 return new OBJ_Potion(gp);
             }
+            case "Fruit" -> {
+                return new object.OBJ_Fruit(gp, 0f, 0f);
+            }
             default -> {
             }
         }
@@ -135,6 +138,7 @@ public class SaveLoad {
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
     public void save() {
+        if (gp.mapEditor.isTesting()) return;
         saveToDisk();
 
         // Snapshot the game state NOW, on the caller (render) thread — buildGameState reads live
@@ -252,7 +256,7 @@ public class SaveLoad {
         gs.mapObjectsKnown  = knownObjects();
 
         for (int i = 0; i < size; i++) {
-            if (gp.obj[i] == null) {
+            if (gp.obj[i] == null || gp.obj[i].leftOn != null) { // what was put down has a list of its own
                 gs.mapObjectNames[i] = "NA";
                 gs.mapObjectLootName[i] = "NA";
                 continue;
@@ -284,6 +288,7 @@ public class SaveLoad {
 
         gs.exploredMaps = new java.util.ArrayList<>(gp.travels.saveMaps());
         gs.mapPin = gp.travels.savePin();
+        gs.itemsLeft = new java.util.ArrayList<>(gp.mapManager.saveLeft(this::serializeEntityId));
 
         gs.shopStock = new java.util.ArrayList<>();
         for (var e : gp.shopStock.entrySet()) {
@@ -295,6 +300,7 @@ public class SaveLoad {
     }
 
     private void saveToDisk() {
+        if (gp.mapEditor.isTesting()) return; // the map editor's "play from here" leaves no trace
 
         try {
             StringBuilder sb = new StringBuilder();
@@ -346,7 +352,7 @@ public class SaveLoad {
             sb.append("obj.known=").append(java.util.Arrays.stream(knownObjects()).mapToObj(String::valueOf)
                     .collect(java.util.stream.Collectors.joining(","))).append('\n');
             for (int i = 0; i < size; i++) {
-                if (gp.obj[i] == null) {
+                if (gp.obj[i] == null || gp.obj[i].leftOn != null) {
                     sb.append("obj.").append(i).append(".name=NA\n");
                     continue;
                 }
@@ -395,6 +401,9 @@ public class SaveLoad {
                 sb.append("explored.").append(i).append('=').append(explored.get(i)).append('\n');
             }
             sb.append("mapPin=").append(gp.travels.savePin()).append('\n');
+            java.util.List<String> left = gp.mapManager.saveLeft(this::serializeEntityId);
+            sb.append("left.size=").append(left.size()).append('\n');
+            for (int i = 0; i < left.size(); i++) sb.append("left.").append(i).append('=').append(left.get(i)).append('\n');
 
             // Remaining shop stock, only present for listings with a finite "stock" in npcs.json
             // (see ui.ShopListing.infinite()); most shops never touch this.
@@ -699,6 +708,9 @@ public class SaveLoad {
             java.util.List<String> explored = new ArrayList<>();
             for (int i = 0, n = parseInt(map, "explored.size", 0); i < n; i++) explored.add(map.getOrDefault("explored." + i, ""));
             gp.travels.load(explored, map.get("mapPin"));
+            java.util.List<String> left = new ArrayList<>();
+            for (int i = 0, n = parseInt(map, "left.size", 0); i < n; i++) left.add(map.getOrDefault("left." + i, ""));
+            gp.mapManager.loadLeft(left, this::getObject);
 
             int stockSize = parseInt(map, "shopStock.size", 0);
             gp.shopStock.clear();
@@ -872,6 +884,7 @@ public class SaveLoad {
         }
 
         gp.travels.load(state.exploredMaps, state.mapPin);
+        gp.mapManager.loadLeft(state.itemsLeft, this::getObject);
 
         gp.shopStock.clear();
         if (state.shopStock != null) {
@@ -1088,6 +1101,7 @@ public class SaveLoad {
             gs.shopStock = extractJsonStringArray(json, "shopStock");
             gs.exploredMaps = extractJsonStringArray(json, "exploredMaps");
             gs.mapPin = extractJsonString(json, "mapPin", "");
+            gs.itemsLeft = extractJsonStringArray(json, "itemsLeft");
 
             gs.timestamp = extractJsonLong(json, "timestamp", 0L);
             return gs;

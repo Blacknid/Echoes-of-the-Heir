@@ -38,7 +38,7 @@ public final class GameCursor {
     public void update() {
         if (Gdx.app.getType() != Application.ApplicationType.Desktop) return;
         String tool = gp.mapEditor.cursor();
-        String name = tool != null ? tool : gp.mouseH.personUnderMouse() != null ? TALK : POINTER;
+        String name = tool != null ? tool : gp.mouseH.personUnderMouse() != null || gp.mouseH.thingUnderMouse() != null ? TALK : POINTER;
         // One step smaller than the menus' pixels, so a tool does not hide the tile it works on.
         int size = Math.max(2, PixelUi.scaleFor(gp.screenHeight) - 1) * Math.max(1, Gdx.graphics.getHeight() / gp.screenHeight);
         String key = name + " " + size;

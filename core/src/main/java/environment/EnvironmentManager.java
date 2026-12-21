@@ -165,6 +165,7 @@ public class EnvironmentManager {
     public void setSky(int type, int ticks) { sky = type; skyTimer = Math.max(1, ticks); }
 
     /** True in a house while it rains outside. */
+    public boolean isIndoors() { return indoors; }
     public boolean hearsRainOutside() { return indoors && sky != WEATHER_CLEAR; }
 
     public void setTimeOfDay(int state) {

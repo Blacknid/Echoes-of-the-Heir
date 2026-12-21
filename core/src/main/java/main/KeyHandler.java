@@ -86,6 +86,11 @@ public class KeyHandler implements InputProcessor {
             return true;
         }
 
+        if (code == Input.Keys.F5 && gp.mapEditor.isTesting()) {
+            gp.mapEditor.endTest();
+            return true;
+        }
+
         dispatchToState(code);
         return true;
     }
@@ -969,6 +974,7 @@ public class KeyHandler implements InputProcessor {
             gp.games.fishing.start();
             return;
         }
+        if (gp.actions.consumePressed(InputBindings.THROW) && !isOverlayOpen()) gp.player.askThrow(false);
         if (attackPressed || interactPressed) { enterPressed = true; }
         // shotKeyPressed is read (but never cleared) by Player.fireProjectileIfRequested(), so
         // it must be true for exactly one tick per press, same as TouchControlsOverlay's
@@ -1002,7 +1008,7 @@ public class KeyHandler implements InputProcessor {
         if (gp.actions.consumePressed(InputBindings.SKILL_OVERDRIVE))  { overdrivePressed = true; }
     }
 
-    private boolean isOverlayOpen() {
+    boolean isOverlayOpen() {
          return gp.debugMenuOpen ||
              (gp.questManager != null && gp.questManager.isLogOpen()) ||
                (gp.minimap != null && gp.minimap.isWorldMapOpen());
@@ -1126,9 +1132,9 @@ public class KeyHandler implements InputProcessor {
 
         if (gp.actions.consumePressed(InputBindings.MENU_CONFIRM)) gp.player.selectItem();
 
-        // Drop item with BACKSPACE, but only if it's not currently equipped
-        if (code == Input.Keys.BACKSPACE && ( gp.ui.getItemIndexOnSlot() != gp.player.getCurrentWeaponSlot() &&
-        gp.ui.getItemIndexOnSlot() != gp.player.getCurrentShieldSlot() )) { gp.player.dropItem(); }
+        if (gp.actions.consumePressed(InputBindings.DROP_ITEM) && gp.ui.selectionVisible) {
+            gp.player.dropItem(gp.actions.isDown(InputBindings.DASH));
+        }
     }
 
     private void handleOptionsState(int code) {
