@@ -16,20 +16,24 @@ final class Stump {
 
     private static final int FRESH = 60 * 25;          // ticks until the cut has the colour of the rest
     private static final Color CUT = new Color(236, 232, 168), CUT_WOOD = new Color(232, 200, 140), WOOD = new Color(112, 76, 48), WOOD_DARK = new Color(70, 46, 36);
+    private static final Color EMBER = new Color(255, 124, 44), ASH = new Color(84, 74, 74), COAL = new Color(52, 42, 44), COAL_DARK = new Color(30, 24, 28);
 
     /** A block of it in screen pixels, from the place of the plant. A tip has two colours: fresh and old. */
     private record Part(int x, int y, int w, int h, Color color, Color fresh) { }
 
     private final List<Part> parts = new ArrayList<>();
     private final int cutAt, dot;
+    private final boolean burnt;
     private final int[] shadow;                        // middle, ground and width; or null for one as wide as the tile
 
     /**
      * @param look what it was; its picture begins at left, top
+     * @param burnt black, and it glows for a while
      * @param row  how far up a second row of it stands, or 0
      */
-    Stump(Plants.Kind kind, Plants.Look look, int left, int top, int dot, int row, Color tint, long place, int now) {
+    Stump(Plants.Kind kind, Plants.Look look, int left, int top, int dot, int row, Color tint, long place, int now, boolean burnt) {
         cutAt = now;
+        this.burnt = burnt;
         this.dot = dot;
         Random r = new Random(place);
         int ground = look.foot / Plants.DOT;
@@ -78,6 +82,12 @@ final class Stump {
     /** One stub that stands on the row y; a leaning one ends a dot further to that side. */
     private void stub(int x, int y, int w, int h, int lean, Color dark, Color body, Color old, Color fresh) {
         int tip = Math.abs(lean) == 1 ? lean * dot : 0;
+        if (burnt) {
+            dark = COAL_DARK;
+            body = COAL;
+            old = (x / dot + h) % 3 == 0 ? ASH : COAL;
+            fresh = EMBER;
+        }
         parts.add(new Part(x, y - dot, w * dot, dot, dark, null));
         if (h > 2) parts.add(new Part(x, y - (h - 1) * dot, w * dot, (h - 2) * dot, body, null));
         parts.add(new Part(x + tip, y - h * dot, w * dot, dot, old, fresh));
@@ -85,6 +95,13 @@ final class Stump {
 
     /** Dark, middle and light of its leaves, without the flowers. */
     private static Color[] colorsOf(Plants.Look look, Color tint) {
+        if (look.stubs == null) look.stubs = colorsOf(look);
+        Color[] out = look.stubs.clone();
+        if (tint != null) for (int i = 0; i < out.length; i++) out[i] = new Color(out[i].getRed() * tint.getRed() / 255, out[i].getGreen() * tint.getGreen() / 255, out[i].getBlue() * tint.getBlue() / 255);
+        return out;
+    }
+
+    private static Color[] colorsOf(Plants.Look look) {
         List<int[]> seen = new ArrayList<>(), green = new ArrayList<>();         // those that are really green go first
         Sprite.beginPixelBatch();
         try {
@@ -109,7 +126,7 @@ final class Stump {
         double[] at = { 0.15, 0.5, 0.8 };
         for (int i = 0; i < 3; i++) {
             int[] c = seen.get((int) (at[i] * (seen.size() - 1)));
-            out[i] = tint == null ? new Color(c[1], c[2], c[3]) : new Color(c[1] * tint.getRed() / 255, c[2] * tint.getGreen() / 255, c[3] * tint.getBlue() / 255);
+            out[i] = new Color(c[1], c[2], c[3]);
         }
         return out;
     }
@@ -124,7 +141,7 @@ final class Stump {
     }
 
     void draw(GdxRenderer g2, int x, int y, int now) {
-        float fresh = Math.round(Math.max(0f, 1f - Math.max(0, now - cutAt) / (float) FRESH) * 5) / 5f;  // in a few steps
+        float fresh = Math.round(Math.max(0f, 1f - Math.max(0, now - cutAt) / (burnt ? FRESH * 0.35f : FRESH)) * 5) / 5f;  // in a few steps
         for (int i = 0; i < parts.size(); i++) {
             Part p = parts.get(i);
             g2.drawBlock(x + p.x, y + p.y, p.w, p.h, p.fresh == null || fresh == 0f ? p.color : mix(p.color, p.fresh, fresh * 0.8f));

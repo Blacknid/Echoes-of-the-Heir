@@ -53,6 +53,8 @@ public class RenderPipeline {
     public RenderPipeline(GamePanel gp) {
         this.gp = gp;
         cliffShadow = new environment.CliffShadow(gp);
+        hillLight = new environment.HillLight(gp);
+        hillFront = new environment.HillFront(gp, hillLight);
         agroEnemyIndicator = util.ResourceCache.loadScaledImageIfPresent(
             "/res/effects/aggro_enemy.png", gp.tileSize / 2, gp.tileSize / 2);
     }
@@ -168,8 +170,11 @@ public class RenderPipeline {
             g2.setAlpha(1f);
             if (e == gp.player) gp.games.drawBehindPlayer(g2);
             if (gp.mapEditor.seesThrough(e)) g2.setAlpha(0.25f);
+            g2.setShade(shadeOn(e));
             e.draw(g2);
+            g2.setShade(1f);
             g2.setAlpha(1f);
+            coverByHill(g2, e, true);
             if (e == gp.player) playerDrawn = true;
             else if (e.type == Entity.TYPE_MONSTER) gp.player.drawFire(g2, e);
         }
@@ -283,6 +288,14 @@ public class RenderPipeline {
     private final java.util.Map<Integer, map.Decks.Deck> tilesUnder = new java.util.TreeMap<>();
 
     private map.Decks decks() { return gp.eHandler.secrets.decks; }
+    /** Darker in the shadow of a high bridge. */
+    private float shadeOn(Entity e) {
+        if (decks().isEmpty() || e.type != Entity.TYPE_PLAYER && e.type != Entity.TYPE_NPC && e.type != Entity.TYPE_MONSTER || decks().on(e) != null) return 1f;
+        float most = 0f;
+        for (map.Decks.Deck d : decks().all()) most = Math.max(most, d.bridge.shadeAt(e.getCenterX(), e.worldY + gp.tileSize - 6));
+        return 1f - 0.22f * most;
+    }
+
     private boolean isTileUnder(int i) { return !tilesUnder.isEmpty() && tilesUnder.containsKey(i); }
 
     /** Take what the planks cover out of the list. */
@@ -296,7 +309,7 @@ public class RenderPipeline {
             ArrayList<Entity> below = new ArrayList<>();
             under.put(d, below);
             entityList.removeIf(e -> {
-                if (e instanceof tile.IT_Bridge || e == d.bridge.front()) return false;
+                if (e instanceof tile.IT_Bridge || e == d.bridge.front() || e == d.bridge.ladder()) return false;
                 int foot = e.worldY + e.solidArea.y + e.solidArea.height + e.depthSortYOffset;
                 if (!d.covers(e.worldX + e.solidArea.x + e.solidArea.width / 2, foot, e instanceof tile.IT_Prop, ts) || decks().level(e, d) != map.Decks.BELOW) return false;
                 below.add(e);
@@ -329,6 +342,7 @@ public class RenderPipeline {
             } else {
                 if (e == gp.player) gp.games.drawBehindPlayer(g2);
                 e.draw(g2);
+                coverByHill(g2, e, false);
                 if (e == gp.player) playerDrawn = true;
                 n++;
             }
@@ -363,6 +377,16 @@ public class RenderPipeline {
     // stands in front of who swings: right before the first of those that covers some of it.
     private boolean playerDrawn, swingDue, shadowDue;
     private environment.CliffShadow cliffShadow;
+    private environment.HillLight hillLight;
+    private environment.HillFront hillFront;
+
+    /** The edge of a hill they stand behind. Plants and what lies flat stay as they are. */
+    private void coverByHill(GdxRenderer g2, Entity e, boolean bridges) {
+        if (e instanceof tile.IT_GrassPatch || e instanceof tile.IT_LilyPad || e instanceof tile.IT_LeafPile || e instanceof tile.IT_Bridge) return;
+        g2.setShade(1f);
+        g2.setAlpha(1f);
+        hillFront.cover(g2, e, bridges);
+    }
 
     private void swingBeforeTile(GdxRenderer g2, int tile) {
         swingBefore(g2, gp.tileM.getDepthTileBounds(tile), gp.tileM.getDepthTileSortY(tile));
@@ -400,6 +424,7 @@ public class RenderPipeline {
     private void drawGroundShadows(GdxRenderer g2) {
         gp.drips.draw(g2);
         gp.eHandler.drawPuddles(g2);
+        hillLight.draw(g2);
         cliffShadow.draw(g2);
         if (gp.gameState != GamePanel.titleState) gp.games.drawOnWater(g2);
         if (gp.iTile != null) {
@@ -840,6 +865,8 @@ public class RenderPipeline {
                 if (b.isInView()) {
                     addToRenderList(b, Integer.MAX_VALUE / 4);
                     addToRenderList(b.front(), Integer.MAX_VALUE / 4);
+                    for (Entity leg : b.legs()) addToRenderList(leg, Integer.MAX_VALUE / 4);
+                    if (b.ladder() != null) addToRenderList(b.ladder(), Integer.MAX_VALUE / 4);
                 }
                 continue;
             }

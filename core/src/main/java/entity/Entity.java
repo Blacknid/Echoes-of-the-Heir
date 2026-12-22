@@ -340,6 +340,8 @@ public class Entity {
     public boolean castsShadow = false;
     public gfx.Color lightColor = null; // custom light tint (null = default orange)
     public boolean eventLayerLight = false; // transient static light loaded from the TMX Events layer
+    /** Only there to be looked at: nobody can take it. Property "pickup" = false of an item on the map. */
+    public boolean onlyDecoration = false;
     public boolean removeOnPickup = true;   // for touch-pickups in the Objects layer; remove from world after a successful pickup
 
     // TILED / EDITOR METADATA
@@ -619,7 +621,7 @@ public class Entity {
             npcStepIndex++; // advance now so next arrival loads the one after this
         }
     }
-    public void interact() { if (GroundItem.isGear(this)) gp.player.pullOut(this); }
+    public void interact() { if (GroundItem.isGear(this) && !onlyDecoration) gp.player.pullOut(this); }
     public void damageReaction() {}
 
     /** True if this is about to hurt the player, within so many ticks, where they stand now. */
@@ -1286,6 +1288,13 @@ public class Entity {
         if (shadowFeet.width() <= 0f || alpha <= 0f) return;
         int px = Math.max(1, (int) Math.round(gp.scale)), w = (int) (gp.tileSize * poseScale()), h = Math.round(w * shadowAspect);
         int x = worldX - gp.getCamWorldX() + gp.player.screenX, y = worldY - gp.getCamWorldY() + gp.player.screenY;
+        int climbs = poseY() < 0 ? map.Climb.NONE : gp.climb.of(this);
+        if (map.Climb.isHold(climbs)) {
+            GroundShadow.below(g2, x - (w - gp.tileSize) / 2 + poseX() + Math.round(shadowFeet.middle() * w / px) * px, y - (h - gp.tileSize) + Math.round(shadowFeet.ground() * h / px) * px - px,
+                Math.max(9f, Math.min(24f, shadowFeet.width() * w / px + 3)), gp.climb.height(this), px, alpha);
+            return;
+        }
+        if (climbs == map.Climb.STEPS) size *= 0.8f;
         GroundShadow.oval(g2, x - (w - gp.tileSize) / 2 + poseX() + Math.round(shadowFeet.middle() * w / px) * px,
             y - (h - gp.tileSize) + Math.round(shadowFeet.ground() * h / px) * px - px,
             (person ? Math.max(17f, Math.min(24f, shadowFeet.width() * w / px + 7)) : Math.max(8f, shadowFeet.width() * w / px + 1)) * size, -poseY() / (float) px, px, alpha);

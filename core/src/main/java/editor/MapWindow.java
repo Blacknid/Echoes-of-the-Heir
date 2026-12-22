@@ -22,7 +22,7 @@ final class MapWindow {
         Page(String title) { this.title = title; }
     }
 
-    private static final int ROW = 14, LABEL = 45;
+    private static final int ROW = 13, LABEL = 45;
 
     /** A property of the map with what it can be: pairs of a value and its name. The value null takes the property away. */
     private record Choice(String label, String property, String type, String... values) { }
@@ -40,6 +40,7 @@ final class MapWindow {
         new Choice("Clouds", "clouds", "bool", null, "Off", "true", "On"),
         new Choice("Fog", "fog", "bool", null, "Off", "true", "On"),
         new Choice("Fireflies", "fireflies", "bool", null, "Off", "true", "On"),
+        new Choice("Plants", "plants", null, null, "Grow back", "protected", "Protected", "gone", "Cut for good"),
         new Choice("Steps", "footsteps", null, null, "Grass", "dirt", "Dirt", "stone", "Stone", "wood", "Wood"),
     };
 

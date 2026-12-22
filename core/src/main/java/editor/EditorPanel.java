@@ -255,6 +255,7 @@ final class EditorPanel {
 
     /** Choose only this one, or add it to the others (and take it out again). */
     private void choose(Item it, boolean several) {
+        if (!items.getOrDefault(editor.tool, List.of()).contains(it)) return; // a key took another tool before this click came
         List<Item> list = chosen(editor.tool);
         if (!several || !editor.tool.placesObjects()) {
             list.clear();
@@ -482,6 +483,7 @@ final class EditorPanel {
         if (tip != null) tip.run();
         if (editor.isWriting()) drawWriting();
         if (editor.helpOpen) drawKeys();
+        if (editor.rescued() != null) drawRescue();
         ui.end();
     }
 
@@ -555,7 +557,7 @@ final class EditorPanel {
         }
         y += editor.tool.placesObjects() ? 47 : rowsUsed * 15 + 1;
 
-        if (editor.tool.placesSingles()) y = drawSelected(x, y);
+        if (editor.tool.placesSingles() || editor.tool == Tool.HAND) y = drawSelected(x, y);
 
         if (editor.tool == Tool.SELECT) drawSelection(g2, x, y + 1, bottom);
         else if (editor.tool == Tool.NATURE) drawNature(x, y + 4);
@@ -705,6 +707,22 @@ final class EditorPanel {
     }
 
     // ── All keys ─────────────────────────────────────────────────────────────
+
+    private void drawRescue() {
+        boolean changed = editor.rescued().isOutdated();
+        int w = 236, h = changed ? 84 : 62, x = (ui.w - w) / 2, y = (ui.h - h) / 2, by = y + h - 21;
+        ui.hot(0, 0, ui.w, ui.h, null, null); // nothing else before the answer
+        ui.box(x, y, w, h, PixelUi.PANEL_LO, PixelUi.GOLD);
+        ui.textCentered("The game broke with unsaved edits", x, y + 8, w, PixelUi.GOLD);
+        ui.textCentered("From " + editor.rescued().when() + ". Take them back?", x, y + 21, w, PixelUi.TEXT);
+        if (changed) {
+            ui.textCentered("This map was changed since then.", x, y + 36, w, PixelUi.DIM);
+            ui.textCentered("Taking them back undoes that.", x, y + 47, w, PixelUi.DIM);
+        }
+        ui.textButton("Take back", x + 8, by, 70, 14, PixelUi.GOLD, () -> editor.answerRescue(true));
+        ui.textButton("Throw away", x + 83, by, 70, 14, PixelUi.EDGE, () -> editor.answerRescue(false));
+        ui.textButton("Later", x + 158, by, 70, 14, PixelUi.EDGE, () -> editor.handleKey(com.badlogic.gdx.Input.Keys.ESCAPE, false));
+    }
 
     private void drawKeys() {
         int w = Math.min(400, ui.w - 16), h = 240, x = (ui.w - w) / 2, y = (ui.h - h) / 2, half = w / 2;
@@ -893,7 +911,7 @@ final class EditorPanel {
     private void drawHelp(int x, int y) {
         String[] lines = switch (editor.tool) {
             case WALL -> new String[]{ "Drag a box where", "nobody may walk.", "Red = blocked.", "", "Shift: exact size" };
-            case HAND -> new String[]{ "Grab anything and", "drag it somewhere", "else." };
+            case HAND -> new String[]{ "Grab anything and", "drag it somewhere", "else.", "", "Click a plant to", "choose what blows", "do to it." };
             case PATH -> new String[]{ "This map has no", "terrain sets yet.", "", "Make one in Tiled:", "open a tileset and", "choose Terrain Sets." };
             case CLIFF -> new String[]{ "This map has no", "cliff tiles.", "", "Make a new map from", "one that has them." };
             case BROOM -> new String[]{ "Drag over what", "should go away." };

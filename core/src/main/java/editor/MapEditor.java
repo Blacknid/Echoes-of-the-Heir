@@ -287,7 +287,44 @@ public final class MapEditor {
         releaseInput();
         active = true;
         say("Editing " + file.getName());
+        if (!isDirty()) rescue = Rescue.of(file, cliffFile());
     }
+
+    // ── After a crash ────────────────────────────────────────────────────────
+
+    private Rescue rescue;                // found when the editor opened; it waits for an answer
+
+    Rescue rescued() { return rescue; }
+
+    /** The game is about to stop: keep what was not saved. Returns where, or null if there was nothing. */
+    public String rescueEdits() throws IOException {
+        if (!isDirty()) return null;
+        String before = TmxPatcher.read(file);
+        Rescue.keep(file, cliffFile(), patch(before).text, cliff.now().isEmpty() ? "" : cliff.now().write(), before);
+        return Rescue.FOLDER.getAbsolutePath();
+    }
+
+    void answerRescue(boolean take) {
+        Rescue r = rescue;
+        rescue = null;
+        if (r == null) return;
+        try {
+            if (!take) {
+                r.throwAway();
+                say("Thrown away");
+                return;
+            }
+            String old = r.takeBack();
+            endSession();
+            gp.reloadCurrentMapDebug();
+            say("Your edits are back. The old map: " + old);
+        } catch (IOException e) {
+            say("That did not work: " + e.getMessage());
+            e.printStackTrace(System.out);
+        }
+    }
+
+    private File cliffFile() { return new File(ResourceCache.getDevSourceDir(), map.Cliffs.fileOf(tmxPath)); }
 
     public void close() {
         if (!active) return;
@@ -301,6 +338,7 @@ public final class MapEditor {
         endStroke();
         nature.letGo();
         active = helpOpen = false;
+        rescue = null;
         gp.tileM.seeRadius = 0;
         panel.finder.stop();
         panel.finder.save();
@@ -532,7 +570,7 @@ public final class MapEditor {
     /** What the cliffs tool drew lies beside the map. */
     private void saveCliffs() throws IOException {
         if (!cliff.isDirty()) return;
-        File beside = new File(ResourceCache.getDevSourceDir(), map.Cliffs.fileOf(tmxPath));
+        File beside = cliffFile();
         if (!cliff.now().isEmpty()) java.nio.file.Files.writeString(beside.toPath(), cliff.now().write());
         else java.nio.file.Files.deleteIfExists(beside.toPath());
         cliff.wasSaved();
@@ -850,7 +888,7 @@ public final class MapEditor {
         if (!e.cells.isEmpty()) gp.tileM.rebuildReflectiveTilePositions();
         if (selected != null && !objects.contains(selected)) { // stay with the same thing, as it is now
             List<Placed> now = forward ? e.added : e.removed;
-            selected = now.size() == 1 && tool.placesSingles() && tool.types().contains(now.get(0).type) ? now.get(0) : null;
+            selected = now.size() == 1 && (tool.placesSingles() ? tool.types().contains(now.get(0).type) : canBeCut(now.get(0))) ? now.get(0) : null;
         }
     }
 
@@ -961,6 +999,12 @@ public final class MapEditor {
         gp.tileM.seeY = wy;
         gp.tileM.seeRadius = seeThrough && !overMenu ? SEE_RADIUS : 0;
 
+        if (rescue != null) { // first the answer
+            if (newLeft) panel.press(m.gameX, m.gameY);
+            wasLeft = left;
+            wasRight = right;
+            return;
+        }
         if (helpOpen) {
             if (newLeft || newRight) helpOpen = false;
             wasLeft = left;
@@ -1095,6 +1139,10 @@ public final class MapEditor {
         if (left && tool.placesSingles()) {
             selected = thingAt(wx, wy, tool);
             if (selected != null) next = Action.MOVE; // or just a click, which shows its settings
+        }
+        if (left && tool == Tool.HAND) {
+            Placed p = thingAt(wx, wy, tool);
+            selected = canBeCut(p) ? p : null;
         }
         if ((next == Action.GROUND || next == Action.UNGROUND) && grounds.isEmpty()) {
             say("This map has no terrain sets yet");
@@ -1531,16 +1579,84 @@ public final class MapEditor {
             say("Too big: 4 by 4 tiles at most");
             return;
         }
-        selected = add(item, withStart(item.type(), Things.block(item, toMap(r.x), toMap(r.y), toMap(r.width), toMap(r.height), false)));
+        String block = withStart(item.type(), Things.block(item, toMap(r.x), toMap(r.y), toMap(r.width), toMap(r.height), false));
+        if ("IT_Bridge".equals(item.type())) block = TmxPatcher.withProperty(block, "from", null, startOf(r));
+        selected = add(item, block);
         if (strokeTool == Tool.SECRET) {
             if ("IT_FightArea".equals(item.type())) say(monstersIn(r) + " monsters in it. Take it by its rim");
         } else if (selected != null) say("Now choose where it leads, in the menu");
     }
 
+    /** The end of a bridge where its drawing began. */
+    private String startOf(Rect r) {
+        return r.width >= r.height ? lastWorldX >= startX ? "left" : "right" : lastWorldY >= startY ? "top" : "bottom";
+    }
+
+    private String bridgeKey = "";
+    private map.Decks.Deck bridge;
+
+    /** The high bridge that is being drawn or is chosen; null if there is none. */
+    private map.Decks.Deck shownBridge() {
+        Rect r;
+        String from, end = "";
+        if (action == Action.BOX && strokeTool == Tool.SECRET && "IT_Bridge".equals(panel.item(strokeTool).type())) {
+            r = boxRect(startX, startY, lastWorldX, lastWorldY);
+            from = startOf(r);
+        } else if (selected != null && "IT_Bridge".equals(selected.type) && tool == Tool.SECRET) {
+            r = shownBounds(selected);
+            if (r == null) return null;
+            from = Things.property(selected.block, "from");
+            end = Things.property(selected.block, "end");
+        } else return null;
+        String key = r.x + " " + r.y + " " + r.width + " " + r.height + from + end + gp.cChecker.wallsVersion();
+        if (!key.equals(bridgeKey)) {
+            bridgeKey = key;
+            bridge = r.width < gp.tileSize || r.height < gp.tileSize ? null : gp.eHandler.secrets.decks.wouldBe(new tile.IT_Bridge(gp, r.x, r.y, r.width, r.height, "", from, end));
+        }
+        return bridge;
+    }
+
+    /** Its box, also while it hangs at the mouse: it is not on the map then. Null if there is none. */
+    private Rect shownBounds(Placed p) { return p != grabbed || p.isEvent() || grabbedLive == null ? p.bounds() : grabbedLive.artBounds(); }
+
+    /** How high it and the two hills are, and what leads to the higher or lower one. */
+    private void labelBridge() {
+        map.Decks.Deck d = shownBridge();
+        if (d == null) return;
+        boolean known = d.hill0 > 0 && d.hill1 > 0;
+        int starts = d.bridge.startsAt(), first = starts >= 0 ? starts : d.hill0 <= d.hill1 ? 0 : 1;
+        int mx = d.box.x + d.box.width / 2, my = d.box.y + d.box.height / 2, out = gp.tileSize;
+        for (int i = 0; i < 2; i++) {
+            int h = i == 0 ? d.hill0 : d.hill1, dir = i == 0 ? -1 : 1;
+            String s = (i == first ? "Start: " : "Hill: ") + (h > 0 ? h : "?");
+            if (d.across) tagAt(s, i == 0 ? d.box.x - out : d.box.x + d.box.width + out, my, i == first ? GOLD : WAY);
+            else tagAt(s, mx, i == 0 ? d.box.y - out / 2 : d.box.y + d.box.height + out, i == first ? GOLD : WAY);
+        }
+        String what = !known ? "Height ?: both ends count as equal" : "Bridge: " + d.height;
+        if (d.lacksRoom) what += "  No room for a ladder";
+        else if (d.end != null) what += switch (d.end.kind) {
+            case WALL -> "  Wall";
+            case ROLLED -> "  Rolled ladder " + (d.end.rise > 0 ? "up " : "down ") + Math.abs(d.end.rise);
+            default -> "  Ladder " + (d.end.rise > 0 ? "up " : "down ") + Math.abs(d.end.rise);
+        };
+        tagAt(what, mx, my, d.lacksRoom || !known ? RED : GOLD);
+    }
+
+    private void tagAt(String s, int worldX, int worldY, Color c) {
+        panel.tag(s, Math.round(sx(worldX) * gp.viewZoom), Math.round(sy(worldY) * gp.viewZoom), c);
+    }
+
+    /** The place of its ladder. */
+    private void drawBridge(GdxRenderer g2) {
+        map.Decks.Deck d = shownBridge();
+        if (d == null || d.end == null || d.end.kind == map.DeckEnd.Kind.WALL) return;
+        frame(g2, new Rect((d.end.across ? d.end.ropeX() : d.end.artX()) - 20, d.end.artTop(), 40, d.end.artFoot() - d.end.artTop()), GOLD);
+    }
+
     /** The box of this drag; what the Secrets tool draws always covers whole tiles. */
     private Rect boxRect(int x0, int y0, int x1, int y1) { return wallRect(x0, y0, x1, y1, tool == Tool.SECRET ? gp.tileSize : 0); }
 
-    private long monstersIn(Rect r) { return objects.stream().filter(p -> "Monster".equals(p.type) && p.live != null && r.contains(p.live.getCenterX(), p.live.getCenterY())).count(); }
+    private long monstersIn(Rect r) { return r == null ? 0 : objects.stream().filter(p -> "Monster".equals(p.type) && p.live != null && r.contains(p.live.getCenterX(), p.live.getCenterY())).count(); }
 
     /** Whether a tool deals with this thing. Hidden ones only with the tools that show them. */
     private static boolean reaches(Tool t, Placed p) {
@@ -1633,6 +1749,9 @@ public final class MapEditor {
         return things.settings(selected.type, selected.block, selected.live, this::changeSelected, this::say);
     }
 
+    /** The glove chooses these when it takes them: what a blow does to them can be set. */
+    private static boolean canBeCut(Placed p) { return p != null && p.live instanceof tile.IT_GrassPatch; }
+
     /** What the chosen thing is called, or null when none is chosen. */
     String selectedName() {
         if (selected == null) return null;
@@ -1641,9 +1760,10 @@ public final class MapEditor {
             case "MapTransition" -> "Walk through";
             case "Door" -> "hidden".equals(selected.value) ? "Press to enter" : "Visible door";
             case "Chest" -> "Chest";
-            case "IT_FightArea" -> "Fight area: " + monstersIn(selected.bounds()) + " monsters";
+            case "IT_FightArea" -> "Fight area: " + monstersIn(shownBounds(selected)) + " monsters";
             case "IT_PaintingPiece" -> "Painting piece " + Things.pieceOf(selected.block) + " of " + map.Secrets.PIECES;
             case "Board" -> "Wish board";
+            case "IT_GrassPatch", "IT_Grass" -> tile.Plants.of("IT_Grass".equals(selected.type) ? "blades" : selected.value).name();
             case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall" ->
                 Things.secrets().stream().filter(i -> i.type().equals(selected.type)).findFirst().orElseThrow().label();
             default -> Things.readable(selected.value);
@@ -1932,6 +2052,12 @@ public final class MapEditor {
     // ── Keys and wheel ───────────────────────────────────────────────────────
 
     public void handleKey(int code, boolean ctrl) {
+        if (rescue != null) {
+            if (code == Input.Keys.ENTER || code == Input.Keys.NUMPAD_ENTER) answerRescue(true);
+            if (code == Input.Keys.FORWARD_DEL) answerRescue(false);
+            if (code == Input.Keys.ESCAPE) rescue = null; // asked again next time
+            return;
+        }
         if (typing != null) {
             if (code == Input.Keys.ENTER || code == Input.Keys.NUMPAD_ENTER) stopTyping(true);
             if (code == Input.Keys.ESCAPE) stopTyping(false);
@@ -2296,6 +2422,7 @@ public final class MapEditor {
     /** What is written on those boxes; the menu calls this, as it has the pixel font. */
     void labelMarkers() {
         if (errand == null && tool == Tool.SECRET) labelSignals();
+        if (errand == null) labelBridge();
         if (errand == null && tool != Tool.DOOR && tool != Tool.HAND) return;
         for (Placed p : objects) {
             Rect r = isMarked(p) && !"IT_FightArea".equals(p.type) ? p.bounds() : null;
@@ -2325,9 +2452,12 @@ public final class MapEditor {
 
     /** Preview of what a click here would do. */
     private void drawCursor(GdxRenderer g2, int wx, int wy) {
+        drawBridge(g2);
         if (ghost != null) {
             g2.setAlpha(action == Action.MOVE ? 0.85f : 0.6f);
-            ghost.draw(g2);
+            if (ghost instanceof tile.IT_Bridge b) b.drawFlat(g2);
+            else ghost.draw(g2);
+            g2.setAlpha(1f);
             if (ghost instanceof tile.IT_LilyPad && !tile.IT_LilyPad.floats(gp, ghost.worldX, ghost.worldY)) {
                 Rect r = ghost.artBounds();
                 g2.setAlpha(1f);

@@ -82,6 +82,7 @@ public final class SFX {
     public static final int RUSTLE_REEDS   = 80;
     public static final int RUSTLE_LEAVES  = 83;
     public static final int RUSTLE_DASH    = 86;
+    public static final int HIT_PLANT      = 87; // a blade goes into one; and the next two
 
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {

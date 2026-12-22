@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="79" nextobjectid="677">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="79" nextobjectid="845">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
   <property name="ambience" value="village"/>
@@ -15358,29 +15358,34 @@
    </properties>
    <point/>
   </object>
-  <object id="672" name="Shadow blade" type="Item" x="2455" y="2348" width="32" height="32">
+  <object id="677" name="Shadow blade" type="Item" x="2455" y="2348" width="32" height="32">
    <properties>
+    <property name="pickup" type="bool" value="false"/>
     <property name="itemId" value="shadow_blade"/>
    </properties>
   </object>
-  <object id="673" name="Wooden sword" type="Item" x="2552" y="2323" width="32" height="32">
+  <object id="678" name="Iron sword" type="Item" x="2539" y="2395" width="32" height="32">
    <properties>
-    <property name="itemId" value="wooden_sword"/>
-   </properties>
-  </object>
-  <object id="674" name="Iron sword" type="Item" x="2539" y="2395" width="32" height="32">
-   <properties>
+    <property name="pickup" type="bool" value="false"/>
     <property name="itemId" value="iron_sword"/>
    </properties>
   </object>
-  <object id="675" name="Knight blade" type="Item" x="2637" y="2359" width="32" height="32">
+  <object id="679" name="Wooden sword" type="Item" x="2552" y="2323" width="32" height="32">
    <properties>
-    <property name="itemId" value="knight_blade"/>
+    <property name="pickup" type="bool" value="false"/>
+    <property name="itemId" value="wooden_sword"/>
    </properties>
   </object>
-  <object id="676" name="Royal scepter" type="Item" x="2582" y="2284" width="32" height="32">
+  <object id="680" name="Royal scepter" type="Item" x="2582" y="2284" width="32" height="32">
    <properties>
+    <property name="pickup" type="bool" value="false"/>
     <property name="itemId" value="royal_scepter"/>
+   </properties>
+  </object>
+  <object id="681" name="Knight blade" type="Item" x="2637" y="2359" width="32" height="32">
+   <properties>
+    <property name="pickup" type="bool" value="false"/>
+    <property name="itemId" value="knight_blade"/>
    </properties>
   </object>
  </objectgroup>
@@ -16778,6 +16783,1137 @@
    <point/>
   </object>
   <object id="669" name="Old grass" type="IT_GrassPatch" x="2465" y="2285">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="682" name="Tuft" type="IT_GrassPatch" x="1404" y="1820">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="683" name="Red flowers" type="IT_GrassPatch" x="1884" y="1822">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="684" name="Red flowers" type="IT_GrassPatch" x="1824" y="1824">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="685" name="Tuft" type="IT_GrassPatch" x="1252" y="1834">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="686" name="Red flowers" type="IT_GrassPatch" x="1894" y="1846">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="687" name="Tuft" type="IT_GrassPatch" x="1826" y="1848">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="688" name="Tuft" type="IT_GrassPatch" x="1404" y="1856">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="689" name="White flowers" type="IT_GrassPatch" x="1276" y="1856">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="690" name="White flowers" type="IT_GrassPatch" x="1256" y="1858">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="691" name="White flowers" type="IT_GrassPatch" x="1304" y="1858">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="692" name="Tuft" type="IT_GrassPatch" x="1368" y="1862">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="693" name="White flowers" type="IT_GrassPatch" x="1344" y="1860">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="694" name="Tuft" type="IT_GrassPatch" x="1788" y="1864">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="695" name="Tuft" type="IT_GrassPatch" x="1288" y="1880">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="696" name="Tuft" type="IT_GrassPatch" x="1894" y="1884">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="697" name="Red flowers" type="IT_GrassPatch" x="1866" y="1882">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="698" name="Tuft" type="IT_GrassPatch" x="1790" y="1886">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="699" name="Tuft" type="IT_GrassPatch" x="1830" y="1888">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="700" name="White flowers" type="IT_GrassPatch" x="1248" y="1888">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="701" name="Tuft" type="IT_GrassPatch" x="1412" y="1898">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="702" name="Tuft" type="IT_GrassPatch" x="1318" y="1912">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="703" name="Tuft" type="IT_GrassPatch" x="1890" y="1914">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="704" name="Tuft" type="IT_GrassPatch" x="1406" y="1916">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="705" name="White flowers" type="IT_GrassPatch" x="1248" y="1920">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="706" name="Dandelion" type="IT_GrassPatch" x="1824" y="1920">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="707" name="Red flowers" type="IT_GrassPatch" x="1850" y="1924">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="708" name="Tuft" type="IT_GrassPatch" x="1820" y="1944">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="709" name="Tuft" type="IT_GrassPatch" x="1346" y="1946">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="710" name="White flowers" type="IT_GrassPatch" x="1256" y="1946">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="711" name="Tuft" type="IT_GrassPatch" x="1878" y="1950">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="712" name="Tuft" type="IT_GrassPatch" x="1864" y="1950">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="713" name="Tuft" type="IT_GrassPatch" x="1276" y="1952">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="714" name="Tuft" type="IT_GrassPatch" x="1408" y="1952">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="715" name="Red bush" type="IT_GrassPatch" x="1384" y="1958">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="red_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="716" name="Tuft" type="IT_GrassPatch" x="1376" y="1978">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="717" name="Bush" type="IT_GrassPatch" x="1306" y="1982">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="718" name="Tuft" type="IT_GrassPatch" x="1824" y="1984">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="719" name="White flowers" type="IT_GrassPatch" x="1258" y="1992">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="720" name="White flowers" type="IT_GrassPatch" x="1272" y="1992">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="721" name="Tuft" type="IT_GrassPatch" x="1270" y="2010">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="722" name="Tuft" type="IT_GrassPatch" x="1308" y="2014">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="723" name="Tuft" type="IT_GrassPatch" x="1926" y="2014">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="724" name="Tuft" type="IT_GrassPatch" x="1248" y="2016">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="725" name="Tuft" type="IT_GrassPatch" x="1344" y="2016">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="726" name="Tuft" type="IT_GrassPatch" x="1830" y="2016">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="727" name="Tuft" type="IT_GrassPatch" x="1378" y="2018">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="728" name="Tuft" type="IT_GrassPatch" x="1882" y="2022">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="729" name="Tuft" type="IT_GrassPatch" x="1406" y="2024">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="730" name="Tuft" type="IT_GrassPatch" x="1250" y="2038">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="731" name="Tuft" type="IT_GrassPatch" x="1856" y="2048">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="732" name="Tuft" type="IT_GrassPatch" x="1830" y="2050">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="733" name="Tuft" type="IT_GrassPatch" x="1412" y="2054">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="734" name="Tuft" type="IT_GrassPatch" x="1820" y="2072">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="735" name="Tuft" type="IT_GrassPatch" x="1436" y="2072">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="736" name="Tuft" type="IT_GrassPatch" x="1248" y="2080">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="737" name="Tall grass" type="IT_GrassPatch" x="1472" y="2080">
+   <properties>
+    <property name="variant" value="tall_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="738" name="Tuft" type="IT_GrassPatch" x="1248" y="2112">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="739" name="Tall grass" type="IT_GrassPatch" x="1440" y="2112">
+   <properties>
+    <property name="variant" value="tall_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="740" name="Tuft" type="IT_GrassPatch" x="1820" y="2118">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="741" name="Tuft" type="IT_GrassPatch" x="1762" y="2134">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="742" name="Tuft" type="IT_GrassPatch" x="1568" y="2144">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="743" name="Red flowers" type="IT_GrassPatch" x="1890" y="2168">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="744" name="Tuft" type="IT_GrassPatch" x="1928" y="2176">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="745" name="Tuft" type="IT_GrassPatch" x="1864" y="2178">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="746" name="Tuft" type="IT_GrassPatch" x="1472" y="2182">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="747" name="Tuft" type="IT_GrassPatch" x="1536" y="2206">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="748" name="Tuft" type="IT_GrassPatch" x="1248" y="2208">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="749" name="Tuft" type="IT_GrassPatch" x="1282" y="2214">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="750" name="Tuft" type="IT_GrassPatch" x="1534" y="2232">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="751" name="Tuft" type="IT_GrassPatch" x="1274" y="2232">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="752" name="Tuft" type="IT_GrassPatch" x="1510" y="2242">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="753" name="Tuft" type="IT_GrassPatch" x="1602" y="2246">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="754" name="Tuft" type="IT_GrassPatch" x="1596" y="2262">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="755" name="Berry bush" type="IT_GrassPatch" x="1698" y="2266">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="berry_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="756" name="Tuft" type="IT_GrassPatch" x="1280" y="2272">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="757" name="Tuft" type="IT_GrassPatch" x="1248" y="2272">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="758" name="Tuft" type="IT_GrassPatch" x="1468" y="2274">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="759" name="Tuft" type="IT_GrassPatch" x="1790" y="2294">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="760" name="Tuft" type="IT_GrassPatch" x="1274" y="2296">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="761" name="Tuft" type="IT_GrassPatch" x="1766" y="2296">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="762" name="Tuft" type="IT_GrassPatch" x="1258" y="2300">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="763" name="Tuft" type="IT_GrassPatch" x="1340" y="2300">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="764" name="Tuft" type="IT_GrassPatch" x="1686" y="2304">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="765" name="Bush" type="IT_GrassPatch" x="1632" y="2304">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="766" name="Tuft" type="IT_GrassPatch" x="1304" y="2306">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="767" name="Tuft" type="IT_GrassPatch" x="1604" y="2308">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="768" name="Blue bush" type="IT_GrassPatch" x="1334" y="2326">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="blue_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="769" name="Tuft" type="IT_GrassPatch" x="1256" y="2326">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="770" name="Dandelion" type="IT_GrassPatch" x="1762" y="2326">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="771" name="Tuft" type="IT_GrassPatch" x="1798" y="2328">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="772" name="Tuft" type="IT_GrassPatch" x="1278" y="2330">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="773" name="Tuft" type="IT_GrassPatch" x="1320" y="2332">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="774" name="Tuft" type="IT_GrassPatch" x="1696" y="2336">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="775" name="Tuft" type="IT_GrassPatch" x="1590" y="2340">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="776" name="Tuft" type="IT_GrassPatch" x="1572" y="2340">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="777" name="Tuft" type="IT_GrassPatch" x="1886" y="2360">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="778" name="Tuft" type="IT_GrassPatch" x="1704" y="2362">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="779" name="Tuft" type="IT_GrassPatch" x="1722" y="2366">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="780" name="Tuft" type="IT_GrassPatch" x="1762" y="2370">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="781" name="Small rock" type="IT_Prop" x="1312" y="2368">
+   <properties>
+    <property name="variant" value="Small rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="782" name="Tuft" type="IT_GrassPatch" x="1760" y="2396">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="783" name="Tuft" type="IT_GrassPatch" x="1654" y="2400">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="784" name="Tuft" type="IT_GrassPatch" x="1734" y="2402">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="785" name="Yellow bush" type="IT_GrassPatch" x="1688" y="2410">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="yellow_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="786" name="Tuft" type="IT_GrassPatch" x="1700" y="2422">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="787" name="Tuft" type="IT_GrassPatch" x="1768" y="2426">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="788" name="Tuft" type="IT_GrassPatch" x="1820" y="2428">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="789" name="Tuft" type="IT_GrassPatch" x="1536" y="2432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="790" name="Tuft" type="IT_GrassPatch" x="1664" y="2432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="791" name="Tuft" type="IT_GrassPatch" x="1792" y="2432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="792" name="Tuft" type="IT_GrassPatch" x="1728" y="2432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="793" name="White flowers" type="IT_GrassPatch" x="1344" y="2432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="794" name="Rock" type="IT_Prop" x="1888" y="2432">
+   <properties>
+    <property name="variant" value="Rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="795" name="Tuft" type="IT_GrassPatch" x="1351" y="1892">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="796" name="Tuft" type="IT_GrassPatch" x="1598" y="2400">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="797" name="Tuft" type="IT_GrassPatch" x="1394" y="2427">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="798" name="Old grass" type="IT_GrassPatch" x="1278" y="2408">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="799" name="Old grass" type="IT_GrassPatch" x="1871" y="2337">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="800" name="Old grass" type="IT_GrassPatch" x="1947" y="2406">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="801" name="Old grass" type="IT_GrassPatch" x="2059" y="2218">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="802" name="Red flowers" type="IT_GrassPatch" x="2083" y="2430">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="803" name="Dandelion" type="IT_GrassPatch" x="2131" y="2177">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="804" name="Dandelion" type="IT_GrassPatch" x="1860" y="1777">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="805" name="White flowers" type="IT_GrassPatch" x="1932" y="1979">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="806" name="Orange flower" type="IT_GrassPatch" x="1925" y="1912">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="807" name="Orange flower" type="IT_GrassPatch" x="1956" y="1833">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="808" name="Yellow flowers" type="IT_GrassPatch" x="2055" y="1847">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_yellow"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="809" name="Yellow flowers" type="IT_GrassPatch" x="2101" y="1806">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_yellow"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="810" name="Tuft" type="IT_GrassPatch" x="2080" y="1816">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="811" name="Tuft" type="IT_GrassPatch" x="2047" y="1958">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="812" name="Tuft" type="IT_GrassPatch" x="2084" y="2013">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="813" name="Tuft" type="IT_GrassPatch" x="2223" y="2141">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="814" name="Bush" type="IT_GrassPatch" x="2111" y="2320">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="815" name="Berry bush" type="IT_GrassPatch" x="2245" y="2279">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="berry_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="816" name="Yellow bush" type="IT_GrassPatch" x="2460" y="2194">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="yellow_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="817" name="Berry bush" type="IT_GrassPatch" x="2235" y="1859">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="berry_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="818" name="Yellow bush" type="IT_GrassPatch" x="2219" y="1939">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="yellow_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="819" name="Yellow bush" type="IT_GrassPatch" x="1347" y="1826">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="yellow_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="820" name="Red flowers" type="IT_GrassPatch" x="1290" y="2176">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="821" name="Blue flower" type="IT_GrassPatch" x="1239" y="2157">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_blue"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="822" name="Blue flower" type="IT_GrassPatch" x="1399" y="2108">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_blue"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="823" name="Orange flower" type="IT_GrassPatch" x="1303" y="2131">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="824" name="Orange flower" type="IT_GrassPatch" x="1361" y="2144">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="825" name="Tuft" type="IT_GrassPatch" x="1350" y="2116">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="826" name="Tuft" type="IT_GrassPatch" x="1437" y="2238">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="827" name="Tuft" type="IT_GrassPatch" x="1456" y="2225">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="828" name="Tuft" type="IT_GrassPatch" x="1461" y="2248">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="829" name="Tuft" type="IT_GrassPatch" x="1532" y="2163">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="830" name="Tuft" type="IT_GrassPatch" x="1421" y="2149">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="831" name="Tuft" type="IT_GrassPatch" x="1627" y="2204">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="832" name="Tuft" type="IT_GrassPatch" x="1679" y="2084">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="833" name="Tuft" type="IT_GrassPatch" x="1706" y="2071">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="834" name="Tuft" type="IT_GrassPatch" x="1586" y="2061">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="835" name="Tuft" type="IT_GrassPatch" x="1574" y="2033">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="836" name="Tuft" type="IT_GrassPatch" x="1655" y="2034">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="837" name="Tuft" type="IT_GrassPatch" x="1653" y="2060">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="838" name="Tuft" type="IT_GrassPatch" x="1566" y="2104">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="839" name="Tuft" type="IT_GrassPatch" x="1519" y="2073">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="840" name="Tuft" type="IT_GrassPatch" x="1447" y="1986">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="841" name="Tuft" type="IT_GrassPatch" x="1448" y="1940">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="842" name="Tuft" type="IT_GrassPatch" x="1468" y="1888">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="843" name="Old grass" type="IT_GrassPatch" x="1690" y="2132">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="844" name="Old grass" type="IT_GrassPatch" x="1904" y="2084">
    <properties>
     <property name="freePlace" type="bool" value="true"/>
    </properties>

@@ -228,6 +228,7 @@ public final class LiveReload {
         now.worldX = old.worldX;
         now.worldY = old.worldY;
         now.tmxId = old.tmxId;
+        now.onlyDecoration = old.onlyDecoration;
         now.loot = old.loot;
         return now;
     }

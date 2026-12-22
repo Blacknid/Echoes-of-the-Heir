@@ -174,6 +174,34 @@ public class MichiGame extends ApplicationAdapter {
 
     @Override
     public void render() {
+        try {
+            frame();
+        } catch (RuntimeException | Error e) {
+            broke(e);
+            throw e;
+        }
+    }
+
+    /** What happened goes to a file, and map edits that were not saved are kept. */
+    private void broke(Throwable e) {
+        StringBuilder text = new StringBuilder("Echoes of the Heir broke on " + java.time.LocalDateTime.now().withNano(0) + "\n");
+        try {
+            text.append("Map: ").append(gp.mapManager.currentMapId).append(", state ").append(gp.gameState).append(gp.mapEditor.isActive() ? ", in the map editor" : "").append('\n');
+            String kept = gp.mapEditor.rescueEdits();
+            if (kept != null) text.append("Unsaved map edits are in ").append(kept).append(". The map editor offers them next time.\n");
+        } catch (Exception | Error also) {
+            text.append("Unsaved map edits could not be kept: ").append(also).append('\n');
+        }
+        java.io.StringWriter trace = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(trace));
+        text.append('\n').append(trace);
+        System.out.println(text);
+        try {
+            java.nio.file.Files.writeString(new java.io.File("crash_log.txt").toPath(), text);
+        } catch (java.io.IOException | RuntimeException ignored) { } // no place to write to, as on a phone
+    }
+
+    private void frame() {
         // Clear to the current map background (or atmospheric dark), replacing the old
         // back-buffer clear in drawToTempScreen.
         gfx.Color bg = (gp != null && gp.mapManager != null && gp.mapManager.mapBackgroundColor != null)

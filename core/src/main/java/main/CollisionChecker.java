@@ -525,7 +525,7 @@ public class CollisionChecker {
                     entityY < objY + gp.obj[i].solidArea.height &&
                     entityY + entity.solidArea.height > objY && !apart(entity, gp.obj[i])) {
                     if (gp.obj[i].collision) entity.collisionOn = true;
-                    if (player) index = i;
+                    if (player && !gp.obj[i].onlyDecoration) index = i;
                 }
             }
         }

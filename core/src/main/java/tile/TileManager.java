@@ -1502,6 +1502,7 @@ public class TileManager {
         lastVisMinRow = minRow; lastVisMaxRow = maxRow;
 
         backgroundVisibleTiles.clear();
+        backAt.clear();
         depthVisibleTiles.clear();
         foregroundVisibleTiles.clear();
         poolIndex = 0;
@@ -1623,6 +1624,29 @@ public class TileManager {
         backgroundVisibleTiles.sort(backgroundTileComparator);
         depthVisibleTiles.sort(depthTileComparator);
         foregroundVisibleTiles.sort(backgroundTileComparator);
+    }
+
+    private final HashMap<Integer, ArrayList<VisibleTileDraw>> backAt = new HashMap<>(); // the background of each cell, when first asked for
+
+    /**
+     * Part of a tile of the background once more, with what lies on it; in art pixels, 16 to a tile.
+     * @return false if that tile is not drawn plainly there
+     */
+    public boolean drawAgain(GdxRenderer g2, int col, int row, int layer, int x, int y, int w) {
+        if (backAt.isEmpty()) for (VisibleTileDraw vt : backgroundVisibleTiles) backAt.computeIfAbsent(vt.worldRow * gp.maxWorldCol + vt.worldCol, k -> new ArrayList<>()).add(vt);
+        ArrayList<VisibleTileDraw> here = backAt.get(row * gp.maxWorldCol + col);
+        if (here == null) return false;
+        boolean found = false;
+        int px = tileSize / 16;
+        for (VisibleTileDraw vt : here) {
+            boolean plain = vt.flipFlags == 0 && vt.opacity > 0.999f && vt.tint == null && vt.image.getWidth() == tileSize && vt.image.getHeight() == tileSize;
+            if (vt.layerIndex == layer && !plain) return false;
+            found |= vt.layerIndex == layer;
+            if (!found || !plain) continue;
+            int n = vt.image.nativeWidth(), m = vt.image.nativeHeight();
+            g2.drawImage(vt.image, vt.screenX + x * px, vt.screenY + y * px, vt.screenX + (x + w) * px, vt.screenY + (y + 1) * px, x * n / 16, y * m / 16, (x + w) * n / 16, (y + 1) * m / 16);
+        }
+        return found;
     }
 
     private void drawTile(GdxRenderer g2, VisibleTileDraw vt) {

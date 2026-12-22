@@ -115,28 +115,28 @@ final class CliffTool {
         out.add(new MapEditor.Setting("Width", width == 1 ? "1 tile" : width + " tiles", this::widen));
         out.add(new MapEditor.Setting("Edges", EDGES[c != null ? c.edges() : edges], d -> {
             edges = Math.floorMod((c != null ? c.edges() : edges) + d, 3);
-            alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), edges, b.shadow(), b.jump(), b.dark(), b.cells(), b.stairs()));
+            alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), edges, b.shadow(), b.jump(), b.dark(), b.cells(), b.stairs(), b.shift()));
         }));
         if (way == WALL) out.add(new MapEditor.Setting("Line", curve ? "Curve" : "Straight", d -> curve = !curve));
         if (way == ROOM) {
             boolean is = c != null ? c.dark() : isDark();
             out.add(new MapEditor.Setting("Around", is ? "All rock" : "Only wall", d -> {
                 dark = !is;
-                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), b.shadow(), b.jump(), !is, b.cells(), b.stairs()));
+                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), b.shadow(), b.jump(), !is, b.cells(), b.stairs(), b.shift()));
             }));
         }
         if (!look.shaded()) {
             boolean is = c != null ? c.shadow() : shadow;
             out.add(new MapEditor.Setting("Shadow", is ? "On" : "Off", d -> {
                 shadow = !is;
-                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), !is, b.jump(), b.dark(), b.cells(), b.stairs()));
+                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), !is, b.jump(), b.dark(), b.cells(), b.stairs(), b.shift()));
             }));
         }
         if (way != ROOM && look.max() > 0) {
             boolean is = c != null ? c.jump() : jump;
             out.add(new MapEditor.Setting("Jump", is ? "Yes" : "No", d -> {
                 jump = !is;
-                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), b.shadow(), !is, b.dark(), b.cells(), b.stairs()));
+                alter(b -> new Cliff(b.id(), b.room(), b.look(), b.height(), b.edges(), b.shadow(), !is, b.dark(), b.cells(), b.stairs(), b.shift()));
             }));
         }
     }
@@ -166,14 +166,34 @@ final class CliffTool {
         Look look = look();
         if (look == null || way == STAIRS) return;
         Cliff c = cliffs.byId(chosen);
-        height = look.height(look.height(c != null ? c.height() : height) + dir);
-        alter(b -> new Cliff(b.id(), b.room(), b.look(), height, b.edges(), b.shadow(), b.jump(), b.dark(), b.cells(), b.stairs()));
+        int to = look.height(look.height(c != null ? c.height() : height) + dir);
+        Cliffs next = c == null || to == look.height(c.height()) ? null : cliffs.withHeight(chosen, to);
+        if (c != null && next == null) {
+            if (to != look.height(c.height())) editor.say("No room for a higher top");
+            return;
+        }
+        height = to;
+        if (c == null) return;
+        MapEditor.Edit e = new MapEditor.Edit();
+        if (standsOn(c)) editor.say("The top moved. Things on it stayed");
+        set(e, next);
+        finish(e, chosen);
+        editor.finish(e);
+    }
+
+    /** Something of yours is on the top of this hill. */
+    private boolean standsOn(Cliff c) {
+        if (c.room()) return false;
+        CliffShape s = cliffs.shape(c);
+        int t = gp.tileSize;
+        for (MapEditor.Placed p : editor.objects) if (p.live != null && s.isInside(p.live.getCenterX() / t, (p.live.worldY + t - 6) / t)) return true;
+        return false;
     }
 
     /** Another kind of rock was chosen in the menu. */
     void onLookChanged() {
         Look look = look();
-        if (look != null) alter(b -> new Cliff(b.id(), b.room(), look.id(), b.height(), b.edges(), b.shadow(), b.jump(), b.dark(), b.cells(), b.stairs()));
+        if (look != null) alter(b -> new Cliff(b.id(), b.room(), look.id(), b.height(), b.edges(), b.shadow(), b.jump(), b.dark(), b.cells(), b.stairs(), b.shift()));
     }
 
     private void alter(java.util.function.UnaryOperator<Cliff> how) {

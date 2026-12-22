@@ -90,3 +90,6 @@ SERVERS/multiplayer_server/player_data.json
 SERVERS/multiplayer_server/admin_notes.json
 SERVERS/save_server/saves.db-shm
 SERVERS/save_server/saves.db-wal
+
+# Map edits kept after a crash (see editor/Rescue.java)
+/rescue/

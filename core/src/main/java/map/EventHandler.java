@@ -295,6 +295,8 @@ public class EventHandler {
     // ---- People who come and go with the story ------------------------------------
 
     private int sinceLoad;
+    /** This map has been there for a moment: what comes now is new. */
+    boolean isSettled() { return sinceLoad >= 30; }
 
     private void tickVisits() {
         if (sinceLoad < 30) sinceLoad++;

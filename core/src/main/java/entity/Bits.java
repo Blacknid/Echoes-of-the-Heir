@@ -24,11 +24,15 @@ public final class Bits {
     }
 
     public static void breakUp(GamePanel gp, String key, Sprite picture, PieceArt.Kind kind, int middle, int foot, int width, int height, int px, int count) {
+        breakUp(gp, key, picture, kind, middle, foot, width, height, px, count, Math.atan2(foot - height / 2 - gp.player.getCenterY(), middle - gp.player.getCenterX()));
+    }
+
+    /** @param away the way most of it flies, as an angle */
+    public static void breakUp(GamePanel gp, String key, Sprite picture, PieceArt.Kind kind, int middle, int foot, int width, int height, int px, int count, double away) {
         if (gp.particlePool == null) return;
         Sprite[][] art = PieceArt.of(key, picture, kind);
         if (art == null) return;
         boolean plant = kind == PieceArt.Kind.PLANT;
-        double away = Math.atan2(foot - height / 2 - gp.player.getCenterY(), middle - gp.player.getCenterX());
         for (int i = 0; i < count; i++) {
             double angle = away + (Math.random() - 0.5) * (i % 4 == 3 ? 5.5 : 2.2);
             double speed = plant ? 0.4 + Math.random() * 0.9 : 1.1 + Math.random() * 2.1;
@@ -134,6 +138,17 @@ public final class Bits {
         gp.particleList.add(p);
     }
 
+    /** A crumb of wood and some dust fall from high above. foot is where they come down. */
+    public static void crumbs(GamePanel gp, String key, Sprite wood, int x, int foot, int high) {
+        if (gp.particlePool == null || wood == null) return;
+        Sprite[][] art = PieceArt.of("crumb:" + key, wood, PieceArt.Kind.WOOD);
+        if (art == null) return;
+        for (int i = 0, n = 1 + (int) (Math.random() * 2); i < n; i++) {
+            Particle p = piece(gp, art[art.length - 1 - i % art.length], x + (Math.random() - 0.5) * 16, foot, high, (Math.random() - 0.5) * 0.3, 0, 0, pixel(gp));
+            p.life -= 60;
+        }
+    }
+
     /** Dust where something is pushed, dropped or left behind. */
     public static void dust(GamePanel gp, double x, double y, int count) {
         if (gp.particlePool == null) return;
@@ -141,6 +156,20 @@ public final class Bits {
             puff(gp, x + (Math.random() - 0.5) * 22, y, (Math.random() - 0.5) * 0.8, -0.1, DUST, 14 + (int) (Math.random() * 10));
         }
     }
+
+    /** Berries fall out of a bush. */
+    public static void berries(GamePanel gp, int x, int foot, int wide, int high, double way) {
+        if (gp.particlePool == null) return;
+        for (int i = 0; i < 8; i++) {
+            Particle p = gp.particlePool.get();
+            double v = 0.3 + Math.random() * 0.9;
+            p.launch(Particle.STYLE_BLOOD, i % 3 == 0 ? BERRY_LIGHT : BERRY, x + (Math.random() - 0.5) * wide, foot, high * (0.4 + Math.random()), Math.cos(way) * v + (Math.random() - 0.5) * 0.8, Math.sin(way) * v * 0.6 + 0.3,
+                1.2 + Math.random() * 1.4, 90, pixel(gp));
+            p.big = i % 2 == 0;
+            gp.particleList.add(p);
+        }
+    }
+    private static final Color BERRY = new Color(190, 44, 52), BERRY_LIGHT = new Color(232, 96, 88);
 
     /** White seeds that the wind takes along. */
     public static void seeds(GamePanel gp, int x, int foot, int high, float wind) {

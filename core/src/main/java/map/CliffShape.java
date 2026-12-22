@@ -102,6 +102,13 @@ public final class CliffShape {
         return true;
     }
 
+    /** This point, in 32nds of a tile, is up on the top: within its rim, not before the wall or behind it. */
+    boolean isUpOn(int x, int y) {
+        int c = x / 32, r = y / 32, u = x % 32, v = y % 32;
+        if (cliff.room() || !isTop(c, r)) return false;
+        return (top(c, r - 1) || v >= 20) && (top(c - 1, r) || u >= 12) && (top(c + 1, r) || u <= 20) && (height > 0 || top(c, r + 1) || v < 16);
+    }
+
     boolean covers(int c, int r) {
         if (c < c0 || r < r0 || c >= c1 || r >= r1) return false;
         return cliff.room() ? top(c, r) ? !isInside(c, r) : face(c, r) > 0 : top(c, r) || face(c, r) > 0;
@@ -331,7 +338,7 @@ public final class CliffShape {
                 int k = face(c, r);
                 if (k == 0) continue;
                 boolean w = !top(c - 1, r) && face(c - 1, r) == 0, e = !top(c + 1, r) && face(c + 1, r) == 0;
-                add(out, x + (w ? 6 : 0), y, x + (e ? 26 : 32), y + (k == height ? look.foot() : 32));
+                add(out, x + (w ? 8 : 0), y, x + (e ? 24 : 32), y + (k == height ? look.foot() : 32));
                 continue;
             }
             boolean n = !top(c, r - 1), s = !top(c, r + 1), w = !top(c - 1, r), e = !top(c + 1, r);
@@ -385,7 +392,7 @@ public final class CliffShape {
             for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
                 int i = r * cols + c;
                 if (inside[c][r] == 0 && outside[c][r] == 0) continue;
-                double wave = wave(cliff.id(), c, r) * (far + 0.8);
+                double wave = wave(cliff.id(), c, r + cliff.shift()) * (far + 0.8);
                 if (cells.get(i)) {
                     // Only where there is plenty of ground behind the edge, or narrow parts would come apart.
                     if (inside[c][r] <= far && -wave >= inside[c][r] && deepNear(inside, c, r, reach, cols, rows)) out.clear(i);

@@ -13,7 +13,7 @@
     {"id": "dandelion", "name": "Dandelion", "places": ["village"], "kind": "seeds", "looks": 2, "leaves": 4, "heads": 2},
     {"id": "tall_grass", "name": "Tall grass", "places": ["village"], "kind": "tall", "looks": 4, "leaves": 4},
     {"id": "bush", "name": "Bush", "places": ["village"], "kind": "bush", "looks": 2, "solid": [27, 18], "leaves": 5},
-    {"id": "berry_bush", "name": "Berry bush", "places": ["village"], "kind": "bush", "solid": [22], "hits": 3, "fruit": 60, "leaves": 5},
+    {"id": "berry_bush", "name": "Berry bush", "places": ["village"], "kind": "bush", "looks": 2, "picked": true, "solid": [22], "fruit": 60, "leaves": 5},
     {"id": "yellow_bush", "name": "Yellow bush", "places": ["village"], "kind": "bush", "looks": 2, "solid": [29, 20], "leaves": 5},
     {"id": "blue_bush", "name": "Blue bush", "places": ["village"], "kind": "bush", "looks": 2, "solid": [35, 20], "leaves": 5},
     {"id": "red_bush", "name": "Red bush", "places": ["village"], "kind": "bush", "looks": 2, "solid": [31, 21], "leaves": 5},

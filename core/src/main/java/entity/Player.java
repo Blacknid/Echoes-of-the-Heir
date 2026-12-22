@@ -356,6 +356,7 @@ public class Player extends Entity {
         getPlayerHitImages();
         getPlayerDeathImages();
         getPlayerSwimImages();
+        getPlayerClimbImages();
         setItems();
         setDialogue();
     }
@@ -500,6 +501,8 @@ public class Player extends Entity {
         swimFrames[DIR_RIGHT] = frames[3];
     }
 
+    private void getPlayerClimbImages() { climbFrames = loadSheetVariable("/res/player/player_climbing", new int[] { 4, 4, 4 }); }
+
     private Sprite getSwimFrame(int dir, int frame) {
         if (swimFrames == null || dir < 0 || dir >= swimFrames.length || swimFrames[dir] == null
                 || swimFrames[dir].length == 0) return null;
@@ -570,7 +573,7 @@ public class Player extends Entity {
         if (attacking || thrown.isAway() && thrown.isBusy()) shownAt = gp.ticks();
         hiddenIn = null;
         int x = worldX + solidArea.x + solidArea.width / 2, y = worldY + solidArea.y + solidArea.height / 2;
-        for (Entity e : gp.iTile) if (e instanceof tile.IT_GrassPatch plant && plant.hides() && plant.isAt(x, y) && plant.flat() < 0.75f && !gp.eHandler.secrets.decks.apart(this, plant)) hiddenIn = plant;
+        for (Entity e : gp.iTile) if (e instanceof tile.IT_GrassPatch plant && plant.hides() && plant.isAt(x, y) && plant.isUp() && plant.flat() < 0.75f && !gp.eHandler.secrets.decks.apart(this, plant)) hiddenIn = plant;
     }
 
     /** Advances the death animation and triggers game-over. Returns true while dying (frame consumed). */
@@ -635,7 +638,7 @@ public class Player extends Entity {
         if (worldX != wasX || worldY != wasY) wayAngle = Math.atan2(worldY - wasY, worldX - wasX);
         wasX = worldX;
         wasY = worldY;
-        if (dashUnlocked && keyH.dashPressed && dashCooldown == 0 && !dashing && evadeRecovery == 0) {
+        if (dashUnlocked && keyH.dashPressed && dashCooldown == 0 && !dashing && evadeRecovery == 0 && !climber.isHolding()) {
             if (attacking) endSwing(); // a dash gets you out of any swing
             dashing = true;
             letGo();
@@ -658,7 +661,7 @@ public class Player extends Entity {
             speed = Math.max(defaultSpeed + 1, Math.round(defaultSpeed * speedMultiplier));
             invincible = true;
             invincibleCounter = 0;  // hold i-frames during evade
-            dashCounter--;
+            dashCounter = climber.isHolding() ? 0 : dashCounter - 1;
             gp.stirring.rush(getCenterX(), worldY + gp.tileSize - 10, wayAngle, gp.tileSize * 0.95, 1f, environment.Stirring.SHORT + 10);
             if (isSwimming && dashCounter % 3 == 0) Bits.foam(gp, getCenterX(), worldY + gp.tileSize - 14, 3);
             if (keyH.enterPressed) { // do not let it stop the dash, strike out of it
@@ -810,6 +813,8 @@ public class Player extends Entity {
             return false;
         }
 
+        climber.look();
+        if (climber.isHolding()) keyH.dashPressed = false;
         boolean canMove = !rooted;
         boolean movingUp    = canMove && keyH.upPressed;
         boolean movingDown  = canMove && keyH.downPressed;
@@ -825,6 +830,14 @@ public class Player extends Entity {
                 case DIR_DOWN  -> movingDown  = true;
                 case DIR_LEFT  -> movingLeft  = true;
                 case DIR_RIGHT -> movingRight = true;
+            }
+        }
+        if (!gp.eHandler.secrets.decks.isEmpty() && !dashing && canMove) { // along the rock to a ladder
+            int[] lead = gp.eHandler.secrets.decks.lead(this, movingRight == movingLeft ? 0 : movingRight ? 1 : -1, movingDown == movingUp ? 0 : movingDown ? 1 : -1);
+            if (lead != null) {
+                if (lead.length > 2) movingLeft = movingRight = false;
+                if (lead[0] != 0) { movingLeft = lead[0] < 0; movingRight = lead[0] > 0; }
+                if (lead[1] != 0) { movingUp = lead[1] < 0; movingDown = lead[1] > 0; }
             }
         }
         boolean movingH = movingLeft || movingRight;
@@ -850,6 +863,7 @@ public class Player extends Entity {
             if (slowed && !dashing) targetSpeed *= 0.5f;
             if (isCharging() && !dashing) targetSpeed *= 0.65f;
             if (missSlow > 0 && !dashing) targetSpeed *= 0.4f;
+            if (!dashing && climber.isOnSteps()) targetSpeed *= climber.pace();
             if (!dashing && isSwimming) {
                 targetSpeed *= 0.6f;
             }
@@ -859,6 +873,8 @@ public class Player extends Entity {
                 // is BELOW walking speed, so ramping toward it made the dash feel like normal walking.
                 // Bypassing drag here is what makes the dash actually lunge forward.
                 currentSpeed = targetSpeed;
+            } else if (climber.isHolding()) {
+                currentSpeed = targetSpeed * climber.pace(); // from hold to hold, it does not glide
             } else {
                 // Drive force accelerates toward target; air drag (quadratic) opposes motion.
                 float drag = DRAG_K * currentSpeed * currentSpeed / PLAYER_MASS;
@@ -868,7 +884,7 @@ public class Player extends Entity {
             // Wind: project the wind force onto the player's movement direction only.
             // Tailwind (force aligned with motion) adds speed; headwind subtracts it.
             // The perpendicular component is discarded, no sideways shove.
-            float windAccel = windForceAlongMovement(movingLeft, movingRight, movingUp, movingDown);
+            float windAccel = climber.isHolding() ? 0f : windForceAlongMovement(movingLeft, movingRight, movingUp, movingDown);
             currentSpeed = Math.max(0.5f, currentSpeed + windAccel);
             // Allow tailwind to push the player past their normal top speed (capped).
             currentSpeed = Math.min(currentSpeed, targetSpeed + Math.max(0f, windAccel) * 6f);
@@ -889,17 +905,24 @@ public class Player extends Entity {
             inertiaVelX = movingLeft ? -csX : movingRight ? csX : 0f;
             inertiaVelY = movingUp   ? -csY : movingDown  ? csY : 0f;
 
+            int wasX = worldX, wasY = worldY;
             if (movingH && !keyH.enterPressed) moveAxis(movingLeft ? DIR_LEFT : DIR_RIGHT, movingLeft ? -sx : sx, 0);
             else if (!movingH) { inertiaVelX = 0f; }
 
             if (movingV && !keyH.enterPressed) moveAxis(movingUp ? DIR_UP : DIR_DOWN, 0, movingUp ? -sy : sy);
             else if (!movingV) { inertiaVelY = 0f; }
 
+            if (movingH != movingV && !keyH.enterPressed && worldX == wasX && worldY == wasY && !climber.isHolding()) slip(movingLeft ? -sx : movingRight ? sx : 0, movingUp ? -sy : movingDown ? sy : 0);
+
             // Restore final facing direction after axis checks
             if      (movingUp)    direction = DIR_UP;
             else if (movingDown)  direction = DIR_DOWN;
             else if (movingLeft)  direction = DIR_LEFT;
             else if (movingRight) direction = DIR_RIGHT;
+            if (climber.isHolding()) {
+                direction = climber.facing();
+                if (moving) climber.moved(movingDown);
+            }
 
             if (!dashing && !isSwimming && !isCharging() && !keyH.enterPressed && hop.lean(movingLeft, movingRight, movingDown, movingUp)) {
                 currentSpeed = 0f;
@@ -923,13 +946,13 @@ public class Player extends Entity {
             attackCanceled = false;
             keyH.enterPressed = false;
             if (!wasMovingLastFrame) {
-                if (!isSwimming) spawnBobParticle(1);
+                if (!isSwimming && !climber.isHolding()) spawnBobParticle(1);
                 footstepParticleCounter = 0;
                 pWalkStateTime = 0f; // restart the walk cycle cleanly on movement start
             }
             wasMovingLastFrame = true;
             updateSprite();
-            if (!dashing && !isSwimming) {
+            if (!dashing && !isSwimming && !climber.isHolding()) {
                 footstepParticleCounter++;
                 int bobInterval = Math.max(2, 48 / Math.max(1, speed)) * 4;
                 if (footstepParticleCounter >= bobInterval) {
@@ -940,6 +963,7 @@ public class Player extends Entity {
 
         } else {
             footstepParticleCounter = 0;
+            if (climber.isHolding()) currentSpeed = 0f;
             applyInertiaGlide();
             updateWindDownOrIdle();
         }
@@ -1211,6 +1235,24 @@ public class Player extends Entity {
         direction = savedDir;
     }
 
+    private static final int SLIP = 12;
+
+    /** Only a corner of a wall is in the way: a little to the side, and on. */
+    private void slip(int dx, int dy) {
+        gfx.geom.Rect feet = new gfx.geom.Rect(worldX + solidArea.x, worldY + solidArea.y, solidArea.width, solidArea.height);
+        if (!gp.cChecker.hitsWall(this, new gfx.geom.Rect(feet.x + dx, feet.y + dy, feet.width, feet.height), true)) return; // somebody, or a thing
+        boolean[] shut = { false, false };
+        for (int far = 1; far <= SLIP; far++) for (int s = 0; s < 2; s++) {
+            int side = s == 0 ? far : -far, x = dy != 0 ? side : 0, y = dx != 0 ? side : 0;
+            if (shut[s] || (shut[s] = gp.cChecker.hitsWall(this, new gfx.geom.Rect(feet.x + x, feet.y + y, feet.width, feet.height), true) || gp.cChecker.isSolidAt(this, worldX + x, worldY + y))) continue;
+            if (gp.cChecker.hitsWall(this, new gfx.geom.Rect(feet.x + x + dx, feet.y + y + dy, feet.width, feet.height), true)) continue;
+            int step = Math.min(far, 3) * Integer.signum(side);
+            worldX += dy != 0 ? step : 0;
+            worldY += dx != 0 ? step : 0;
+            return;
+        }
+    }
+
     /**
      * Returns the wind force (as a per-frame acceleration, px/frame²) projected onto the
      * player's current movement direction. Positive = tailwind (speed up), negative = headwind
@@ -1250,7 +1292,7 @@ public class Player extends Entity {
         pWalkStateTime += PDT;
         int before = spriteNum;
         spriteNum = walkClip.frameIndex(direction, pWalkStateTime) + 1;
-        if (spriteNum != before && !dashing && (spriteNum == 2 || spriteNum == 6)) step(1f); // where a foot comes down
+        if (spriteNum != before && !dashing && !climber.isHolding() && (spriteNum == 2 || spriteNum == 6)) step(1f); // where a foot comes down
     }
 
     /** Walk baseline 150 ms at speed 5 (=9 ticks). Scale inversely with speed, same law as before. */
@@ -1270,6 +1312,10 @@ public class Player extends Entity {
     private void startSwing(Attack by) { startSwing(by, false); }
 
     private void startSwing(Attack by, boolean spins) {
+        if (climber.isHolding() && !attacking) { // no hand free
+            letGo();
+            return;
+        }
         if (by == Attack.MOUSE) {
             attackAngle = gp.mouseH.getAttackAngleFromMouse();
         } else {
@@ -1471,7 +1517,7 @@ public class Player extends Entity {
             worldY = cutY(gone);
             invincible = true;
             invincibleCounter = after < 0 ? 0 : cut == DashAttack.SLAM ? 40 : 48;
-            if (cut == DashAttack.FIRE) for (; flamesLaid <= gone; flamesLaid += 22) layFlame(cutX(flamesLaid) + gp.tileSize / 2, cutY(flamesLaid) + gp.tileSize - 8);
+            if (cut == DashAttack.FIRE) for (; flamesLaid <= gone; flamesLaid += 22) layFlame(cutX(flamesLaid) + gp.tileSize / 2, cutY(flamesLaid) + gp.tileSize - 8, this);
             if (after == 0 && swing.shadow() && cut != DashAttack.SHADOW_STEP) castShadow();
         }
         switch (cut) {
@@ -1552,9 +1598,14 @@ public class Player extends Entity {
     final java.util.List<int[]> flames = new java.util.ArrayList<>();
     private Object flamesOn;                                     // the map they are on
 
-    void layFlame(int x, int y) {
+    /** @param by who or what lays it; plants below the bridge it is on do not catch fire */
+    void layFlame(int x, int y, Entity by) {
         flamesOn = gp.mapManager.currentMapId;
         flames.add(new int[] {x, y, 0});
+        for (Entity e : gp.iTile) {
+            if (e instanceof tile.IT_GrassPatch plant && Math.abs(plant.middleX() - x) < gp.tileSize / 2 && y > plant.worldY + gp.tileSize / 4 && y < plant.worldY + gp.tileSize * 5 / 4
+                && !gp.eHandler.secrets.decks.apart(by, plant)) plant.ignite();
+        }
     }
 
     private void tickFlames() {
@@ -1902,7 +1953,7 @@ public class Player extends Entity {
             damageInteractiveTile(i);
             if (gp.iTile[i] == thing) gp.iTile[i].onAttackHit(this);
         });
-        return gp.iTile[i] == thing && (thing.collision || thing instanceof tile.IT_Lever || thing instanceof tile.IT_Statue);
+        return gp.iTile[i] == thing && !(thing instanceof tile.IT_GrassPatch plant && plant.isBurning()) && (thing.collision || thing instanceof tile.IT_Lever || thing instanceof tile.IT_Statue);
     }
 
     /** The thrown sword meets a monster. False if that one got out of its way. */
@@ -1965,6 +2016,7 @@ public class Player extends Entity {
     int focus()              { return focus; }
     boolean swingIsFlipped() { return swingFlip; }
     boolean isWalking()      { return movingThisFrame; }
+    boolean isClimbing()     { return climber.isHolding(); }
     int leanX()              { return animOffsetX; }
     int leanY()              { return animOffsetY; }
 
@@ -3042,8 +3094,19 @@ public class Player extends Entity {
     /** Some things can be used from a step away, like people: a board one reads. */
     private void reachObject() {
         if (talkTarget() != null) return;
+        map.Decks.Deck rolled = gp.eHandler.secrets.decks.rolledNear(this);
+        if (rolled != null) {
+            gp.nearbyInteractable = rolled.bridge.bundle();
+            if (!keyH.enterPressed) return;
+            attackCanceled = true;
+            keyH.enterPressed = false;
+            rolled.bridge.bundle().interact();
+            Bits.dust(gp, rolled.end.rollX(), rolled.end.rollY(), 4);
+            gp.nearbyInteractable = null;
+            return;
+        }
         for (Entity e : gp.obj) {
-            if (e == null || e.type != TYPE_OBSTACLE && !GroundItem.isGear(e) || !inReachOf(e, e.interactRange) || !facing(e) || gp.eHandler.secrets.decks.apart(this, e)) continue;
+            if (e == null || e.onlyDecoration || e.type != TYPE_OBSTACLE && !GroundItem.isGear(e) || !inReachOf(e, e.interactRange) || !facing(e) || gp.eHandler.secrets.decks.apart(this, e)) continue;
             gp.nearbyInteractable = e;
             if (!keyH.enterPressed) return;
             attackCanceled = true;
@@ -3101,13 +3164,17 @@ public class Player extends Entity {
     }
 
     private void damageInteractiveTile(int i) {
-        if (i != 999 && gp.iTile[i].destructible && gp.iTile[i].isCorrectItem(this) && !gp.iTile[i].invincible) {
+        if (gp.iTile[i] != null && gp.iTile[i].destructible && gp.iTile[i].isCorrectItem(this) && !gp.iTile[i].invincible) {
             Entity tile = gp.iTile[i];
-            if (tile instanceof tile.IT_GrassPatch plant && !plant.falls(flung != null || move != Move.SWING ? 2 : 1, this)) return;
-            gp.iTile[i] = null;
             if (tile instanceof tile.IT_GrassPatch plant) {
-                plant.spawnDestroyBurst();
-            } else if (tile instanceof tile.Breakable breakable) {
+                boolean fire = flung != null ? swing.thrown() == ThrowStyle.FIRE : move == Move.CUT && cut == DashAttack.FIRE;
+                double way = flung != null || move == Move.CUT ? attackAngle
+                    : Math.atan2(plant.worldY + gp.tileSize / 2 - getCenterY(), plant.middleX() - getCenterX()) + (swingFlip ? -0.8 : 0.8); // along with the blade
+                if (plant.hit(flung != null || move != Move.SWING, fire, way) && gp.iTile[i] == plant) gp.iTile[i] = null;
+                return;
+            }
+            gp.iTile[i] = null;
+            if (tile instanceof tile.Breakable breakable) {
                 breakable.spawnDestroyBurst();
                 gp.mapManager.broke(breakable);
             } else {
@@ -3371,6 +3438,8 @@ public class Player extends Entity {
     }
 
     private final Hop hop = new Hop(gp, this);   // down from a cliff
+    private final Climber climber = new Climber(gp, this); // on vines, ladders and steps
+    private Sprite[][] climbFrames;
     private Entity pulling;             // the sword or shield somebody is about to have
 
     /** Begin to take a sword or shield that is in the ground. */
@@ -3462,7 +3531,11 @@ public class Player extends Entity {
             return;
         }
         int x = screenX + worldX - gp.getCamWorldX() + gp.tileSize / 2, y = screenY + worldY - gp.getCamWorldY();
-        GroundShadow.oval(g2, x, y + Math.round(f.ground() * gp.tileSize / px) * px - px, 17, 0, px, 1f);
+        if (climber.isHolding()) {
+            GroundShadow.below(g2, x, y + Math.round(f.ground() * gp.tileSize / px) * px - px, 17f, gp.climb.height(this), px, 1f);
+            return;
+        }
+        GroundShadow.oval(g2, x, y + Math.round(f.ground() * gp.tileSize / px) * px - px, climber.isOnSteps() ? 13 : 17, climber.lift() / (float) px, px, 1f);
     }
 
     @Override
@@ -3501,7 +3574,7 @@ public class Player extends Entity {
         if (isHidden()) return;
         Sprite image;
         int tempScreenX = screenX + camOffsetX;
-        int tempScreenY = screenY + camOffsetY - hop.lift();
+        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift();
         int frame = Math.max(1, spriteNum);
 
         int drawW = (int)(gp.tileSize * spriteScale);
@@ -3514,6 +3587,8 @@ public class Player extends Entity {
             image = hitFrames[hitAnimDirection][hitAnimFrame];
         } else if (isSwimming && getSwimFrame(direction, frame) != null) {
             image = getSwimFrame(direction, frame);
+        } else if (climber.isHolding()) {
+            image = climber.picture(climbFrames);
         } else if (!movingThisFrame) {
             image = getIdleFrame(direction, frame);
         } else {

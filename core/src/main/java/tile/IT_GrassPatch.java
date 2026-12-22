@@ -14,7 +14,8 @@ import main.GamePanel;
 /**
  * A plant (Tiled type "IT_GrassPatch"); which one says its property "variant", see {@link Plants}. Each of its leaves bends
  * above its root, in the wind and away from whoever walks through, stays down for a moment and springs back. Where people walk often it is
- * trodden flat and gets up slowly. Any weapon cuts it down to a {@link Stump}, and it is there again when the player comes back to the map.
+ * trodden flat and gets up slowly. A blow cuts it down to a {@link Stump}, a bush only a strong one, and it grows again after a while
+ * or when the player comes back to the map; {@link Plants.WhenHit} says otherwise. {@link map.MapManager} has those that are not whole.
  */
 public class IT_GrassPatch extends interactiveTile {
 
@@ -30,7 +31,6 @@ public class IT_GrassPatch extends interactiveTile {
     private final Plants.Kind kind;
     private final Plants.Look look;                    // null if there is no picture
     private final int lookIndex, dot, left, width, height;
-    private int blows;                                 // it has taken already
     private final float seed, tall;                    // its own rhythm; high plants turn less, or their tops would fly
     private final int root;                            // below its worldY, for it may still be moved: who stands further up is behind it
     private final Color shade;                         // its own green, or null
@@ -47,7 +47,20 @@ public class IT_GrassPatch extends interactiveTile {
     private boolean touched;
     private int pushed;                                // ticks a blow still holds it
     private Back back;
-    private int puffedAt = -1000, gaveAt = -EMPTY;
+    private int puffedAt = -1000, gaveAt = -EMPTY;     // the second by the clock of the plants
+
+    private enum State { WHOLE, BURNS, CUT, GROWS }
+    /** What becomes of a plant that is not whole. */
+    public enum Turn { NONE, BURNT_DOWN, COMES_UP, WHOLE }
+
+    private static final int BURN = 100;               // ticks it is on fire
+    private static final int BUSH_RESTS = 60 * 72, BUSH_GROWS = 60 * 18, RESTS = 60 * 51, GROWS = 60 * 9; // until it comes up again, and until it is whole
+    private State state = State.WHOLE;
+    private int since, rests;                          // by the clock of the plants
+    private int sunk;                                  // dots of it that are still in the ground
+    private boolean gone;                              // for good
+    /** Its own answer to blows, or null for that of the map. */
+    public Plants.WhenHit whenHit;
     private boolean bare;                              // the seeds are gone
     private float glow;
 
@@ -57,7 +70,7 @@ public class IT_GrassPatch extends interactiveTile {
         super(gp, col, row);
         kind = Plants.of(variant);
         Plants.Look[] looks = Plants.looks(kind);
-        int choices = kind.nature() == Plants.Nature.SEEDS ? Math.max(1, looks.length - 1) : Math.max(1, looks.length);
+        int choices = kind.nature() == Plants.Nature.SEEDS || kind.picked() ? Math.max(1, looks.length - 1) : Math.max(1, looks.length);
         int mix = col * 73856093 ^ row * 19349663;       // so that neighbours differ, and each place always has the same one
         mix = (mix ^ mix >>> 16) * 0x85ebca6b;
         mix = (mix ^ mix >>> 13) * 0xc2b2ae35;
@@ -113,37 +126,176 @@ public class IT_GrassPatch extends interactiveTile {
     @Override
     public boolean isCorrectItem(Entity entity) { return entity.currentWeapon != null; }
 
-    /** A blow of this strength (1 is a normal one). True if that was the end of it. */
-    public boolean falls(int strength, Entity by) {
-        blows += strength;
-        if (blows >= kind.hits()) return true;
+    private Plants.WhenHit rule() { return whenHit != null ? whenHit : gp.mapManager.plantsWhenHit; }
+
+    /**
+     * A blow hits it.
+     * @param strong enough for a bush
+     * @param fire   sets it on fire
+     * @param way    where the blade goes, as an angle
+     * @return true if it is cut and has to go from the map
+     */
+    public boolean hit(boolean strong, boolean fire, double way) {
+        if (state == State.BURNS) return false;
+        boolean safe = rule() == Plants.WhenHit.PROTECTED, cut = !safe && !fire && (strong || !kind.blocks());
+        if (cut) {
+            fall(way);
+            return true;
+        }
+        search(true, way);
+        push(Math.cos(way), Math.cos(way) < 0 ? -1 : 1, 1.2f, 10);
         shake = SHAKE;
-        if (look != null) leaves(4);
-        gp.playSE(SFX.STEP_GRASS, 0.9f, 0.8f);
+        leaves(strong ? 9 : 5, way);
+        rustle(kind.blocks() ? 0.6f : 0.45f, kind.blocks() ? 1f : 1.25f);
+        if (kind.nature() == Plants.Nature.PUFF && gp.ticks() - puffedAt > 40) puff();
+        if (fire) ignite();
         return false;
     }
 
-    private void leaves(int count) {
-        Bits.breakUp(gp, "plant:" + kind.id() + lookIndex, look.whole, PieceArt.Kind.PLANT, middle(), worldY + gp.tileSize - 4, Math.min(width, gp.tileSize * 3 / 2),
-            Math.min(height, gp.tileSize), Math.max(1, (int) Math.round(gp.scale)), count);
+    private void rustle(float loud, float high) {
+        gp.playSE(SFX.HIT_PLANT + (int) (Math.random() * 3), loud, high * (0.92f + 0.16f * (float) Math.random()));
+    }
+
+    /** It catches fire, unless it is protected. */
+    public void ignite() {
+        if (state == State.BURNS || state == State.CUT || rule() == Plants.WhenHit.PROTECTED) return;
+        state = State.BURNS;
+        since = gp.mapManager.plantClock();
+        if (kind.picked()) gaveAt = since;                                  // the berries burn with it
+        settle();
+        gp.playSE(SFX.CUT, 0.35f, 0.6f);
+    }
+
+    public boolean isBurning() { return state == State.BURNS; }
+
+    /** From now on the map looks after it. */
+    private void settle() {
+        gone = rule() == Plants.WhenHit.GONE;
+        if (gone) gp.eHandler.mark(mark());
+        gp.mapManager.cut(this);
+    }
+
+    private String mark() { return "cut_" + worldX + "_" + worldY; }
+
+    /** Cut for good some time ago. */
+    public boolean wasCutForGood() { return state == State.WHOLE && rule() == Plants.WhenHit.GONE && gp.eHandler.isMarked(mark()); }
+
+    /** Only the stubs of it, as if cut long ago. */
+    public void stayCut() {
+        settle();
+        lie(false);
+    }
+
+    private void lie(boolean burnt) {
+        state = State.CUT;
+        since = gp.mapManager.plantClock();
+        rests = (int) ((kind.blocks() ? BUSH_RESTS : RESTS) * (0.82 + Math.random() * 0.36)) * (burnt ? 3 : 1);
+        sunk = 0;
+        if (look != null) stump = new Stump(kind, look, left, gp.tileSize - height, dot, hides() ? halfTile() : 0, shade, worldX * 31L + worldY * 17L, gp.ticks(), burnt);
+    }
+
+    /** How many dots of it are above the ground when it is whole. */
+    private int high() {
+        float most = 1f;
+        if (look != null) for (Plants.Leaf l : look.leaves) most = Math.max(most, l.rootY());
+        return (int) Math.ceil(most / Plants.DOT);
+    }
+
+    /** One tick while it is not whole. now is the clock of the plants, which stands still when the game does. */
+    public Turn progress(int now) {
+        switch (state) {
+            case BURNS -> {
+                if ((now - since) % 14 == 7 && gp.isEntityInViewport(this, gp.tileSize)) Bits.smoke(gp, middle(), worldY + gp.tileSize - Math.min(height, gp.tileSize), SMOKE, 2);
+                if (now - since < BURN) return Turn.NONE;
+                if (gp.isEntityInViewport(this, gp.tileSize)) Bits.smoke(gp, middle(), worldY + gp.tileSize - Math.min(height, gp.tileSize) / 2, SMOKE, kind.blocks() ? 7 : 4);
+                lie(true);
+                return Turn.BURNT_DOWN;
+            }
+            case CUT -> {
+                if (gone || now - since < rests) return Turn.NONE;
+                fresh();
+                state = State.GROWS;
+                since = now;
+                sunk = high();
+                collision = false;
+                return Turn.COMES_UP;
+            }
+            case GROWS -> {
+                int all = high(), want = Math.max(0, all - (int) ((long) all * (now - since) / (kind.blocks() ? BUSH_GROWS : GROWS)));
+                if (want >= sunk) return Turn.NONE;
+                if (kind.blocks() && !collision && want <= all / 2) {
+                    if (isOccupied()) {                                      // it waits until they are gone
+                        since++;
+                        return Turn.NONE;
+                    }
+                    collision = true;
+                }
+                sunk = want;
+                if (sunk > 0) return Turn.NONE;
+                stump = null;
+                state = State.WHOLE;
+                return Turn.WHOLE;
+            }
+            default -> { return Turn.WHOLE; }
+        }
+    }
+
+    private static final Color SMOKE = new Color(92, 84, 84), CHARRED = new Color(74, 52, 46);
+
+    /** Whether somebody, or something that is in the way, is where it wants to stand. */
+    private boolean isOccupied() {
+        gfx.geom.Rect r = new gfx.geom.Rect(worldX + solidArea.x - 4, worldY + solidArea.y - 4, solidArea.width + 8, solidArea.height + 8);
+        if (isIn(gp.player, r)) return true;
+        for (Entity e : gp.monster) if (e != null && e.alive && isIn(e, r)) return true;
+        for (Entity e : gp.npc) if (isIn(e, r)) return true;
+        for (Entity e : gp.obj) if (e != null && e.collision && isIn(e, r)) return true;
+        for (Entity e : gp.iTile) if (e instanceof Breakable && isIn(e, r)) return true;
+        return false;
+    }
+
+    private boolean isIn(Entity e, gfx.geom.Rect r) {
+        return e != null && r.intersects(new gfx.geom.Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height)) && !gp.eHandler.secrets.decks.apart(e, this);
+    }
+
+    /** High enough to be seen as a whole one. */
+    public boolean isUp() { return sunk == 0 || sunk * 3 < high(); }
+
+    private void leaves(int count, double way) {
+        if (look == null) return;
+        boolean picked = kind.picked() && isEmpty();
+        Bits.breakUp(gp, "plant:" + kind.id() + (picked ? -1 : lookIndex), picked ? Plants.looks(kind)[kind.looks() - 1].whole : look.whole, PieceArt.Kind.PLANT, middle(), worldY + gp.tileSize - 4, Math.min(width, gp.tileSize * 3 / 2),
+            Math.min(height, gp.tileSize), Math.max(1, (int) Math.round(gp.scale)), count, way);
     }
 
     public int middleX() { return middle(); }
     private int middle() { return worldX + left + width / 2; }
 
+    public void spawnDestroyBurst() { fall(Math.atan2(worldY + gp.tileSize / 2 - gp.player.getCenterY(), middle() - gp.player.getCenterX())); }
+
     /** It is cut: leaves in its own colours, and sometimes there was something in it. */
-    public void spawnDestroyBurst() {
-        gp.mapManager.cut(this);
-        if (look == null) return;
-        stump = new Stump(kind, look, left, gp.tileSize - height, dot, hides() ? halfTile() : 0, shade, worldX * 31L + worldY * 17L, gp.ticks());
-        leaves(kind.blocks() ? 14 : 9);
-        gp.playSE(SFX.STEP_GRASS, kind.blocks() ? 1f : 0.7f, kind.blocks() ? 0.9f : 1.5f);
+    private void fall(double way) {
+        search(false, way);
+        settle();
+        lie(false);
+        leaves(kind.blocks() ? 16 : 9, way);
+        rustle(kind.blocks() ? 0.8f : 0.5f, kind.blocks() ? 0.8f : 1.3f);
         if (kind.nature() == Plants.Nature.SEEDS && !bare) seeds();
         if (kind.nature() == Plants.Nature.PUFF) puff();
-        if (gp.multiplayerMode || gp.ticks() - gaveAt < EMPTY) return;
-        if (giveSomething()) gaveAt = gp.ticks();
-        else if (Math.random() * 100 < Plants.critter) Critter.comesOut(gp, kind, middle(), worldY + gp.tileSize - 8);
     }
+
+    private boolean isEmpty() { return gp.mapManager.plantClock() - gaveAt < EMPTY; }
+
+    /** The first blow finds what is in it, if anything; then there is nothing for a while. stays: it is not cut. */
+    private void search(boolean stays, double way) {
+        if (isEmpty()) return;
+        gaveAt = gp.mapManager.plantClock();
+        if (kind.picked()) Bits.berries(gp, middle(), worldY + gp.tileSize - 6, width / 2, height / 2, way);
+        if (gp.multiplayerMode) return;
+        this.stays = stays;
+        if (!giveSomething() && Math.random() * 100 < Plants.critter) Critter.comesOut(gp, kind, middle(), worldY + gp.tileSize - 8);
+    }
+
+    private boolean stays;
 
     private boolean giveSomething() {
         int foot = worldY + gp.tileSize - 4;
@@ -167,6 +319,12 @@ public class IT_GrassPatch extends interactiveTile {
             if (gp.obj[i] != null) continue;
             item.worldX = middle() - gp.tileSize / 2;
             item.worldY = worldY;
+            if (stays && kind.blocks()) {                                    // not in it, but before the feet of the one who hit it
+                int dx = gp.player.worldX - item.worldX, dy = gp.player.worldY - item.worldY;
+                double far = Math.max(1, Math.hypot(dx, dy)), k = Math.min(1, gp.tileSize * 0.9 / far);
+                item.worldX += (int) (dx * k);
+                item.worldY += (int) (dy * k);
+            }
             gp.obj[i] = item;
             return true;
         }
@@ -175,8 +333,18 @@ public class IT_GrassPatch extends interactiveTile {
 
     /** Whole again, as the player comes back to the map. */
     public void grow() {
-        blows = 0;
+        fresh();
         stump = null;
+        state = State.WHOLE;
+        sunk = 0;
+        collision = kind.blocks();
+    }
+
+    /** Whether it comes back at all. */
+    public boolean isGone() { return gone; }
+
+    /** Nothing has bent it yet. */
+    private void fresh() {
         trodden = 0f;
         java.util.Arrays.fill(bent, 0f);
         java.util.Arrays.fill(to, 0f);
@@ -435,13 +603,26 @@ public class IT_GrassPatch extends interactiveTile {
         int x = left(), y = top();
         if (!inView(x, y)) return;
         float bright = kind.nature() == Plants.Nature.GLOW ? 1f - 0.45f * (1f - glow) : 1f;
-        paint(g2, bare ? Plants.looks(kind)[kind.looks() - 1] : look, x, y, shade, bright, 0);
+        Color tint = shade;
+        int burns = state == State.BURNS ? gp.mapManager.plantClock() - since : 0;
+        if (burns > 0) {
+            float k = Math.min(4, burns / 18) / 4f;                          // darker in steps
+            Color c = shade == null ? Color.WHITE : shade;
+            tint = new Color(mix(c.getRed(), CHARRED.getRed(), k), mix(c.getGreen(), CHARRED.getGreen(), k), mix(c.getBlue(), CHARRED.getBlue(), k));
+        }
+        paint(g2, bare || kind.picked() && isEmpty() ? Plants.looks(kind)[kind.looks() - 1] : look, x, y, tint, bright, 0);
+        if (burns > 0) {
+            int px = Math.max(1, dot / 2), wide = Math.max(8 * px, (look.footRight - look.footLeft) * dot / Plants.DOT + 4 * px), foot = y + look.foot * dot / Plants.DOT;
+            entity.CombatFx.flamesOn(g2, x + width / 2 - wide / 2, foot, wide, Math.min(burns / 3, (BURN - burns) / 4) - 4, gp.ticks() + (int) seed, px);
+        }
         Foot f = foot();
         for (int i = 0; i < f.parts.size(); i++) {
             int[] p = f.parts.get(i);
             g2.drawBlock(x - left + p[0], y + height - gp.tileSize + p[1], p[2], p[3], f.colors.get(i));
         }
     }
+
+    private static int mix(int a, int b, float k) { return Math.round(a + (b - a) * k); }
 
     private void paint(GdxRenderer g2, Plants.Look look, int x, int y, Color tint, float bright, int shift) {
         float wind = gp.ticks() - blownAt > 3 ? gp.weather.leanPlants(worldX, worldY) : blown;
@@ -472,14 +653,22 @@ public class IT_GrassPatch extends interactiveTile {
         Sprite p = l.picture();
         int size = dot / Plants.DOT, rows = p.getHeight() / Plants.DOT, left = x + l.x() * size, top = y + l.y() * size, w = p.getWidth() * size;
         float high = (stem > 0 ? stem : l.rootY()) * size;
+        int in = sunk * dot, ground = top + Math.round(l.rootY() * size);       // what is still in the ground is not seen
+        if (in > 0) {
+            if (stem == 0) rows = Math.min(rows, (Math.round(high) - in) / dot);
+            if (rows <= 0) return;
+            top += in;
+        }
         if (Math.abs(a) < 0.004f) a = 0.004f;
         if (Math.abs(a) < 0.005f && Math.abs(tilt) < 0.004f || high <= 0) {
-            g2.drawImageRows(p, 0, p.getHeight(), left, top, w, p.getHeight() * size, tint, bright);
+            g2.drawImageRows(p, 0, rows * Plants.DOT, left, top, w, rows * dot, tint, bright);
             return;
         }
         if (stem > 0) {
             float s = Math.min(high, l.rootY() * size - p.getHeight() * size / 2f);
-            g2.drawImageRows(p, 0, p.getHeight(), left + Math.round(aside(s, high, tilt, a)), top + Math.round(s - up(s, high, tilt, a)), w, p.getHeight() * size, tint, bright);
+            int at = top + Math.round(s - up(s, high, tilt, a));
+            if (in > 0) rows = Math.min(rows, (ground - at) / dot);
+            if (rows > 0) g2.drawImageRows(p, 0, rows * Plants.DOT, left + Math.round(aside(s, high, tilt, a)), at, w, rows * dot, tint, bright);
             return;
         }
         int from = 0, wasX = 0, wasY = 0;
@@ -579,7 +768,7 @@ public class IT_GrassPatch extends interactiveTile {
 
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {
-        if (look == null || !inView(left(), top())) return;
+        if (look == null || !isUp() || !inView(left(), top())) return;
         int foot = root + top() - gp.tileSize + height, px = Math.max(1, dot / 2);
         if (hides()) entity.GroundShadow.strip(g2, left(), foot - 2 * px, width, px);
         else {
@@ -589,7 +778,13 @@ public class IT_GrassPatch extends interactiveTile {
         }
     }
 
+    private static final Color FIRE = new Color(255, 150, 60);
+
     public void addLight(environment.Lightning light) {
+        if (state == State.BURNS && gp.isEntityInViewport(this, gp.tileSize * 2)) {
+            int age = gp.mapManager.plantClock() - since;
+            light.addLight(middle(), worldY + gp.tileSize / 2, gp.tileSize * 3 / 2, FIRE, 0.6f * Math.max(0f, Math.min(1f, Math.min(age / 12f, (BURN - age) / 25f))) + (age / 5 % 2) * 0.08f);
+        }
         if (kind.light() == null || glow < 0.02f && !gp.isEntityInViewport(this, gp.tileSize) || !gp.isEntityInViewport(this, gp.tileSize * 3)) return;
         float beat = 0.04f * (float) Math.sin(gp.ticks() / 30.0 + worldX);
         light.addLight(middle(), worldY + gp.tileSize - Math.min(height, gp.tileSize) / 2, Math.round(gp.tileSize * (0.8f + 1.5f * glow)), kind.light(), 0.16f + (0.55f + beat) * glow);

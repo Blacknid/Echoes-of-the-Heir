@@ -102,10 +102,20 @@ public final class Cliffs {
      * @param edges  0 straight, 1 soft, 2 wild
      * @param dark   a room: everything outside is rock, not only the wall
      * @param cells  what was painted: bit = row * columns of the map + column
+     * @param shift  so many rows the top has moved up since it was painted: its uneven edges stay the same
      */
-    public record Cliff(int id, boolean room, String look, int height, int edges, boolean shadow, boolean jump, boolean dark, BitSet cells, List<Stair> stairs) {
-        public Cliff withCells(BitSet c) { return new Cliff(id, room, look, height, edges, shadow, jump, dark, c, stairs); }
-        public Cliff withStairs(List<Stair> s) { return new Cliff(id, room, look, height, edges, shadow, jump, dark, cells, List.copyOf(s)); }
+    public record Cliff(int id, boolean room, String look, int height, int edges, boolean shadow, boolean jump, boolean dark, BitSet cells, List<Stair> stairs, int shift) {
+        public Cliff(int id, boolean room, String look, int height, int edges, boolean shadow, boolean jump, boolean dark, BitSet cells, List<Stair> stairs) {
+            this(id, room, look, height, edges, shadow, jump, dark, cells, stairs, 0);
+        }
+        public Cliff withCells(BitSet c) { return new Cliff(id, room, look, height, edges, shadow, jump, dark, c, stairs, shift); }
+        public Cliff withStairs(List<Stair> s) { return new Cliff(id, room, look, height, edges, shadow, jump, dark, cells, List.copyOf(s), shift); }
+        /** Its top, with the stairs, so many rows further up the map. There has to be room. */
+        Cliff movedUp(int by, int cols) {
+            BitSet c = new BitSet();
+            for (int i = cells.nextSetBit(0); i >= 0; i = cells.nextSetBit(i + 1)) c.set(i - by * cols);
+            return new Cliff(id, room, look, height, edges, shadow, jump, dark, c, stairs.stream().map(s -> new Stair(s.col, s.row - by, s.wide, s.way)).toList(), shift + by);
+        }
         public Look kind() { return Cliffs.look(look); }
     }
 
@@ -176,6 +186,13 @@ public final class Cliffs {
         return null;
     }
 
+    /** The hill somebody with the middle of their feet here is up on, or null: on the level ground, also right at the foot of a hill, or on stairs. */
+    public Cliff upOn(int x, int y, int tileSize) {
+        if (isStair(x / tileSize, y / tileSize)) return null;
+        for (int i = all.size() - 1; i >= 0; i--) if (shape(all.get(i)).isUpOn(x * 32 / tileSize, y * 32 / tileSize)) return all.get(i);
+        return null;
+    }
+
     /** The id of the hill this one stands on, or 0 if it stands on the ground. */
     public int ground(Cliff c) {
         int on = 0;
@@ -190,6 +207,37 @@ public final class Cliffs {
             }
         }
         return on;
+    }
+
+    /**
+     * The same with another height for this hill. Its foot stays where it is: the top moves, and with it the hills that stand on it.
+     * A room keeps its floor. Null if the map ends before that.
+     */
+    public Cliffs withHeight(int id, int height) {
+        Cliff c = byId(id);
+        int by = c.room ? 0 : c.kind().height(height) - c.kind().height(c.height);
+        Cliff now = new Cliff(id, c.room, c.look, height, c.edges, c.shadow, c.jump, c.dark, c.cells, c.stairs, c.shift);
+        if (by == 0) return with(now);
+        Cliffs out = this;
+        for (Cliff o : all) {
+            Cliff on = o;
+            while (on != null && on.id != id) on = byId(ground(on));
+            if (on == null || o.room) continue;
+            int[] a = shape(o).area();
+            if (a[1] - by < 0 || o.cells.previousSetBit(o.cells.length()) - by * cols >= cols * rows) return null;
+            out = out.with((o.id == id ? now : o).movedUp(by, cols));
+        }
+        return out;
+    }
+
+    /** Of the top above the level ground, with all hills it stands on; 0 for a room. */
+    public int total(Cliff c) {
+        int sum = 0;
+        while (c != null && !c.room) {
+            sum += c.kind().height(c.height);
+            c = byId(ground(c));
+        }
+        return sum;
     }
 
     public boolean isStair(int col, int row) {
@@ -230,7 +278,7 @@ public final class Cliffs {
         StringBuilder s = new StringBuilder("# Hills and rooms drawn with the Cliffs tool of the map editor. Without this file they stay as normal tiles.\n");
         for (Cliff c : all) {
             s.append("cliff ").append(c.id).append(c.room ? " room " : " hill ").append(c.look).append(" height=").append(c.height).append(" edges=").append(c.edges)
-                .append(" shadow=").append(c.shadow).append(" jump=").append(c.jump).append(" dark=").append(c.dark).append('\n');
+                .append(" shadow=").append(c.shadow).append(" jump=").append(c.jump).append(" dark=").append(c.dark).append(c.shift == 0 ? "" : " shift=" + c.shift).append('\n');
             for (Stair t : c.stairs) s.append("stair ").append(t.col).append(' ').append(t.row).append(' ').append(t.wide).append(' ').append(t.way).append('\n');
             for (int row = 0; row < rows; row++) {
                 int from = c.cells.nextSetBit(row * cols), end = (row + 1) * cols;
@@ -264,7 +312,7 @@ public final class Cliffs {
                     Map<String, String> is = new HashMap<>();
                     for (int i = 4; i < w.length; i++) is.put(w[i].split("=")[0], w[i].substring(w[i].indexOf('=') + 1));
                     open = new Cliff(Integer.parseInt(w[1]), w[2].equals("room"), w[3], Integer.parseInt(is.getOrDefault("height", "2")), Integer.parseInt(is.getOrDefault("edges", "0")),
-                        "true".equals(is.get("shadow")), "true".equals(is.get("jump")), "true".equals(is.get("dark")), cells, List.of());
+                        "true".equals(is.get("shadow")), "true".equals(is.get("jump")), "true".equals(is.get("dark")), cells, List.of(), Integer.parseInt(is.getOrDefault("shift", "0")));
                 }
                 case "stair" -> stairs.add(new Stair(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]), w[4]));
                 case "row" -> {

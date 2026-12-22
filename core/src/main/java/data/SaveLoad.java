@@ -941,6 +941,8 @@ public class SaveLoad {
                     e.loot = null;
                     if (e.image1 != null) e.down1 = e.image1;
                 }
+            } else if (e.onlyDecoration) {
+                continue; // it was taken before the map said that nobody can
             } else if (e.type != Entity.TYPE_OBSTACLE || (e instanceof OBJ_Door door && door.requiresKey)) {
                 if (known != null && e.tmxId != 0 && !before.contains(e.tmxId)) continue; // new on the map since then
                 gp.obj[i] = null; // picked up, or a door opened with its key

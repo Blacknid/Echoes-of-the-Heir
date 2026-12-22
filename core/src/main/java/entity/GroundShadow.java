@@ -20,7 +20,31 @@ public final class GroundShadow {
     record Feet(float middle, float ground, float width) { }
     private static final Map<Sprite, Feet> FEET = new IdentityHashMap<>();
 
+    private static java.util.List<int[]> only;             // {x, y, width, height} on the screen; null = everywhere
+
     private GroundShadow() { }
+
+    /** The shadow of somebody once more, but only on these pieces of the screen: {x, y, width, height}. */
+    public static void again(GdxRenderer g2, Entity e, java.util.List<int[]> pieces) {
+        only = pieces;
+        try {
+            e.drawGroundShadowPass(g2);
+        } finally {
+            only = null;
+            g2.setAlpha(1f);
+        }
+    }
+
+    private static void fill(GdxRenderer g2, int x, int y, int w, int h) {
+        if (only == null) {
+            g2.fillRect(x, y, w, h);
+            return;
+        }
+        for (int[] o : only) {
+            int x0 = Math.max(x, o[0]), y0 = Math.max(y, o[1]), x1 = Math.min(x + w, o[0] + o[2]), y1 = Math.min(y + h, o[1] + o[3]);
+            if (x0 < x1 && y0 < y1) g2.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+    }
 
     /**
      * A flat block with its corners taken off in one or two steps, around a point on the screen.
@@ -35,7 +59,7 @@ public final class GroundShadow {
         g2.setColor(COLOR);
         for (int r = 0; r < rows; r++) {
             int in = Math.max(0, steps - Math.min(r, rows - 1 - r)), w = half - (steps == 3 ? in * (in + 1) / 2 : in);
-            if (w > 0) g2.fillRect(x - w * px, top + r * px, 2 * w * px, px);
+            if (w > 0) fill(g2, x - w * px, top + r * px, 2 * w * px, px);
         }
         g2.setAlpha(1f);
     }
@@ -46,7 +70,7 @@ public final class GroundShadow {
         g2.setColor(COLOR);
         for (int i = -4; i < length; i++) {
             int tall = i < 5 ? 3 : i < 9 ? 2 : 1;
-            g2.fillRect(x + i * px, y - Math.max(0, i) / 3 * px - (tall - 2) * px, px, tall * px);
+            fill(g2, x + i * px, y - Math.max(0, i) / 3 * px - (tall - 2) * px, px, tall * px);
         }
         g2.setAlpha(1f);
     }
@@ -55,16 +79,22 @@ public final class GroundShadow {
     public static void box(GdxRenderer g2, int x, int y, int w, int px) {
         g2.setAlpha(STRENGTH);
         g2.setColor(COLOR);
-        g2.fillRect(x - px, y - 5 * px, w + 2 * px, 6 * px);
-        g2.fillRect(x, y + px, w, px);
+        fill(g2, x - px, y - 5 * px, w + 2 * px, 6 * px);
+        fill(g2, x, y + px, w, px);
         g2.setAlpha(1f);
+    }
+
+    /** Of somebody who climbs: it stays at the foot, and the higher they are, the smaller and weaker it gets. x, y is where it would be if they stood here. */
+    static void below(GdxRenderer g2, int x, int y, float width, int[] height, int px, float alpha) {
+        float up = height == null ? 0f : height[1] / 100f;
+        oval(g2, x, y + (height == null ? 0 : height[0] / px * px), Math.max(4f, width * (1f - 0.65f * up)), 0f, px, alpha * (1f - 0.25f * up));
     }
 
     /** Of a row that goes on in the next tile: just as wide, so that two do not lie over each other. */
     public static void strip(GdxRenderer g2, int x, int y, int w, int px) {
         g2.setAlpha(STRENGTH * 0.7f);
         g2.setColor(COLOR);
-        g2.fillRect(x, y - px, w, 4 * px);
+        fill(g2, x, y - px, w, 4 * px);
         g2.setAlpha(1f);
     }
 
@@ -73,7 +103,7 @@ public final class GroundShadow {
         g2.setColor(COLOR);
         for (int[] p : parts) {
             g2.setAlpha(STRENGTH * (p[3] == 1 ? 1f : 0.6f));
-            g2.fillRect(x + p[0] * dot + (p[3] == 1 ? 0 : aside), y + p[1] * dot, p[2] * dot, dot);
+            fill(g2, x + p[0] * dot + (p[3] == 1 ? 0 : aside), y + p[1] * dot, p[2] * dot, dot);
         }
         g2.setAlpha(1f);
     }

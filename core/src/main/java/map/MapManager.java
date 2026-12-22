@@ -476,9 +476,55 @@ public class MapManager {
 
     private final Map<String, java.util.List<tile.Breakable>> broken = new HashMap<>(); // a puzzle may need them again
 
-    private final Map<String, java.util.List<tile.IT_GrassPatch>> cut = new HashMap<>(); // grows again until the player comes back
+    private final Map<String, java.util.List<tile.IT_GrassPatch>> cut = new HashMap<>(); // those that are not whole; they are when the player comes back
 
-    public void cut(tile.IT_GrassPatch plant) { cut.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(plant); }
+    /** What blows do to the plants of this map, if they do not say it themselves. */
+    public tile.Plants.WhenHit plantsWhenHit = tile.Plants.WhenHit.GROWS;
+    private int plantClock;
+    private String lookedAt;                          // the map, and how many marks there were
+
+    /** Ticks that the game has run, without those it was paused. */
+    public int plantClock() { return plantClock; }
+
+    /** From now on it is looked after until it is whole again. */
+    public void cut(tile.IT_GrassPatch plant) {
+        java.util.List<tile.IT_GrassPatch> here = cut.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>());
+        if (!here.contains(plant)) here.add(plant);
+    }
+
+    /** Those that were cut come up again, those that burn fall down. */
+    public void updatePlants() {
+        plantClock++;
+        String look = currentMapId + gp.openedGates.size();
+        if (!look.equals(lookedAt) || plantClock % 60 == 0) {
+            lookedAt = look;
+            if (!gp.openedGates.isEmpty()) for (int i = 0; i < gp.iTile.length; i++) {
+                if (!(gp.iTile[i] instanceof tile.IT_GrassPatch p) || !p.wasCutForGood()) continue;
+                p.stayCut();
+                gp.iTile[i] = null;
+            }
+        }
+        java.util.List<tile.IT_GrassPatch> here = cut.get(currentMapId);
+        if (here == null) return;
+        boolean whole = false;
+        int slot = 0;
+        for (int k = 0; k < here.size(); k++) {
+            tile.IT_GrassPatch p = here.get(k);
+            switch (p.progress(plantClock)) {
+                case BURNT_DOWN -> { for (int i = 0; i < gp.iTile.length; i++) if (gp.iTile[i] == p) gp.iTile[i] = null; }
+                case COMES_UP -> {
+                    while (slot < gp.iTile.length && gp.iTile[slot] != null) slot++;
+                    if (slot < gp.iTile.length) gp.iTile[slot] = p;
+                }
+                case WHOLE -> {
+                    here.set(k, null);
+                    whole = true;
+                }
+                default -> { }
+            }
+        }
+        if (whole) here.removeIf(java.util.Objects::isNull);
+    }
 
     /** What is left of the plants that were cut here. */
     public void drawStumps(gfx.GdxRenderer g2) {
@@ -492,8 +538,18 @@ public class MapManager {
     private void growAgain(String mapId) {
         java.util.List<tile.IT_GrassPatch> plants = cut.remove(mapId);
         if (plants == null) return;
+        java.util.Set<interactiveTile> there = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (interactiveTile t : gp.iTile) if (t != null) there.add(t);
         int i = 0;
         for (tile.IT_GrassPatch p : plants) {
+            if (p.isGone()) {
+                cut.computeIfAbsent(mapId, k -> new java.util.ArrayList<>()).add(p);
+                if (!p.isBurning()) continue;
+            }
+            if (there.contains(p)) {
+                if (!p.isGone()) p.grow();
+                continue;
+            }
             while (i < gp.iTile.length && gp.iTile[i] != null) i++;
             if (i == gp.iTile.length) return;
             p.grow();
@@ -665,6 +721,7 @@ public class MapManager {
             retrySpawnRow = -1;
         }
 
+        cut.remove(currentMapId);
         if (!restart) gp.eHandler.reset(); // or every event of the map would be there twice
         gp.player.restoreLifeAndMana();
         gp.aSetter.setObject();

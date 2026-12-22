@@ -191,7 +191,7 @@ final class Things {
         List<String> all = new ArrayList<>(NUMBERS);
         for (String s : signals) if (!all.contains(s)) all.add(s);
         for (String s : main.QuestManager.signalsFor(gp.mapManager.currentMapId)) if (!all.contains(s)) all.add(s);
-        if ("IT_CrackedWall".equals(type)) all.add(0, ""); // the others are nothing without one
+        if ("IT_CrackedWall".equals(type) || "IT_Bridge".equals(type)) all.add(0, ""); // the others are nothing without one
         return new Setting("Signal", now.isEmpty() ? "none" : now, d -> {
             String v = next(all, now, d);
             change.accept(TmxPatcher.withProperty(block, signalKey(type), null, v.isEmpty() ? null : v));
@@ -332,6 +332,30 @@ final class Things {
                 out.add(facing("Looks", "faces", "down", block, change));
                 out.add(facing("Must", "goal", "left", block, change));
             }
+            case "IT_Bridge" -> {
+                boolean across = wider(block) >= 0;
+                List<String> ends = List.of("", across ? "left" : "top", across ? "right" : "bottom"), kinds = List.of("", "rolled", "wall");
+                String from = ends.contains(property(block, "from")) ? property(block, "from") : "", end = property(block, "end");
+                out.add(new Setting("Start", from.isEmpty() ? "lower hill" : from, d -> {
+                    String v = next(ends, from, d);
+                    change.accept(TmxPatcher.withProperty(block, "from", null, v.isEmpty() ? null : v));
+                    say.accept("It is as high as the hill where it starts");
+                }));
+                out.add(new Setting("End", end.isEmpty() ? "ladder" : end.equals("rolled") ? "rolled up" : end, d -> {
+                    String v = next(kinds, end, d);
+                    change.accept(TmxPatcher.withProperty(block, "end", null, v.isEmpty() ? null : v));
+                    say.accept(v.isEmpty() ? "A ladder leads to the other hill" : v.equals("rolled") ? "Kicked down from the higher side" : "Nobody gets up there");
+                }));
+            }
+            case "IT_GrassPatch", "IT_Grass" -> {
+                if (!(live instanceof tile.IT_GrassPatch)) break;            // leaves and lily pads cannot be cut
+                List<String> rules = List.of("", "grows", "protected", "gone"), names = List.of("as the map", "grows back", "protected", "cut for good");
+                int at = Math.max(0, rules.indexOf(property(block, "whenHit")));
+                out.add(new Setting("Blows", names.get(at), d -> {
+                    String v = rules.get(Math.floorMod(at + d, rules.size()));
+                    change.accept(TmxPatcher.withProperty(block, "whenHit", null, v.isEmpty() ? null : v));
+                }));
+            }
             case "IT_CrackedWall" -> {
                 boolean rock = "rock".equals(property(block, "look"));
                 out.add(new Setting("Look", rock ? "rock" : "as beside it", d -> change.accept(TmxPatcher.withProperty(block, "look", null, rock ? null : "rock"))));
@@ -413,6 +437,11 @@ final class Things {
                     int v = Math.max(1, Math.min(99, amount + d));
                     change.accept(TmxPatcher.withProperty(block, "amount", "int", v == 1 ? null : "" + v));
                 }));
+                boolean stays = "false".equals(property(block, "pickup"));
+                out.add(new Setting("Take", stays ? "no" : "yes", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "pickup", "bool", stays ? null : "false"));
+                    say.accept(stays ? "The player can take it" : "Only decoration: nobody can take it");
+                }));
             }
             case "Door", "MapTransition" -> {
                 boolean door = "Door".equals(type);
@@ -449,6 +478,16 @@ final class Things {
         int dir = List.of(FACING).indexOf(property(block, key).isEmpty() ? usual : property(block, key));
         int[] turns = { 1, 3, 0, 2 }, back = { 2, 0, 3, 1 }; // a quarter, as the game turns them
         return new Setting(label, FACING[Math.max(0, dir)], d -> change.accept(TmxPatcher.withProperty(block, key, null, FACING[(d > 0 ? turns : back)[Math.max(0, dir)]])));
+    }
+
+    /** How much wider than high a box is. */
+    private static double wider(String block) {
+        try {
+            Element e = TmxPatcher.parse(block);
+            return Double.parseDouble(e.getAttribute("width")) - Double.parseDouble(e.getAttribute("height"));
+        } catch (IOException | NumberFormatException e) {
+            return 0;
+        }
     }
 
     private static int number(String block, String name, int fallback) {

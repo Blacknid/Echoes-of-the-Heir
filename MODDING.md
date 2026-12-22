@@ -371,7 +371,13 @@ These wait for a mark in their property `after` (without it they are there from 
 | `ThoughtTrigger` | it can be heard. `voice` = true makes it the voice of somebody else |
 | `KeyHint` | it can be seen |
 
-**High bridges.** A bridge is high if there is a wall below it at both ends (the edges of two hills, up to one tile behind an end) and ground to walk on between them. Nothing has to be set. Who comes over an end is on it; who comes from the ground between is below it, behind the planks, and cannot get up there. The ropes hold everybody, but the hero jumps down if they keep walking against one (not on the upper side). Those on it and those below cannot hit, push or talk to each other. All other bridges, for example over water, are flat.
+**High bridges.** A bridge is high if there is a wall below it at both ends (the edges of two hills, up to one tile behind an end) and ground to walk on between them. Nothing has to be set. Who comes over an end is on it; who comes from the ground between is below it, behind the planks, and cannot get up there. The railing holds everybody, but the hero jumps down if they keep walking against one (not on the upper side). Those on it and those below cannot hit, push or talk to each other. All other bridges, for example over water, are flat.
+
+Its shadow lies as many tiles below it as it is high, and whoever stands in it is darker. The legs come by themselves where there is free ground for their feet, and they block nobody. The art of each look is in `res/Interactive/secrets/<look>/`: `bridge`, `bridge_posts`, `bridge_ladder`, `bridge_rope` and `bridge_legs`.
+
+At a higher hill the planks go in below its edge: they end exactly where the picture of the edge begins. For that the edge has to be made of tiles that `cliffs.json` knows; at others there is only the shadow of the hill. From left to right a rope with rungs leads up or down, seen from the side; up and down the screen it is a wooden ladder.
+
+A high bridge keeps one height. `from` = `left`, `right`, `top` or `bottom` is the end that gives it (the map editor writes down where you began to draw); without it, it is the lower hill. If the hill at the other end is higher or lower, `end` says what is there: nothing = a ladder, `rolled` = a ladder that has to be kicked down from the higher side first (this stays in the save), `wall` = nobody gets up there. From a higher hill the hero can always jump down onto the bridge, up to 3 tiles. The height of a hill comes from the Cliffs tool, hills on hills added up; for hills of normal tiles it is the number of rows of rock below the edge, if `cliffs.json` knows those tiles, and otherwise both ends count as equally high. Beside a hill on the left or right, a ladder comes out as many tiles further up the screen as it is high, so there has to be room on the hill.
 
 `GreyZone` takes the colour out of a place `until` its mark is raised (not with graphics on Low).
 
@@ -387,8 +393,13 @@ Ctrl+E opens it (with the debug keys on, Ctrl+D). F1 shows all keys; the mouse o
 - **Path** (P): *Width* is 1 to 12 tiles as you see it on the map (also with the wheel). What a click would paint shows at the mouse. *Draw* is Free, or Line and Curve: click point after point, Enter or a second click on the last point keeps the path, Backspace or the right button takes the last point back, Esc throws it away. With Shift a line goes only level, upright or diagonal. *Do* paints or erases.
 - **Cliffs** (H): hills, rooms and long walls with a height; the editor finds the tile for each place and blocks the edges by itself. See "Cliffs" below.
 - **Nature** (R): choose Meadow, Forest, Shore, Cave floor or Flowers and drag a box. You see plants, trees and rocks before anything is changed: R shows another version, the wheel makes it thicker or thinner, Enter or a click keeps it, Esc throws it away. It keeps off roads, water, walls, doors and all you placed, and never closes a way. "Path" adds a small winding path, on maps that have a path ground; "Old" clears the plants that were there.
+- **Treasure** (C): click an item on the ground to choose it. With *Take* = no it is only decoration: nobody can take it, there is no key shown at it and it does not sparkle (property `pickup` = false).
 - **Map** (O): *This map* sets its title, music, sounds, weather, light, air and so on; you see it at once, Ctrl+Z takes it back and Ctrl+S saves it. *Open* goes to another map. *New* makes one: an empty copy of a map with that look, so it has the same tilesets, layers and path grounds. The file is in `res/maps`, named after the map, and never replaces one that is there.
 - **Play from here** (F5, or the green arrow): the hero stands at the mouse and the game runs, with map changes that are not saved yet too. F5 again goes back, and everything is as before: health, bag, gold, quests, monsters, what was broken. Nothing is saved meanwhile. Exits work once the map is saved.
+
+### After a crash
+
+What happened is in `crash_log.txt`. If the map had edits that were not saved, they are in the folder `rescue` (not in git), and the editor offers them the next time it opens this map. Taking them back writes them into the map; the old map is then `rescue/<map>_before.tmx`.
 
 ### Cliffs
 
@@ -397,10 +408,14 @@ Ctrl+E opens it (with the debug keys on, Ctrl+D). F1 shows all keys; the mouse o
 - **Hill**: paint the top. **Room**: paint the floor, the rock grows around it; *Around* is only the wall, or all rock. **Long wall**: click point after point, Enter keeps it. The right button cuts something off.
 - **Stairs**: click on a wall. Steps or vines, 2, 4 or 6 wide. They need a straight edge that is one tile wider on both sides. The caves have no tiles for them.
 - A click on a cliff chooses it: the settings and the kind of rock then change this one. Painting from its edge makes it bigger. Esc lets go, and the next one is new. Painting from the middle of a hill puts a new hill on top of it.
-- *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment.
+- *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment. This only works from the top, not from the ground beside, behind or at the foot of the hill. From a hill on a hill one lands on the lower one; if its edge is right below, past both, if that is at most 3 together. Who stands behind or beside a hill is hidden by its edge, and their shadow falls on the ground and on that edge; this also works for edges placed by hand, if `cliffs.json` knows the tiles and a wall is there.
 - Where there is no tile for a form (a ridge one tile wide), the form gets a little bigger.
 
 The tiles are in two layers of their own, `Cliffs_under` and `Cliffs`; your other walls are never changed, and a tile of a cliff that you change by hand stays as you made it. What the editor knows about the cliffs is in `res/maps/<map>.cliffs`, beside the map: keep the two together. Without that file the cliffs stay on the map as normal tiles, but the tool cannot change them and nobody can jump off them.
+
+Another *Height* leaves the foot of a hill where it is and moves its top, with its stairs and the hills that stand on it. Trees, chests, bridges and tiles placed by hand stay. `shift` in the `.cliffs` file is how many tiles a top has moved since it was drawn, so that uneven edges keep their form; without it, it is 0. The tops of hills are a little lighter the higher they are (not those of hills made of normal tiles).
+
+**Climbing.** The game knows vines and steps by their tiles, those of `stairs` in `cliffs.json`, also where you placed them by hand. A `stairs` with the `name` `Vines` is climbed with both hands: slowly, with the face to the rock, without attack and dash. The shadow stays at the foot and gets smaller the higher one is. All others are steps: only a little slower. A wall of the layer `Collision` over the vines still stops everybody, so leave a gap there.
 
 The kinds of rock are in `res/data/cliffs.json`. A map can use those whose `sheet` is one of its tilesets. All places are `column,row` in the sheet, counted from 0; more than one place = one of them by chance.
 
@@ -440,10 +455,11 @@ People are drawn before or behind a plant by where the lowest dots of its pictur
 |---|---|
 | `id`, `name` | its picture and what maps call it; the name in the editor |
 | `places` | `village`, `woods`, `lake`, `cave`: where the editor and the Nature tool offer it |
-| `kind` | `soft`, `flower`, `mushroom`, `bush` (nobody walks through), `tall` (monsters see you later in it), `glow` (lights up when somebody is near), `seeds` (the wind takes them; the last look is the bare one), `puff` (dust), `leaves` (a pile of leaves on the ground), `lily` (lily pads, only on water) |
+| `kind` | `soft`, `flower`, `mushroom`, `bush` (nobody walks through, and only a strong blow strips it), `tall` (monsters see you later in it), `glow` (lights up when somebody is near), `seeds` (the wind takes them; the last look is the bare one), `puff` (dust), `leaves` (a pile of leaves on the ground), `lily` (lily pads, only on water) |
 | `looks` | how many pictures are side by side; each plant on the map takes one |
 | `leaves`, `heads` | rows with single leaves below the whole plant, and how many of them are heads; 0 is usual |
-| `hits`, `solid` | blows it takes; for a bush how wide it blocks the way, for each look, in dots |
+| `solid` | for a bush how wide it blocks the way, for each look, in dots |
+| `picked` | `true` if the last look is the one without berries: it stands there after the first blow, until there can be something in it again |
 | `sway` | how much it leans in the wind, 1 is usual |
 | `stiff` | how quickly it springs back, 1 is light grass; heavy things have less, and without it, it goes by the `kind` |
 | `light` | the colour of a `glow` |
@@ -453,10 +469,16 @@ People are drawn before or behind a plant by where the lowest dots of its pictur
 | `fruit` | chance in percent for a fruit |
 | `item`, `itemChance` | an item that may be in it |
 
-`coin`, `heart` and `critter` at the top are chances in percent for every plant. Cut plants grow again when the player comes back to the map.
+`coin`, `heart` and `critter` at the top are chances in percent for every plant; the first blow finds what is in it.
+
+**Blows.** Any blow cuts grass, flowers and mushrooms. A bush only shakes and loses leaves; a dash attack, a spin or a thrown weapon strips it to its twigs. Grass is whole again
+after about a minute, a bush after about 90 seconds, and it waits while somebody stands there. All are whole when the player comes back to the map. Fire (a weapon with
+`"dashAttack": "fire"` or `"throw": "fire"`) burns them to black stubs, and those take three times as long. The map property `plants` changes that for all plants of a map, `whenHit` for a single one:
+`grows` (as above, also without it), `protected` (nothing removes it) or `gone` (once cut it stays away, also in the save). In the editor: *Plants* in "This map", and *Blows* of a plant: click it with the Glove (7).
+
 Until then short stubs stay in the ground, in the colours of the leaves (a bush leaves twigs); the game makes them by itself. Where people walk often, plants lie flat:
 about three times over the same place is enough, and after a good minute they stand again. Bushes and mushrooms do not. High grass that lies flat hides nobody.
-One that gave something stays empty for ten minutes. In multiplayer they drop nothing. A map holds 4000 plants, trees and crates.
+One that was hit stays empty for ten minutes. In multiplayer they drop nothing. A map holds 4000 plants, trees and crates.
 
 ### Puzzles and secrets in the map editor
 
@@ -468,7 +490,7 @@ menu is the mark: give the same number to what sends it and to what waits for it
 - `IT_PaintingPiece` with `piece` = 1 to 5: five on a map make its painting whole (1 skill point and 100 coins). The journal shows it.
 - `Note` with `text` and `look` (`paper`, `sign`, `stone`): a `|` in the text begins a new page.
 - `SwordStone`: a sword in an old stone. `needs` is the level that pulls it out (12), `sword` any item of type `sword` (`heirs_oath`), `style` the look. It says how close the player is, looks looser with every third level, and stays empty for good.
-- A thrown sword pulls levers, turns statues, breaks pots and crates and cuts grass, so a lever behind water can be a puzzle. It never lands in water or in a wall. Cracked walls fall only to a `heavy` one, crates with `needs` not at all.
+- A thrown sword pulls levers, turns statues, breaks pots and crates and cuts grass, so a lever behind water can be a puzzle. It bounces off walls and what blocks the way, and comes down in the ground about a tile away; never in water or in a wall. Cracked walls fall only to a `heavy` one, crates with `needs` not at all.
 - Crates cannot be pushed in multiplayer, so do not put a plate in the only way on.
 
 ### Teaching a key

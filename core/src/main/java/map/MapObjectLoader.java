@@ -566,6 +566,8 @@ public class MapObjectLoader {
         gp.lightBeams.set(getStringProperty(mapEl, "lightBeams", null));
         gp.drips.set(getBoolProperty(mapEl, "drips", false));
         gp.ambience.set(getStringProperty(mapEl, "ambience", null));
+        tile.Plants.WhenHit plants = tile.Plants.WhenHit.of(getStringProperty(mapEl, "plants", null));
+        gp.mapManager.plantsWhenHit = plants == null ? tile.Plants.WhenHit.GROWS : plants;
         gp.tileM.setBareGround(getStringProperty(mapEl, "footsteps", null));
         gp.eManager.nightDarkness = getFloatProperty(mapEl, "nightDarkness", environment.EnvironmentManager.DEFAULT_NIGHT_DARKNESS);
         gp.tensionBeats.enabled = false;
@@ -1239,15 +1241,20 @@ public class MapObjectLoader {
         entity.worldY = worldY;
     }
 
+    private tile.interactiveTile whenHit(tile.interactiveTile plant, Element obj) {
+        if (plant instanceof IT_GrassPatch p) p.whenHit = tile.Plants.WhenHit.of(getStringProperty(obj, "whenHit", null));
+        return plant;
+    }
+
     private tile.interactiveTile createInteractiveTile(String type, int col, int row,
                                                                      Element obj,
                                                                      int worldX, int worldY,
                                                                      int areaW, int areaH) {
         switch (type) {
             case "IT_Pot"   -> { return new IT_Pot(gp, col, row); }
-            case "IT_Grass" -> { return new IT_Grass(gp, col, row); }
+            case "IT_Grass" -> { return whenHit(new IT_Grass(gp, col, row), obj); }
             case "IT_Prop"  -> { return new IT_Prop(gp, col, row, getStringProperty(obj, "variant", "default")); }
-            case "IT_GrassPatch" -> { return tile.Plants.make(gp, col, row, getStringProperty(obj, "variant", "default")); }
+            case "IT_GrassPatch" -> { return whenHit(tile.Plants.make(gp, col, row, getStringProperty(obj, "variant", "default")), obj); }
             case "Breakable" -> {
                 tile.Breakable b = tile.Breakable.atPixel(gp, worldX, worldY, getStringProperty(obj, "kind", "crate_dark"));
                 b.hard = "charge".equals(getStringProperty(obj, "needs", ""));
@@ -1287,7 +1294,8 @@ public class MapObjectLoader {
                 int x = Math.round(worldX / (float) ts) * ts, y = Math.round(worldY / (float) ts) * ts; // these lie on whole tiles
                 aw = Math.max(1, Math.round(aw / (float) ts)) * ts;
                 ah = Math.max(1, Math.round(ah / (float) ts)) * ts;
-                if ("IT_Bridge".equals(type)) return new tile.IT_Bridge(gp, x, y, aw, ah, getStringProperty(obj, "after", ""));
+                if ("IT_Bridge".equals(type)) return new tile.IT_Bridge(gp, x, y, aw, ah, getStringProperty(obj, "after", ""),
+                        getStringProperty(obj, "from", ""), getStringProperty(obj, "end", ""));
                 return new tile.IT_CrackedWall(gp, x, y, aw, ah, "rock".equals(getStringProperty(obj, "look", "")), getStringProperty(obj, "signal", ""));
             }
             case "IT_PaintingPiece" -> { return new tile.IT_PaintingPiece(gp, col, row, getIntProperty(obj, "piece", 1)); }
@@ -1314,6 +1322,7 @@ public class MapObjectLoader {
         if (entity instanceof tile.interactiveTile t) t.style = getStringProperty(obj, "style", "");
         if (entity instanceof object.OBJ_Note note) note.style = getStringProperty(obj, "style", "");
         if (entity instanceof object.OBJ_SwordStone stone) stone.style = getStringProperty(obj, "style", "");
+        entity.onlyDecoration = entity.type != Entity.TYPE_OBSTACLE && !getBoolProperty(obj, "pickup", true);
         entity.removeOnPickup = getBoolProperty(obj, "removeOnPickup", entity.removeOnPickup);
     }
 

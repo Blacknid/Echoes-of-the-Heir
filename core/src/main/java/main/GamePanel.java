@@ -100,6 +100,7 @@ public class GamePanel {
      */
     /** Hills and rooms of this map, for whoever wants to know how high an edge is. No value here: the first map is loaded before. */
     public map.Cliffs cliffs;
+    public final map.Climb climb = new map.Climb(this);
 
     public void setWorldDimensions(int cols, int rows) {
         maxWorldCol = Math.max(1, cols);
@@ -956,6 +957,7 @@ public class GamePanel {
                     }
                 }
             }
+            mapManager.updatePlants();
             for ( int i = 0 ; i < iTile.length ; i++ ) {
                 if ( iTile[i] != null ) {
                     // Margin covers the tallest interactive tile sprite (IT_Prop, up to 5 tiles) so

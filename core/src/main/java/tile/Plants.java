@@ -32,7 +32,7 @@ public final class Plants {
     /** What a plant does, besides leaning in the wind. */
     public enum Nature {
         SOFT(1f, 1f), FLOWER(1f, 0.7f), MUSHROOM(0f, 1.8f),
-        /** Nobody walks through it, and it takes more than one blow. */
+        /** Nobody walks through it, and only a strong blow strips it. */
         BUSH(0.4f, 0.55f),
         /** Stands before whoever is in it; monsters notice them later. */
         TALL(1f, 0.85f),
@@ -60,6 +60,23 @@ public final class Plants {
         Rustle(int slot) { this.slot = slot; }
     }
 
+    /** What a blow does to it: the map property "plants", and "whenHit" of a single one, which goes first. */
+    public enum WhenHit {
+        /** It is cut and grows again. */
+        GROWS,
+        /** It bends and loses leaves, and nothing more. */
+        PROTECTED,
+        /** Once cut it is gone for good. */
+        GONE;
+        /** Null for an empty name. */
+        public static WhenHit of(String name) {
+            if (name == null || name.isBlank()) return null;
+            for (WhenHit w : values()) if (w.name().equalsIgnoreCase(name.trim())) return w;
+            System.out.println("[Plants] '" + name + "' is none of grows, protected, gone");
+            return null;
+        }
+    }
+
     /**
      * @param looks  how many different ones are in its picture, side by side
      * @param leaves how many rows with its leaves are below the whole plant in the picture, from back to front
@@ -68,10 +85,11 @@ public final class Plants {
      * @param fruit  chance in percent that a fruit falls out
      * @param color  of the leaves in a pile
      * @param stiff  how strongly it springs back: heavy things are below 1
+     * @param picked its last look is the one without its berries
      * @param big    a large pile, or a lily pad that a frog can sit on
      * @param item   what may be in it (an id of items.json) and its chance in percent, or null
      */
-    public record Kind(String id, String name, List<String> places, Nature nature, String picture, int looks, int leaves, int heads, int hits, int[] solid,
+    public record Kind(String id, String name, List<String> places, Nature nature, String picture, int looks, int leaves, int heads, boolean picked, int[] solid,
                        float sway, Color light, int fruit, String item, int itemChance, boolean left,
                        Rustle sound, Color color, boolean big, float stiff) {
         public boolean blocks() { return nature == Nature.BUSH; }
@@ -114,7 +132,7 @@ public final class Plants {
         };
         for (Rustle r : Rustle.values()) if (r.name().equalsIgnoreCase(p.getString("sound", ""))) sound = r;
         return new Kind(id, p.getString("name", id.replace('_', ' ')), places, nature, p.getString("picture", FOLDER + id + ".png"),
-            Math.max(1, p.getInt("looks", 1)), p.getInt("leaves", 0), p.getInt("heads", 0), Math.max(1, p.getInt("hits", nature == Nature.BUSH ? 2 : 1)),
+            Math.max(1, p.getInt("looks", 1)), p.getInt("leaves", 0), p.getInt("heads", 0), p.getBoolean("picked", false),
             p.get("solid") == null ? new int[] { 16 } : p.get("solid").asIntArray(), nature.sway * p.getFloat("sway", 1f),
             light == null ? null : Color.decode(light), p.getInt("fruit", 0), p.getString("item", null), p.getInt("itemChance", 100), p.getBoolean("left", false),
             sound, Color.decode(p.getString("color", "#8e603a")), p.getBoolean("big", false),
@@ -131,7 +149,7 @@ public final class Plants {
 
     private static Kind plain(String id) {
         return new Kind(id, id.replace('_', ' '), List.of(), Nature.SOFT, "default".equals(id) ? "/res/Interactive/grass.png" : FOLDER + id + ".png",
-            1, 0, 0, 1, new int[] { 16 }, 1f, null, 0, null, 0, false, Rustle.GRASS, Color.WHITE, false, 1f);
+            1, 0, 0, false, new int[] { 16 }, 1f, null, 0, null, 0, false, Rustle.GRASS, Color.WHITE, false, 1f);
     }
 
     /** What stands on the map for it. */
@@ -179,6 +197,7 @@ public final class Plants {
         final int footLeft, footRight;     // how wide it stands there
         /** What touches the ground, in dots of the picture: the row below the leaves of each column, or -1 where they are too high up. */
         final int[] line;
+        Color[] stubs;                     // see Stump
         /** The shadow as {column, row, columns, 1 if it is the dark middle}, in dots. */
         final List<int[]> shadow = new ArrayList<>();
 

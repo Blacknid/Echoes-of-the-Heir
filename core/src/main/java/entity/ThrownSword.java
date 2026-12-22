@@ -13,7 +13,11 @@ import main.GamePanel;
  */
 public final class ThrownSword {
 
-    private enum Way { OUT, LIES, WAKES, BACK }
+    /** HITS: it has struck something hard and hangs there for a moment. */
+    private enum Way { OUT, HITS, LIES, WAKES, BACK }
+
+    private static final int HITS_TICKS = 4;
+    private static final double[] BOUNCE = { 1.25, 1.05, 0.85, 0.65, 0.45 }, ASIDE = { 1.6, 1.4, 1.2 }; // tiles it flies off, the first that has room
 
     private static final int RADIUS = 20, FOOT = 20, WAKES_TICKS = 10;    // pixels; how far the ground is below its middle
     private static final float BACK_SPEED = 9f, BACK_FASTEST = 19f, BACK_DAMAGE = 0.75f;
@@ -37,7 +41,7 @@ public final class ThrownSword {
 
     public Entity item() { return item; }
     boolean isAway() { return item != null; }
-    boolean isInAir(Entity e) { return e != null && e == item && (way == Way.OUT || way == Way.BACK); }
+    boolean isInAir(Entity e) { return e != null && e == item && (way == Way.OUT || way == Way.HITS || way == Way.BACK); }
 
     /** For the save: where it lies, or would. */
     public int[] restsAt(Entity e) {
@@ -85,7 +89,7 @@ public final class ThrownSword {
     }
 
     /** It has only just left the hand, or comes down this moment. */
-    boolean isBusy() { return way == Way.OUT && ticks < 14 || way == Way.LIES && item.lying < GroundItem.FLY; }
+    boolean isBusy() { return way == Way.OUT && ticks < 14 || way == Way.HITS || way == Way.LIES && item.lying < GroundItem.FLY; }
 
     /** Whether it comes when it is called. */
     boolean canCome() { return item != null && (player.callBackUnlocked || item.traits.thrown() == ThrowStyle.OATH); }
@@ -95,7 +99,7 @@ public final class ThrownSword {
         met.clear();
         ticks = 0;
         speed = BACK_SPEED;
-        if (way == Way.OUT) {
+        if (way == Way.OUT || way == Way.HITS) {
             way = Way.BACK;
         } else {
             way = Way.WAKES;
@@ -118,6 +122,7 @@ public final class ThrownSword {
         ticks++;
         switch (way) {
             case OUT   -> flies();
+            case HITS  -> { if (ticks > HITS_TICKS) lands(); }
             case LIES  -> waits();
             case WAKES -> wakes();
             case BACK  -> comes();
@@ -151,7 +156,8 @@ public final class ThrownSword {
             float step = speed / steps, nx = x + (float) Math.cos(angle) * step, ny = y + (float) Math.sin(angle) * step;
             boolean water = isWater(nx, ny + FOOT);
             if (outside(nx, ny) || !water && wall(nx, ny + FOOT)) {
-                bounces(nx, ny);
+                boolean side = wall(nx, y + FOOT), end = wall(x, ny + FOOT);
+                bounces(nx, ny, side == end ? angle + Math.PI : side ? Math.PI - angle : -angle);
                 return;
             }
             x = nx;
@@ -162,14 +168,14 @@ public final class ThrownSword {
                 safeY = (int) y + FOOT;
             }
             if (!spent && hitsThings()) {
-                bounces(x, y);
+                bounces(x, y, angle + Math.PI);
                 return;
             }
             if (!spent) hitsMonsters(style.damage * (player.strongArmUnlocked ? 1.2f : 1f), style);
             left -= step;
             flamesAt -= step;
             if (style == ThrowStyle.FIRE && flamesAt <= 0 && !water) {
-                player.layFlame((int) x, (int) y + FOOT);
+                player.layFlame((int) x, (int) y + FOOT, item);
                 flamesAt = 34;
             }
             if (left <= 0) {
@@ -242,11 +248,41 @@ public final class ThrownSword {
         }
     }
 
-    private void bounces(float atX, float atY) {
+    /** It strikes something hard and will fly off it, this way if there is room, and come down in the ground. */
+    private void bounces(float atX, float atY, double off) {
+        if (!overWater) comesDown(off);
+        way = Way.HITS;
+        ticks = 0;
+        place();
         gp.playSE(SFX.METAL, 0.7f, 1.1f);
+        Bits.dust(gp, atX, atY + 6, 4);
         gp.screenShake.kick(angle, 5f);
         player.sparkAt(Math.round(atX), Math.round(atY));
-        lands();
+    }
+
+    /**
+     * Where it comes down: off the wall first, else straight back, else to a side if somebody stands close before the wall.
+     * If there is no room it comes back to the one who threw it, who catches it.
+     */
+    private void comesDown(double off) {
+        double back = angle + Math.PI, turned = Math.IEEEremainder(back - off, 2 * Math.PI);
+        double[] ways = { off, off + turned / 2, back }, sides = { back + 0.8, back - 0.8, back + 1, back - 1 };
+        if (findsRoom(ways, BOUNCE, true) || findsRoom(sides, ASIDE, true)) return;
+        findsRoom(ways, BOUNCE, false);
+    }
+
+    /** @param clear only where it is well away from what it struck, and from the one who threw it */
+    private boolean findsRoom(double[] ways, double[] far, boolean clear) {
+        for (double tiles : far) for (double a : ways) {
+            double dx = Math.cos(a) * tiles * gp.tileSize, dy = Math.sin(a) * tiles * gp.tileSize * 0.85;
+            int tx = (int) (x + dx), ty = (int) (y + FOOT + dy);
+            if (clear && (Math.hypot(tx - fromX, ty - fromY) < gp.tileSize * 0.8 || -dx * Math.cos(angle) - dy * Math.sin(angle) < gp.tileSize * 0.7)) continue;
+            if (!player.roomAt(safeX, safeY, tx, ty)) continue;
+            safeX = tx;
+            safeY = ty;
+            return true;
+        }
+        return false;
     }
 
     private void lands() {
@@ -292,7 +328,7 @@ public final class ThrownSword {
         int px = Bits.pixel(gp), sx = snap(x, px) - gp.viewLeft(), sy = snap(y, px) - gp.viewTop();
         double cos = Math.cos(angle), sin = Math.sin(angle);
         Color light = item.glow != null ? item.glow : PALE;
-        for (int line = -1; line <= 1; line += 2) {                       // two thin lines behind the ends of the blade
+        if (way != Way.HITS) for (int line = -1; line <= 1; line += 2) {                       // two thin lines behind the ends of the blade
             for (int d = 5; d < 26; d++) {
                 if (d > 16 && (d + ticks) % 2 == 0) continue;
                 double wave = Math.sin(ticks * 0.6 - d * 0.35) * 7 * line * (1 - d / 40.0);
@@ -302,7 +338,7 @@ public final class ThrownSword {
             }
         }
         g2.setAlpha(1f);
-        GroundItem.drawTurning(g2, item, sx, sy, turn * (cos < 0 ? -1 : 1), px, way == Way.BACK && ticks < WAKES_TICKS + 5 ? 0.6f : 0f);
+        GroundItem.drawTurning(g2, item, sx, sy, turn * (cos < 0 ? -1 : 1), px, way == Way.HITS ? 0.8f - ticks * 0.15f : way == Way.BACK && ticks < WAKES_TICKS + 5 ? 0.6f : 0f);
     }
 
     /** Where to look for it when it is not on the screen: its picture at the edge, and an arrow. */

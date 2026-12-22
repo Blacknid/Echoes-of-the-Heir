@@ -160,9 +160,11 @@ public final class Walker {
     /** One step, as long as its speed, along whatever is in the way. False if nothing gives. */
     public boolean step(double dx, double dy) {
         walkedAt = gp.ticks();
-        double far = Math.hypot(dx, dy), pace = Math.min(me.speed, far);
+        int climbs = gp.climb.of(me);
+        double far = Math.hypot(dx, dy), pace = Math.min(me.speed * map.Climb.pace(climbs), far);
         if (far < 0.5 || pace <= 0) return false;
-        look(dx, dy);
+        if (map.Climb.isHold(climbs)) me.direction = gp.climb.facing(me); // the face to the rock
+        else look(dx, dy);
         float fx = restX + (float) (dx / far * pace), fy = restY + (float) (dy / far * pace);
         int ix = Math.round(fx), iy = Math.round(fy);
         restX = fx - ix;

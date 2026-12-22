@@ -202,7 +202,7 @@ public final class GroundItem {
                 if (flap(e) < 0) glint(g2, e, x + 2 * px, y - h / 2, px);
             } else g2.drawImage(e.down1, x - gp.tileSize / 2, y - gp.tileSize * 3 / 4 - up, gp.tileSize, gp.tileSize);
         }
-        if (e.glow != null && e.lying > 60 && e.pull == 0) sparks(g2, e, x, y, px);
+        if (e.glow != null && e.lying > 60 && e.pull == 0 && !e.onlyDecoration) sparks(g2, e, x, y, px);
     }
 
     /** How far into a flap a fish is, or -1. */
@@ -317,10 +317,10 @@ public final class GroundItem {
 
     private static int soil(Ground g) { return g == Ground.STONE ? 1 : g == Ground.WOOD ? 2 : 0; }
 
-    /** A small light on the metal now and then, so that one sees it from far. */
+    /** A small light on the metal now and then, so that one sees it from far. Not on what nobody can take. */
     private static void glint(GdxRenderer g2, Entity e, int x, int y, int px) {
         long t = (now() + e.worldX * 7L + e.worldY * 3L) % 170;
-        if (e.lying < 60 || e.pull > 0 || t > 11) return;
+        if (e.lying < 60 || e.pull > 0 || t > 11 || e.onlyDecoration) return;
         int arm = t < 3 || t > 8 ? 0 : t < 5 || t > 6 ? 1 : 2;
         g2.setColor(GLINT);
         g2.fillRect(x - arm * px, y, (2 * arm + 1) * px, px);

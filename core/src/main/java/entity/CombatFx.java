@@ -16,7 +16,7 @@ import java.util.List;
  * the sparks where it lands. Everything is worked out per art pixel, so nothing is ever rotated or scaled
  * on screen. The sword is made from the weapon's own item picture, which must point to the upper right.
  */
-final class CombatFx {
+public final class CombatFx {
 
     private static final int DIRECTIONS = 32;         // angles a sword is drawn at
     private static final int SWORD_SIZE = 72;         // art pixels, the hand is in the middle
@@ -211,7 +211,7 @@ final class CombatFx {
      */
     void drawCarried(GdxRenderer g2, int x, int y, boolean behindBody) {
         if (player.attacking || !readPicture()) return;
-        boolean inHand = sinceSwing < SHEATHE_AFTER;
+        boolean inHand = sinceSwing < SHEATHE_AFTER && !player.isClimbing();
         int dir = player.direction;
         boolean front = inHand ? dir != Entity.DIR_UP : dir == Entity.DIR_UP;
         if (front == behindBody) return;
@@ -451,6 +451,16 @@ final class CombatFx {
             int roll = (i * 7919 + beat * 104729 + i * beat * 31) >>> 3 & 7, height = 6 + roll % 5;
             int x = left + m.solidArea.width * (2 * i + 1) / (2 * count) / px * px, y = bottom - (i % 2) * 4 * px;
             drawFlame(g2, x, y, height, (beat + i) % 2 == 0, px);
+        }
+    }
+
+    /** A row of flames along the foot of something. taller: than usual, in art pixels; it may be less. */
+    public static void flamesOn(GdxRenderer g2, int left, int bottom, int wide, int taller, int tick, int px) {
+        int count = Math.max(2, wide / px / 6), beat = tick / 4;
+        g2.setAlpha(1f);
+        for (int i = 0; i < count; i++) {
+            int roll = (i * 7919 + beat * 104729 + i * beat * 31) >>> 3 & 7, height = 6 + roll % 5 + taller + (i == count / 2 ? 3 : 0);
+            if (height > 1) drawFlame(g2, left + wide * (2 * i + 1) / (2 * count) / px * px, bottom - (i % 2) * 3 * px, height, (beat + i) % 2 == 0, px);
         }
     }
 
