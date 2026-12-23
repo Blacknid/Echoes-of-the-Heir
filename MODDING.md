@@ -54,6 +54,40 @@ Everything is reached through `import(name)`.
 | `Mod.modDir()` | Your mod's folder path, for building sprite paths. |
 | `Mod.log(msg)` | Print an attributable line to the game log. |
 
+#### Monster pictures
+
+One sheet holds everything a monster does. In `monsters.json` it needs only `"sheet": "/res/monster/Painted_Crab"` (no `.png`).
+Look at `res/monster/Painted_Crab.png` as an example. From top to bottom, with four rows each (down, left, right, up):
+
+| Rows | What it does | Frames |
+|---|---|---|
+| 1-4 | stands | 4 |
+| 5-8 | walks | 6 |
+| 9-12 | attacks: 1-4 winds up, 5-6 strikes, 7-8 recovers | 8 |
+| 13-16 | is hit | 3 |
+| 17-20 | dies | 8 |
+| 21-24 | waits: now and then, when nobody is near | 8 |
+| 25 | colour squares, can be left out | |
+
+Frames are square, and all rows start at the left. The sheet is as wide as 8 frames. A frame of 32 pixels is as wide as a tile; a larger
+one gives more room and not larger pixels. Normal monsters have 48, bosses 96.
+
+**Colours:** row 25 starts with a line of 2x2 squares, one for each colour of the drawing. Every line below it is another version of the
+monster: the same colours in the same order, but changed. Which version a monster gets depends on where it stands.
+
+| Field | Meaning |
+|---|---|
+| `sheet` | the picture |
+| `frames` | if you drew more or fewer: `"4,6,8,3,8,8"`, in the order above |
+| `stride` | how many pixels it walks in one round of its walking frames (40). Its feet slide: make it smaller. They run: larger |
+| `hover` | for one that flies: how many art pixels above its shadow |
+| `hides` | `true`: it looks like the first waiting frame until somebody is within 3 tiles, then plays the row once and is awake |
+| `projectileType` | `arrow`, or the path of a picture with four rows and two frames each, like `/res/projectiles/Paint_Dust` |
+
+`attackStrikeFrame` and `attackRestFrame` (below) also work with a sheet. If the sheet is missing or has the wrong size, the log
+says why, and the monster gets a stand-in picture. A sheet that you save while the game runs is shown at once. The older fields
+`spriteSheet`, `attackSheet`, `hurtSheet` and `deathSheet` still work.
+
 #### Monster attacks
 
 Without an `attackStyle` a monster hurts whoever touches it. With one it is only dangerous while it strikes,
@@ -108,7 +142,7 @@ about a quest to say, first what was not heard yet. Every entry can have conditi
 and `stone` (`there` or `taken`: the sword in the stone; nothing is said while no map has one).
 
 A shop can open later, with `"afterQuest": "a_quest"` inside `shop`. An item in it can have `"needs": "iron_ore:3, ink_heart:2"`:
-materials that are paid besides the coins. Such a thing can be made once.
+materials that are paid besides the coins. Such a thing can be made once. A sword or shield is then hammered (see Forging below).
 `"buys": "river_perch:3, old_boot:1"` inside `shop` says what the vendor pays for things they do not sell, or an exact
 price for something they do; 0 means they never take it.
 
@@ -136,6 +170,44 @@ the talk button on a controller). What bites is in `fish.json`, for each map by 
 for `coins` there, `from` and `to` are coins, not kg.
 An item of type `consumable` with `"heals": 3` can be eaten.
 
+`"game": "cups"` is "Find the Coin": a coin under one of three cups, up to four rounds, each faster and for more. One may take the
+coins after every round. It ends after five games, or when 100 coins were won. The coin is always where it was seen to go.
+
+**Forging.** A sword or shield from a shop item with `needs` goes on the anvil after it is paid. Three blows into the bright field make
+it a *fine* piece: 1 more attack or defense, "Fine" before its name and a star on its picture. Otherwise it is an ordinary one, and can be
+hammered again for a quarter of its price. A fine piece has the id of the ordinary one with a `+` behind it: `tempered_sword+`. That
+works wherever an item id is asked for (chests, rewards, maps), for every sword and shield in `items.json`. Quests and gates that ask
+for the ordinary one accept it too. The pictures of both games are in `res/minigames`.
+
+**Archery** (`"game": "archery"`) is played out in the world, not on a screen of its own: targets come out of the ground around the
+player, wherever that NPC stands. It needs some open ground about 4 to 7 tiles away; if there is none, the NPC says so. Three rounds of
+six lent arrows: targets that stand, targets on a rail beside a straw man, targets that hide again. Middle 3, ring 2, edge 1, the straw
+man costs 2, and from nearer than 3 tiles a hit is worth 1. 20, 30 and 40 points give 15, 25 and 40 coins, once each. After the first
+game the player keeps the bow (item `bow`) and 12 arrows; talking to that NPC fills them up again. See `minigame/Range.java`.
+
+**The bow.** `res/weapons/bow.png` is 32x32 and shoots to the upper right; the game turns and bends it by itself.
+`res/projectiles/bow arrow.png` is the arrow, of the hero and of skeleton archers, with its tip at the upper right. All arrows that lie about belong to the player and come back when the map is left; only deep
+water keeps them. An arrow pulls levers, turns statues, breaks light things, shakes fruit off trees and makes a noise monsters go and
+look at. From a hill or a high bridge it flies further and hits harder.
+
+**Music** (`"game": "music"`): the tunes are in `tunes.json`, in the order in which they open; 70% on one opens the next.
+
+| Field of a tune | Meaning |
+|---|---|
+| `id`, `name` | its name in the save, and on the sheet |
+| `beat` | milliseconds of a quarter note |
+| `bar` | how many eighths are in a bar (8) |
+| `travel` | how long a note is on its way, 60 is a second |
+| `coins` | for the first time at 70% |
+| `duet` | `true`: open only after the quest `the_forgotten_tune`, and the Musician is on the sheet |
+| `melody` | what the player plays, one text for each bar: `"D5:2 E5 F#5 -:4"`. A number behind `:` is the length in eighths, `-` is a rest |
+| `lute` | what is played along by itself, written the same way |
+
+The arrows follow the melody by themselves: up, down, and to the side for a leap.
+
+**Prizes.** Four things stand on the shelf in the journal: `star_cup`, `bone_die`, `little_flute`, `golden_arrow` (`res/minigames/<name>.png`,
+24x24). The scenes are there too: `tent` and `tavern` are 640x300, drawn with one pixel per art pixel.
+
 Records are in the journal and in the save. Nothing of this is there in multiplayer. `betting=Off` as a line in `config.txt`
 lets people play without coins. Some stores give a game with betting a higher age rating, even if the coins are not real.
 
@@ -153,7 +225,7 @@ comes after a hand-in only when day or night begins, or after four minutes. Each
 | `bring` + `count` | items given at the board, they leave the bag |
 | `catch` + `count` | a fish id, `any`, `rare` (rare or legendary) or `trophy`; with `kg` only that heavy or heavier |
 | `kill` + `count` | monster ids, several with `\|` |
-| `win` + `count` | a game id, e.g. `dice` |
+| `win` + `count` | a game id: `dice` (rounds won), `cups` (coins found), `forge` (fine pieces), `music` (tunes at 70%) or `archery` (games with 20 points) |
 | `coins` | the reward |
 | `after` | shown only after this many wishes came true |
 
@@ -354,6 +426,7 @@ Marks are raised by:
 | `IT_Lever` | `puzzle`, `order` | all levers with the same `puzzle` were pulled in the right `order` (1, 2, 3...; 0 = any order). The mark is the name of the puzzle |
 | `IT_Plate` | `signal`, `heavy` | all plates with the same `signal` are down at once. `heavy` = true needs a big crate or barrel |
 | `IT_Statue` | `signal`, `faces`, `goal` | all statues with the same `signal` look where they must (`goal`: up, down, left, right). A hit turns them |
+| `IT_Target` | `signal`, `look`, `exact` | all targets with the same `signal` were hit by an arrow. `look` = straw is a straw man, `exact` = true needs the red ring or the middle |
 | `IT_FightArea` | `signal` | all monsters that began inside this box are beaten. They do not leave it while the fight goes on |
 | `IT_CrackedWall` | `signal` | it was broken |
 | `Note` | `signal` (in the editor: Read sends) | it was read |
@@ -396,6 +469,18 @@ Ctrl+E opens it (with the debug keys on, Ctrl+D). F1 shows all keys; the mouse o
 - **Treasure** (C): click an item on the ground to choose it. With *Take* = no it is only decoration: nobody can take it, there is no key shown at it and it does not sparkle (property `pickup` = false).
 - **Map** (O): *This map* sets its title, music, sounds, weather, light, air and so on; you see it at once, Ctrl+Z takes it back and Ctrl+S saves it. *Open* goes to another map. *New* makes one: an empty copy of a map with that look, so it has the same tilesets, layers and path grounds. The file is in `res/maps`, named after the map, and never replaces one that is there.
 - **Play from here** (F5, or the green arrow): the hero stands at the mouse and the game runs, with map changes that are not saved yet too. F5 again goes back, and everything is as before: health, bag, gold, quests, monsters, what was broken. Nothing is saved meanwhile. Exits work once the map is saved.
+
+### Ways to another map
+
+The hero walks out by themselves and walks in on the other side. This works for every `MapTransition`, `MapGate` and `Door` without any setting. These properties change it:
+
+| Property | What it does |
+|---|---|
+| `looksLike` | `road` (brush strokes in the colours of the next map), `house` (a doorway and a circle), `cave` (it gets dark) or `stairs`. Without it the game chooses: a house if that map has the weather `INDOORS`, a cave if its sounds are `cave` or `dungeon`, else a road. In the editor: *Looks like* |
+| `spawnId` | the name of the arrival spot on the other map. If that map has no such spot, the hero comes in at the exit that leads back |
+| `spawnDirection` | doors only: where the hero looks on arrival. Without it, the way they walk |
+
+If the target map does not exist yet, the way stays closed. Near an exit one already sees and hears the `particles` and `ambience` of the next map; the colours of the strokes are those of `landscapes.json`.
 
 ### After a crash
 
@@ -495,7 +580,7 @@ menu is the mark: give the same number to what sends it and to what waits for it
 
 ### Teaching a key
 
-A `KeyHint` shows the player's own key for an `action`: `move`, `attack`, `dash`, `charge`, `cut` (attack during a dash), `lever` or `journal`.
+A `KeyHint` shows the player's own key for an `action`: `move`, `attack`, `dash`, `charge`, `cut` (attack during a dash), `lever`, `shoot` (once they have the bow) or `journal`.
 It goes away when the player has *done* it, and does not come back. `text` is the word next to the key, `range` from how many tiles it can
 be seen (4), `over` = true lets it float above the player. `after` and `until` are marks.
 

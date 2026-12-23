@@ -84,6 +84,14 @@ public final class SFX {
     public static final int RUSTLE_DASH    = 86;
     public static final int HIT_PLANT      = 87; // a blade goes into one; and the next two
 
+    // Notes for the music game: played at an exact pitch, see AudioManager.playNote
+    public static final int FLUTE          = 90; // a short G5
+    public static final int FLUTE_LONG     = 91;
+    public static final int LUTE           = 92; // a G3
+    public static final int SQUEAK         = 93;
+
+    public static final int BRUSH          = 94; // a wide brush over canvas
+
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {
         return switch (name == null ? "" : name.trim().toLowerCase()) {

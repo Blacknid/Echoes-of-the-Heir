@@ -55,9 +55,28 @@ public class ItemFactory {
         }
     }
 
-    /** Create an item entity by its JSON id. Returns null if id not found. */
+    /** What comes after the id of a fine piece: better by one than others of its kind, see minigame.Forging. */
+    private static final String FINE = "+";
+
+    public static boolean isFine(String id) { return id != null && id.endsWith(FINE); }
+    public static String fine(String id) { return isFine(id) ? id : id + FINE; }
+    /** The id in items.json, also for a fine piece. */
+    public static String base(String id) { return isFine(id) ? id.substring(0, id.length() - FINE.length()) : id; }
+
+    private static Entity createFine(GamePanel gp, String id) {
+        Entity item = create(gp, base(id));
+        if (item == null || item.type != Entity.TYPE_SWORD && item.type != Entity.TYPE_SHIELD) return null;
+        item.itemId = id;
+        item.name = "Fine " + item.name;
+        if (item.type == Entity.TYPE_SWORD) item.attackValue++;
+        else item.defenseValue++;
+        return item;
+    }
+
+    /** Create an item entity by its JSON id, with a + behind it for a fine one. Returns null if id not found. */
     public static Entity create(GamePanel gp, String id) {
         if (!loaded) loadDefinitions();
+        if (isFine(id)) return createFine(gp, id);
         if ("potion".equals(id) || "potion_of_healing".equals(id)) return new object.OBJ_Potion(gp);
 
         for (Map<String, String> def : itemDefs) {

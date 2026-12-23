@@ -291,8 +291,16 @@ public final class Decks {
         return best;
     }
 
+    /** Whether the front of a rock is here. */
+    public boolean face(int col, int row) {
+        if (col < 0 || row < 0 || col >= gp.tileM.currentMapCols || row >= gp.tileM.currentMapRows) return false;
+        java.util.Set<Integer> faces = faces();
+        for (int[][] l : gp.tileM.mapLayers) if (l[col][row] != 0 && faces.contains(l[col][row])) return true;
+        return false;
+    }
+
     /** The rows of face from here down the screen. */
-    private int rock(int col, int row) {
+    int rock(int col, int row) {
         java.util.Set<Integer> faces = faces();
         int n = 0;
         for (int r = Math.max(0, row), end = Math.min(gp.tileM.currentMapRows, row + 24); r < end; r++) {

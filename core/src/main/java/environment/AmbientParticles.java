@@ -58,6 +58,29 @@ public final class AmbientParticles {
         int w, h;
         float x, y;             // world position
         float pace, phase, blink;
+        int age;                // of a guest
+        float driftX, driftY;
+    }
+
+    private static final int GUEST = 200;  // ticks that something from the next place floats here
+    private final List<Speck> guests = new ArrayList<>();
+
+    /** One of these comes in from there, see {@link map.ExitSense}. dx, dy: away from the exit. */
+    public void leak(String names, gfx.geom.Rect from, int dx, int dy) {
+        String[] all = names.split(",");
+        try {
+            Speck s = make(Kind.valueOf(all[random.nextInt(all.length)].trim().toUpperCase()));
+            if (s.kind == Kind.MIST) {
+                s.w = 12 + random.nextInt(16);
+                s.h = 3;
+            }
+            s.x = from.x + random.nextFloat() * from.width - (dx < 0 ? 0 : s.w * (float) gp.scale / 2);
+            s.y = from.y + random.nextFloat() * from.height - 24;
+            float push = 14f + random.nextFloat() * 16f;
+            s.driftX = dx * push + (random.nextFloat() - 0.5f) * 8f;
+            s.driftY = dy * push + (random.nextFloat() - 0.5f) * 8f;
+            guests.add(s);
+        } catch (IllegalArgumentException e) { /* said when that map is loaded */ }
     }
 
     private static final int MARGIN = 128; // screen pixels around the view they also live in, wider than any of them
@@ -72,6 +95,7 @@ public final class AmbientParticles {
     /** The kinds of the map just loaded, e.g. "pollen, petals"; null for none. */
     public void set(String names) {
         specks.clear();
+        guests.clear();
         if (names == null) return;
         for (String name : names.split(",")) {
             if (name.isBlank()) continue;
@@ -101,35 +125,48 @@ public final class AmbientParticles {
     public void update() {
         ticks++;
         float step = (float) gp.scale / 60f, t = ticks / 60f;
-        for (Speck s : specks) {
-            Kind k = s.kind;
-            float windX = 0f, windY = 0f;
-            if (k.wind > 0f && gp.windField != null) {
-                windX = gp.windField.sampleX((int) s.x, (int) s.y) * k.wind;
-                windY = gp.windField.sampleY((int) s.x, (int) s.y) * k.wind;
-            }
-            s.x += (k.right * s.pace + windX + (float) Math.sin(t * s.blink + s.phase) * k.sway) * step;
-            s.y += (k.down * s.pace + windY + (float) Math.cos(t * s.blink * 0.7f + s.phase) * k.sway * 0.4f) * step;
+        guests.removeIf(s -> ++s.age > GUEST);
+        for (Speck s : guests) {
+            s.x += s.driftX * step;
+            s.y += s.driftY * step;
+            move(s, step, t);
         }
+        for (Speck s : specks) move(s, step, t);
+    }
+
+    private void move(Speck s, float step, float t) {
+        Kind k = s.kind;
+        float windX = 0f, windY = 0f;
+        if (k.wind > 0f && gp.windField != null) {
+            windX = gp.windField.sampleX((int) s.x, (int) s.y) * k.wind;
+            windY = gp.windField.sampleY((int) s.x, (int) s.y) * k.wind;
+        }
+        s.x += (k.right * s.pace + windX + (float) Math.sin(t * s.blink + s.phase) * k.sway) * step;
+        s.y += (k.down * s.pace + windY + (float) Math.cos(t * s.blink * 0.7f + s.phase) * k.sway * 0.4f) * step;
     }
 
     public void draw(GdxRenderer g2) {
-        if (specks.isEmpty()) return;
+        if (specks.isEmpty() && guests.isEmpty()) return;
         float dark = Math.min(1f, gp.eManager.lastDarkness), t = ticks / 60f;
         float day = Math.max(0f, 1f - dark / 0.4f);
         int px = Math.max(1, (int) Math.round(gp.scale)), left = gp.viewLeft(), top = gp.viewTop();
         int w = gp.screenWidth + MARGIN * 2, h = gp.screenHeight + MARGIN * 2;
-        for (Speck s : specks) {
+        for (int i = 0; i < specks.size() + guests.size(); i++) {
+            boolean guest = i >= specks.size();
+            Speck s = guest ? guests.get(i - specks.size()) : specks.get(i);
             Kind k = s.kind;
             float a = k.alpha * (k.when == When.DAY ? day : 1f);
+            if (guest) a = Math.max(a, k == Kind.MIST ? 0f : 0.75f * k.alpha) * Math.min(1f, Math.min(s.age / 20f, (GUEST - s.age) / 70f));
             // Slow twinkle in four steps, so it changes like drawn frames.
             float twinkle = 0.5f + 0.5f * (float) Math.sin(t * s.blink * 2f + s.phase);
             if (k != Kind.MIST && k != Kind.PETALS) a *= 0.25f + 0.75f * Math.round(twinkle * 3f) / 3f;
             if (a < 0.02f) continue;
 
             // What leaves one side of the view comes back on the other, so the air is never empty.
-            s.x = wrap(s.x, left - MARGIN, w);
-            s.y = wrap(s.y, top - MARGIN, h);
+            if (!guest) {
+                s.x = wrap(s.x, left - MARGIN, w);
+                s.y = wrap(s.y, top - MARGIN, h);
+            }
             int x = Math.floorDiv((int) s.x, px) * px - left, y = Math.floorDiv((int) s.y, px) * px - top;
 
             g2.setColor(k.glow ? s.color : dimmed(s.color, dark));

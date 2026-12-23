@@ -47,6 +47,7 @@ public class MichiGame extends ApplicationAdapter {
         // previous, now-dead GL context, see ResourceCache.resetImages() for why that corrupts
         // rendering (wrong texture bound to a recycled GL id) if not cleared before anything loads.
         util.ResourceCache.resetImages();
+        data.MonsterSheet.forget();
         entity.PieceArt.forget();
         tile.Plants.forget();
 
@@ -249,6 +250,7 @@ public class MichiGame extends ApplicationAdapter {
                 && gp.gameState != GamePanel.titleState
                 && gp.gameState != GamePanel.gameOverState) {
             try {
+                gp.passage.finish();
                 gp.saveLoad.saveOnExit();
             } catch (RuntimeException e) {
                 Gdx.app.log("MichiGame", "Save-on-exit failed: " + e.getMessage());

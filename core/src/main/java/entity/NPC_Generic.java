@@ -134,6 +134,15 @@ public class NPC_Generic extends Entity {
         return true;
     }
 
+    /** They say this now, box by box. */
+    public void tells(String... boxes) {
+        String[][] d = ensureDialogues();
+        int last = d.length - 1;
+        d[last] = new String[d[0].length];
+        System.arraycopy(boxes, 0, d[last], 0, Math.min(boxes.length, d[last].length - 1));
+        startDialogue(this, last);
+    }
+
     private String chatKey(Object what) { return objectId + "/" + what; }
 
     /** What somebody says who has nothing to do with your quests right now: first what is up with them, then small talk. */
@@ -511,6 +520,8 @@ public class NPC_Generic extends Entity {
             }
             return;
         }
+
+        if (gp.games.range.greets(this)) return;
 
         syncQuestDrivenNpcState();
 

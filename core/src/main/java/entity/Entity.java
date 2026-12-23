@@ -1272,10 +1272,14 @@ public class Entity {
             GroundShadow.lying(g2, down1, worldX - gp.viewLeft(), worldY - gp.viewTop(), gp.tileSize);
             return;
         }
-        if (!person && type != TYPE_MONSTER || !drawing || this instanceof Boss) return; // bosses have theirs in the sheet
+        if (!person && type != TYPE_MONSTER || !drawing) return;
         if (!gp.isEntityInViewport(this, gp.tileSize)) return;
         String doing = entityIdle ? currentActivity == null ? "idle" : currentActivity : "walk";
-        if (shadowFeet == null || !doing.equals(shadowFor)) { // not at every step, or it would tremble
+        GroundShadow.Feet known = standsAt();
+        if (known != null) {
+            shadowFeet = known;
+            shadowAspect = 1f;
+        } else if (shadowFeet == null || !doing.equals(shadowFor)) { // not at every step, or it would tremble
             Sprite s = resolveCurrentSprite();
             if (s == null || s.isHeadless() || s.getWidth() == 0) return;
             shadowFor = doing;
@@ -1300,6 +1304,12 @@ public class Entity {
             (person ? Math.max(17f, Math.min(24f, shadowFeet.width() * w / px + 7)) : Math.max(8f, shadowFeet.width() * w / px + 1)) * size, -poseY() / (float) px, px, alpha);
     }
     private GroundShadow.Feet shadowFeet;
+
+    /** The files of its pictures have changed while it is there. */
+    public void refreshLook() {}
+
+    /** Where its feet are in all of its pictures, for the shadow; null = look at the one it shows. */
+    protected GroundShadow.Feet standsAt() { return null; }
     private String shadowFor;
     private float shadowAspect;
 

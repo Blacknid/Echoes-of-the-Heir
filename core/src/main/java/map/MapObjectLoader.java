@@ -677,14 +677,16 @@ public class MapObjectLoader {
         gp.mapManager.pendingActTitleNewGameOnly = getBoolProperty(mapEl, "actTitleNewGameOnly", false);
     }
 
+    /** Number of the song that the property "music" names, or -1. */
+    static int song(String value) {
+        if (value == null) return -1;
+        try { return Integer.parseInt(value.trim()); }
+        catch (NumberFormatException e) { return MUSIC_MAP.getOrDefault(value.trim().toLowerCase(), -1); }
+    }
+
     private void applyMapMusic(String value) {
-        try {
-            gp.audio.keepMusic(gp.mapManager.song = Integer.parseInt(value));
-            System.out.println("MapObjectLoader: music track " + value);
-            return;
-        } catch (NumberFormatException ignored) {}
-        Integer idx = MUSIC_MAP.get(value.toLowerCase());
-        if (idx != null) {
+        int idx = song(value);
+        if (idx >= 0) {
             gp.audio.keepMusic(gp.mapManager.song = idx);
             System.out.println("MapObjectLoader: music '" + value + "' -> track " + idx);
         } else {
@@ -757,6 +759,7 @@ public class MapObjectLoader {
                     String sd = getStringProperty(obj, "spawnDirection", "");
                     if (!sd.isEmpty()) door.spawnDirection = parseDirection(sd);
                 }
+                door.looks = getStringProperty(obj, "looksLike", "");
                 String prompt = getStringProperty(obj, "promptText", "");
                 if (!prompt.isEmpty()) door.promptText = prompt;
                 return door;
@@ -1186,7 +1189,7 @@ public class MapObjectLoader {
         }
         for (int i = 0; i < live.length; i++) {
             Entity old = live[i];
-            if (old == null || old.dying || !old.alive || old instanceof entity.Boss || !byId.containsKey(old.tmxId)) continue;
+            if (old == null || old.dying || !old.alive || old instanceof entity.Boss || old instanceof entity.BOSS_WitheredTree || !byId.containsKey(old.tmxId)) continue;
             Entity now = buildEntity(group, byId.get(old.tmxId));
             if (now == null) continue;
             now.worldX = old.worldX;
@@ -1284,6 +1287,9 @@ public class MapObjectLoader {
                         getStringProperty(obj, "puzzle", ""), getIntProperty(obj, "order", 0));
             }
             case "IT_Plate" -> { return new tile.IT_Plate(gp, col, row, getStringProperty(obj, "signal", ""), getBoolProperty(obj, "heavy", false)); }
+            case "IT_Target" -> {
+                return new tile.IT_Target(gp, col, row, getStringProperty(obj, "signal", ""), "straw".equals(getStringProperty(obj, "look", "")), getBoolProperty(obj, "exact", false));
+            }
             case "IT_Statue" -> {
                 return new tile.IT_Statue(gp, col, row, getStringProperty(obj, "signal", ""),
                         parseDirection(getStringProperty(obj, "faces", "down")), parseDirection(getStringProperty(obj, "goal", "left")));
@@ -1335,12 +1341,13 @@ public class MapObjectLoader {
         switch (type) {
             case "MapTransition" -> {
                 String tMap   = getStringProperty(obj, "targetMap", "");
-                int    tCol   = getIntProperty(obj, "targetCol", 5);
-                int    tRow   = getIntProperty(obj, "targetRow", 5);
+                int    tCol   = getIntProperty(obj, "targetCol", -1);
+                int    tRow   = getIntProperty(obj, "targetRow", -1);
                 String spawnId = getStringProperty(obj, "spawnId", "");
                 if (!tMap.isEmpty()) {
                     gp.eHandler.registerMapTransition(worldX, worldY, ew, eh,
                         tMap, tCol, tRow, spawnId);
+                    gp.eHandler.looksLike(getStringProperty(obj, "looksLike", ""));
                 }
             }
             case "HealingPool" -> {
@@ -1374,8 +1381,8 @@ public class MapObjectLoader {
                 String msg   = getStringProperty(obj, "message",
                     "You cannot pass here.").replace("\\n", "\n");
                 String tMap  = getStringProperty(obj, "targetMap", "");
-                int    tCol  = getIntProperty(obj, "targetCol", 5);
-                int    tRow  = getIntProperty(obj, "targetRow", 5);
+                int    tCol  = getIntProperty(obj, "targetCol", -1);
+                int    tRow  = getIntProperty(obj, "targetRow", -1);
                 String sid   = getStringProperty(obj, "spawnId", "");
                 String reqItem = getStringProperty(obj, "requiredItem", "");
                 boolean consume = getBoolProperty(obj, "consumeItem", false);
@@ -1383,6 +1390,7 @@ public class MapObjectLoader {
                 boolean permOpen = getBoolProperty(obj, "permanentOpen", false);
                 gp.eHandler.registerLevelGate(worldX, worldY, ew, eh,
                     min, msg, tMap, tCol, tRow, sid, reqItem, consume, reqFrag, permOpen);
+                gp.eHandler.looksLike(getStringProperty(obj, "looksLike", ""));
             }
             case "Checkpoint" -> {
                 boolean silent = getBoolProperty(obj, "silent", false);
@@ -1564,11 +1572,12 @@ public class MapObjectLoader {
                 String msg  = getStringProperty(obj, "message",
                     "The path is sealed. You need more memories.").replace("\\n", "\n");
                 String tMap = getStringProperty(obj, "targetMap", "");
-                int    tCol = getIntProperty(obj, "targetCol", 5);
-                int    tRow = getIntProperty(obj, "targetRow", 5);
+                int    tCol = getIntProperty(obj, "targetCol", -1);
+                int    tRow = getIntProperty(obj, "targetRow", -1);
                 String sid  = getStringProperty(obj, "spawnId", "");
                 gp.eHandler.registerMemoryGate(worldX, worldY, ew, eh,
                     req, msg, tMap, tCol, tRow, sid, getStringProperty(obj, "requiredFragment", ""));
+                gp.eHandler.looksLike(getStringProperty(obj, "looksLike", ""));
             }
             default -> System.out.println("MapObjectLoader: Unknown event '" + type + "'");
         }

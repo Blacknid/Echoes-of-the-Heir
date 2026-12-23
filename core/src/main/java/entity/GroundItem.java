@@ -280,6 +280,18 @@ public final class GroundItem {
     /** Held by somebody; at 0 degrees the blade points to the right. */
     public static void drawHeld(GdxRenderer g2, Entity e, int x, int y, int degrees, int px, float shine) { flying(g2, e, x, y, degrees, px, shine); }
 
+    /** The same, glowing from the fire: heat goes from 0, as it is, to 1. */
+    public static void drawHot(GdxRenderer g2, Entity e, int x, int y, int degrees, int px, Color glow, Color bright, float heat) {
+        flying(g2, e, x, y, degrees, px, 0f);
+        if (heat <= 0f) return;
+        Sprite s = pose(e.down1, 0, Math.floorMod(degrees, 360)).sprite;
+        int size = s.nativeWidth() * px;
+        g2.drawImageTinted(s, x - size / 2, y - size / 2, size, size, glow, Math.min(1f, heat * 1.4f));
+        g2.setBlendMode(GdxRenderer.BLEND_ADDITIVE);
+        g2.drawImageTinted(s, x - size / 2, y - size / 2, size, size, bright, heat * 0.5f);
+        g2.setBlendMode(GdxRenderer.BLEND_NORMAL);
+    }
+
     /** The whole thing, turned around its middle. */
     private static void flying(GdxRenderer g2, Entity e, int x, int y, int degrees, int px, float shine) {
         Pose p = pose(e.down1, 0, Math.floorMod(degrees, 360));

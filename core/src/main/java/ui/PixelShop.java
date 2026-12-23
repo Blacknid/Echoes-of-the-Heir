@@ -24,7 +24,7 @@ final class PixelShop {
     private static final Color COIN = new Color(255, 206, 90), COIN_LO = new Color(196, 140, 52);
 
     /** One thing in the grid. */
-    record Ware(String itemId, Entity item, int price, int stock, boolean can, Map<String, Integer> needs) { }
+    record Ware(String itemId, Entity item, int price, int stock, boolean can, Map<String, Integer> needs, boolean again) { }
 
     private final GamePanel gp;
     private final UI ui;
@@ -121,7 +121,7 @@ final class PixelShop {
     }
 
     private void cell(GdxRenderer g2, Ware ware, int x, int y, boolean lit) {
-        boolean sold = !ui.shopSellTab && ware.stock == 0;
+        boolean sold = !ui.shopSellTab && ware.stock == 0 && !ware.again;
         int hop = lit ? open / 16 % 2 : 0;
         px.box(x, y, SLOT, SLOT, lit ? T.slotHi() : T.slot(), lit ? T.gold() : T.edgeLo());
         Entity item = ware.item;
@@ -129,7 +129,9 @@ final class PixelShop {
             if (!ware.can || sold) g2.setAlpha(0.45f);
             px.image(item.down1, x + 2, y + 2 - hop, SLOT - 4, SLOT - 4);
             g2.setAlpha(1f);
+            px.fine(item, x + 3, y + 3);
         }
+        if (ware.again) badge("again", x + SLOT - 1, y + SLOT - 9);
         if (ware.stock > 1) badge("x" + ware.stock, x + SLOT - 1, y + SLOT - 8);
         if (ui.shopSellTab && item != null && item.stackable && item.amount > 1) badge("x" + item.amount, x + SLOT - 1, y + SLOT - 8);
         if (!ui.shopSellTab && isWorn(ware.itemId)) badge("on", x + SLOT - 1, y + 1);
@@ -151,7 +153,7 @@ final class PixelShop {
     }
 
     private boolean isWorn(String id) {
-        return gp.player.currentWeapon != null && id.equals(gp.player.currentWeapon.itemId) || gp.player.currentShield != null && id.equals(gp.player.currentShield.itemId);
+        return gp.player.currentWeapon != null && id.equals(data.ItemFactory.base(gp.player.currentWeapon.itemId)) || gp.player.currentShield != null && id.equals(data.ItemFactory.base(gp.player.currentShield.itemId));
     }
 
     private void details(List<Ware> wares, int chosen, int x, int y, int w, int h) {
@@ -165,6 +167,7 @@ final class PixelShop {
         Entity item = ware.item;
         px.box(x + (w - 40) / 2, y + 6, 40, 40, T.slot(), T.edge());
         if (item.down1 != null) px.image(item.down1, x + (w - 32) / 2, y + 10, 32, 32);
+        px.fine(item, x + (w - 40) / 2 + 4, y + 10);
         int at = y + 50;
         for (String line : px.wrap(item.name, w - 8)) { px.textCentered(line, x, at, w, T.gold()); at += 10; }
         at += 2;
@@ -185,7 +188,7 @@ final class PixelShop {
             at += 11;
         }
         int by = y + h - 20;
-        String act = ui.shopSellTab ? "Sell for " + ware.price : ware.stock == 0 ? (ware.needs.isEmpty() ? "Sold out" : "Already made") : (ware.needs.isEmpty() ? "Buy for " : "Forge for ") + ware.price;
+        String act = ui.shopSellTab ? "Sell for " + ware.price : ware.again ? "Hammer for " + ware.price : ware.stock == 0 ? (ware.needs.isEmpty() ? "Sold out" : "Already made") : (ware.needs.isEmpty() ? "Buy for " : "Forge for ") + ware.price;
         boolean can = ui.shopSellTab || ware.can;
         px.box(x + 4, by, w - 8, 15, can ? T.buttonHi() : T.button(), can ? T.gold() : T.edgeLo());
         px.textCentered(px.fit(act, w - 14), x + 4, by + 4, w - 8, can ? T.gold() : T.dim());

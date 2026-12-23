@@ -862,7 +862,7 @@ public class QuestManager {
 
     /** A monster died by the player's hand. */
     public void killed(entity.Entity m) {
-        String weapon = gp.player.currentWeapon == null ? "" : gp.player.currentWeapon.itemId;
+        String weapon = gp.player.currentWeapon == null ? "" : data.ItemFactory.base(gp.player.currentWeapon.itemId);
         for (int i = 0, n = quests.size(); i < n; i++) {
             Quest q = quests.get(i);
             QuestStep s = stepOf(q);

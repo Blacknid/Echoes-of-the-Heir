@@ -23,6 +23,7 @@ public class DataDrivenMonster extends Entity {
     private int shootCooldown = 0;
 
     private static final int HURT_TICKS = 16;
+    private MonsterMoves moves;                 // null: it has the old sheets, one for each thing it does
     private MonsterAttack strike;               // null: it only hurts when touched
     String calls;                               // at half its life it calls this many of these, once
     int callsHowMany;
@@ -81,8 +82,17 @@ public class DataDrivenMonster extends Entity {
     }
 
     /** The attack, and the pictures for being hit and dying, if monsters.json has them. */
-    void readPoses(java.util.Map<String, String> def) {
-        strike = MonsterAttack.of(gp, this, def);
+    void readPoses(java.util.Map<String, String> def, MonsterSheet look) {
+        strike = MonsterAttack.of(gp, this, def, look);
+        if (look != null) {
+            moves = new MonsterMoves(gp, this, look, def);
+            hurtFrames = look.sides(MonsterSheet.Act.HIT);
+            deathFrames = look.sides(MonsterSheet.Act.DIE);
+            boolean big = look.scale > 2;
+            dyingBlinkTicks = big ? 56 : 32;
+            dyingFadeTicks = big ? 34 : 16;
+            return;
+        }
         if (def.get("hurtSheet") != null) hurtFrames = MonsterFactory.loadPoses(this, def.get("hurtSheet"), MonsterFactory.intVal(def, "hurtFrames", 1), def);
         if (def.get("deathSheet") != null) {
             deathFrames = MonsterFactory.loadPoses(this, def.get("deathSheet"), MonsterFactory.intVal(def, "deathFrames", 1), def);
@@ -105,8 +115,24 @@ public class DataDrivenMonster extends Entity {
     @Override
     public void update() {
         if (hurtTicks > 0) hurtTicks--;
+        if (wonders > 0) wonders--;
+        if (provoked > 0) provoked--;
+        if (everAggroed || onPath) noise = 0;
+        boolean free = !gp.player.rooted;
         super.update();
+        if (moves == null) return;
+        if (rootOnContactDuration > 0 && free && gp.player.rooted && isPlayerInRange(2 * gp.tileSize)) moves.grabs();
+        moves.tick(strike != null && strike.running());
     }
+
+    @Override
+    public void stepRemoteInterp() {
+        super.stepRemoteInterp();
+        if (moves != null) moves.tick(false);
+    }
+
+    /** Whether it knows of nobody and has nothing to do. */
+    boolean isBored() { return !everAggroed && !onPath && !fleeing && !guardMode && noise == 0 && provoked == 0; }
 
     @Override
     protected gfx.Sprite resolveCurrentSprite() {
@@ -122,6 +148,7 @@ public class DataDrivenMonster extends Entity {
         } else if (strike != null) {
             s = strike.picture();
         }
+        if (s == null && moves != null) s = moves.picture();
         return s != null ? s : super.resolveCurrentSprite();
     }
 
@@ -130,6 +157,9 @@ public class DataDrivenMonster extends Entity {
 
     @Override
     protected boolean playsDeath() { return deathFrames != null && deathFrames[direction] != null; }
+
+    @Override
+    protected entity.GroundShadow.Feet standsAt() { return moves == null ? null : moves.feet(); }
 
     @Override
     protected float poseScale() { return showsAttack() ? strike.scale : spriteScale; }
@@ -225,7 +255,7 @@ public class DataDrivenMonster extends Entity {
         }
 
         if (onPath) {
-            int loseRange = gp.tileSize * 8;
+            int loseRange = gp.tileSize * (provoked > 0 ? 14 : 8);
             if (!isPlayerInRange(loseRange)) {
                 onPath = false;
                 everAggroed = false;
@@ -233,10 +263,11 @@ public class DataDrivenMonster extends Entity {
                 searchPath(gp.player.getTileCol(), gp.player.getTileRow());
             }
         } else {
-            if (notices()) {
+            if (notices() || provoked > 0) {
                 onPath = true;
                 if (!everAggroed) { everAggroed = true; alertTick = 60; }
             } else {
+                everAggroed = false;
                 randomMovement();
             }
         }
@@ -289,8 +320,9 @@ public class DataDrivenMonster extends Entity {
 
     private void tryShoot() {
         // Telegraph: flash red in the 20 frames leading up to a ranged shot
+        if (moves != null) moves.aims(shootCooldown);
         if (shootCooldown <= 20 && shootCooldown > 0) {
-            attackWindupFlash = 20 - shootCooldown;
+            if (moves == null) attackWindupFlash = 20 - shootCooldown;
         }
         if (shootCooldown <= 0 && projectile != null) {
             Projectile p = gp.projectilePool.get();
@@ -310,6 +342,7 @@ public class DataDrivenMonster extends Entity {
             p.set(worldX, worldY, direction, true, this);
             gp.projectilesList.add(p);
             shootCooldown = shootCooldownMax;
+            if (moves != null) moves.shoots();
         }
     }
 
@@ -324,7 +357,81 @@ public class DataDrivenMonster extends Entity {
     private double away() { return Math.atan2(getCenterY() - gp.player.getCenterY(), getCenterX() - gp.player.getCenterX()); }
     private void runAway() { walker().head(away(), 14); }
 
+    // ── Something made a noise ───────────────────────────────────────────────
+
+    private static final int EARS = 5, LOOKS = 120, GOES_MOST = 330;    // tiles; ticks
+    private int noise;                                                  // ticks since it heard one, 0 = nothing
+    private int noiseX, noiseY, postX, postY, looksFor;
+    private boolean goesBack;
+    /** For the sign above its head: ticks it still shows. */
+    public int wonders;
+
+    private boolean canWonder() {
+        return alive && !dying && !everAggroed && !onPath && !fleeing && !guardMode && !remoteControlled && !aiBehavior.equals("stationary_trap") && (strike == null || !strike.running());
+    }
+
+    /** Something struck here. If nobody has its attention it goes there and looks around. */
+    public void hears(int x, int y) {
+        if (!canWonder() || Math.hypot(x - getCenterX(), y - getCenterY()) > EARS * gp.tileSize) return;
+        comesFor(x, y);
+    }
+
+    private int provoked;                                               // ticks it still comes, however far away the shooter is
+
+    /** An arrow of the player has hit it: it knows where that came from. */
+    public void wasShot() {
+        if (guardMode || remoteControlled) return;
+        provoked = 420;
+        comesFor(gp.player.getCenterX(), gp.player.getCenterY());
+    }
+
+    /** It goes to have a look, from wherever it is. */
+    private void comesFor(int x, int y) {
+        if (guardMode || remoteControlled || aiBehavior.equals("stationary_trap")) return;
+        if (noise == 0) {
+            postX = getCenterX();
+            postY = getCenterY();
+            wonders = 60;
+        }
+        noise = 1;
+        noiseX = x;
+        noiseY = y;
+        looksFor = 0;
+        goesBack = false;
+    }
+
+    /** One tick of looking for what it heard. False if there is nothing. */
+    private boolean looksAround() {
+        if (noise == 0) return false;
+        noise++;
+        speed = defaultSpeed;
+        if (noise < 24) {                                               // it stops and turns its head first
+            facePlayer(getCenterX() - noiseX, getCenterY() - noiseY);
+            walker().step(0, 0);
+            return true;
+        }
+        int x = goesBack ? postX : noiseX, y = goesBack ? postY : noiseY;
+        boolean there = Math.hypot(x - getCenterX(), y - getCenterY()) < gp.tileSize * (goesBack ? 0.5 : 0.9);
+        if (looksFor == 0 && !there && noise < GOES_MOST && !walker().cannotGetThere()) {
+            walker().go(x, y, false);
+            return true;
+        }
+        if (goesBack) {
+            noise = 0;
+            return false;
+        }
+        if (++looksFor % 34 == 1) direction = DIRECTIONS[random.nextInt(4)];
+        walker().step(0, 0);
+        if (looksFor > LOOKS) {
+            goesBack = true;
+            noise = 24;
+            looksFor = 0;
+        }
+        return true;
+    }
+
     private void randomMovement() {
+        if (looksAround()) return;
         boolean turn = ++actionLockCounter >= 120;
         if (turn) actionLockCounter = 0;
         walker().stroll(turn);

@@ -79,6 +79,22 @@ public final class Ambience {
         }
     }
 
+    private final List<Place> next = new ArrayList<>();
+    private String nextNames;
+    private float leak;
+
+    /** The next place is heard from here, this loud. */
+    public void leak(String names, float gain) {
+        leak = names == null ? 0f : gain;
+        if (names == null || names.equals(nextNames)) return;
+        nextNames = names;
+        next.clear();
+        for (String name : names.split(",")) {
+            Place place = PLACES.get(name.trim().toLowerCase());
+            if (place != null) next.add(place);
+        }
+    }
+
     /** Every tick, in every state: what goes round has to be told to be quiet, too. */
     public void update() {
         if (gp.eManager == null || gp.player == null) return;
@@ -95,6 +111,9 @@ public final class Ambience {
         Map<Integer, Float> wanted = new HashMap<>();
         for (Place place : here) for (Bed bed : place.beds()) {
             wanted.merge(bed.slot(), bed.gain() * share(bed.when(), night) * (bed.shy() ? 1f - 0.7f * rain : 1f), Float::sum);
+        }
+        if (leak > 0f && gp.gameState == GamePanel.playState) for (Place place : next) for (Bed bed : place.beds()) {
+            if (!here.contains(place)) wanted.merge(bed.slot(), leak * bed.gain() * share(bed.when(), night), Math::max);
         }
         for (int slot : wanted.keySet()) loud.putIfAbsent(slot, 0f);
         for (var e : loud.entrySet()) {

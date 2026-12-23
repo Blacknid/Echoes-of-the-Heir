@@ -227,6 +227,9 @@ public class GamePanel {
     public final java.util.Set<String> heard  = new java.util.HashSet<>();
     public final map.Travels travels = new map.Travels(this);
     public final map.WorldGuide worldGuide = new map.WorldGuide(this);
+    public final map.Passage passage = new map.Passage(this);
+    public final map.ExitSense exitSense = new map.ExitSense(this);
+    public final entity.Traces traces = new entity.Traces(this);
     public final minigame.Games games = new minigame.Games(this);
     /** Remaining stock for shops with finite stock, keyed "shopId:itemId". Absent = full/infinite. */
     public java.util.Map<String, Integer> shopStock = new java.util.HashMap<>();
@@ -552,6 +555,7 @@ public class GamePanel {
         heard.clear();
         shopStock.clear();
         travels.clear();
+        traces.clear();
         boss1Defeated = boss2Defeated = boss3Defeated = boss4Defeated = false;
         storyAct = 0;
         endingChosen = 0;
@@ -720,6 +724,11 @@ public class GamePanel {
     public float worldSlowness() { return Math.min(1f, slowWorldTicks / 12f); }
 
     /** Trigger a global hit-stop freeze. Only overrides if stronger than current. */
+    /** Something fell or struck here: monsters near it that have noticed nobody come and look. */
+    public void alarm(int x, int y) {
+        for (Entity m : monster) if (m instanceof data.DataDrivenMonster d) d.hears(x, y);
+    }
+
     public void triggerHitstop(int frames) {
         if (frames > globalHitstopTimer) globalHitstopTimer = frames;
     }
@@ -783,7 +792,8 @@ public class GamePanel {
             ui.startJoinGameFromNfcLaunch();
         }
         if (gameState == titleState) titleScene.update();
-        if (gameState == transitionState && ui.subState > 0 && !Headless.isEnabled()) tickArrival();
+        passage.update();
+        if (gameState == transitionState && !Headless.isEnabled()) tickPassage();
 
         // Player keeps idling (breathing/blinking sprite animation) instead of freezing on a single
         // frame while dialogue or the inventory/character screen has their input. Player uses its own
@@ -875,6 +885,8 @@ public class GamePanel {
             if (gameState == playState) {
                 player.update();
                 travels.update();
+                exitSense.update();
+                traces.update();
             }
             for (int i = 0; i < obj.length; i++) {
                 if (obj[i] instanceof object.OBJ_Door door && door.doorOpening) {
@@ -1080,8 +1092,12 @@ public class GamePanel {
             else if (e instanceof object.OBJ_SwordStone stone) stone.addLight(eManager.lightning);
             else if (e != null) entity.GroundItem.addLight(eManager.lightning, e);
         }
-        for (tile.interactiveTile t : iTile) if (t instanceof tile.IT_GrassPatch plant) plant.addLight(eManager.lightning);
+        for (tile.interactiveTile t : iTile) {
+            if (t instanceof tile.IT_GrassPatch plant) plant.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_Target target) target.addLight(eManager.lightning);
+        }
         player.addSwingLight(eManager.lightning);
+        exitSense.addLights(eManager.lightning);
         // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
         // broadcast the same warm glow as the local player's own torch light, see
         // RemotePlayerEntity and syncRemotePlayerEntities().
@@ -1186,14 +1202,17 @@ public class GamePanel {
     /** The camera jumped, or the map is another one. */
     public void viewChanged() { vpCacheValid = false; }
 
-    /** While the picture comes back after a door: the new place is already alive, and lit. */
-    private void tickArrival() {
+    /** On the way from one map to the next: the place is alive and lit, but nobody fights. */
+    private void tickPassage() {
         vpCacheValid = false;
+        updateViewportCache();
         for (Entity e : npc) {
-            if (e instanceof entity.NPC_Generic n) n.evaluateActivityState(); // what they are doing right now
+            if (passage.isArriving() && e instanceof entity.NPC_Generic n) n.evaluateActivityState(); // what they are doing right now
             if (e != null && isEntityInViewport(e, tileSize * 2)) e.tickAnimations();
         }
-        player.tickIdleWhileMenuOpen();
+        for (tile.interactiveTile t : iTile) if (t instanceof tile.IT_GrassPatch && isEntityInViewport(t, tileSize * 2)) t.update();
+        for (int i = particleList.size() - 1; i >= 0; i--) if (particleList.get(i) instanceof Particle p && p.alive) p.update();
+        weather.update();
         eManager.update();
         windField.update();
         cloudLayer.update();

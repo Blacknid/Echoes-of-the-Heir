@@ -37,7 +37,7 @@ final class MonsterAttack {
     private boolean landed, dodged;
     private double aim;
 
-    private MonsterAttack(GamePanel gp, Entity me, Map<String, String> def, Style style) {
+    private MonsterAttack(GamePanel gp, Entity me, Map<String, String> def, MonsterSheet look, Style style) {
         this.gp = gp;
         this.me = me;
         this.style = style;
@@ -54,8 +54,8 @@ final class MonsterAttack {
         stubborn = MonsterFactory.boolVal(def, "attackStubborn", false);
         again = MonsterFactory.intVal(def, "attackAgain", 0);
         String sheet = def.get("attackSheet");
-        int count = MonsterFactory.intVal(def, "attackFrames", 0);
-        frames = sheet == null || count < 1 ? null : MonsterFactory.loadPoses(me, sheet, count, def);
+        int count = look != null ? look.row(MonsterSheet.Act.ATTACK, 0).length : MonsterFactory.intVal(def, "attackFrames", 0);
+        frames = look != null ? look.sides(MonsterSheet.Act.ATTACK) : sheet == null || count < 1 ? null : MonsterFactory.loadPoses(me, sheet, count, def);
         strikeFrame = MonsterFactory.intVal(def, "attackStrikeFrame", count / 2);
         restFrame = MonsterFactory.intVal(def, "attackRestFrame", Math.min(count, strikeFrame + 2));
         scale = MonsterFactory.floatVal(def, "attackScale", me.spriteScale);
@@ -64,11 +64,11 @@ final class MonsterAttack {
     }
 
     /** The attack this definition asks for, or null for a monster that only hurts when touched. */
-    static MonsterAttack of(GamePanel gp, Entity me, Map<String, String> def) {
+    static MonsterAttack of(GamePanel gp, Entity me, Map<String, String> def, MonsterSheet look) {
         String name = def.get("attackStyle");
         if (name == null || name.isBlank()) return null;
         for (Style s : Style.values()) {
-            if (s.name().equals(name.trim().toUpperCase(Locale.ROOT))) return new MonsterAttack(gp, me, def, s);
+            if (s.name().equals(name.trim().toUpperCase(Locale.ROOT))) return new MonsterAttack(gp, me, def, look, s);
         }
         System.out.println("MonsterFactory: unknown attackStyle '" + name + "'");
         return null;

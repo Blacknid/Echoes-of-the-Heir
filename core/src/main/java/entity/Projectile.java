@@ -13,6 +13,10 @@ import util.ObjectPool.Poolable;
 public class Projectile extends Entity implements Poolable {
 
     Entity user;
+    private Entity shooter;                                      // who it flies back to, once the player has struck it
+    private int aside;                                           // -1 or 1: while it flies up or down, as fast to the left or right
+    private float rest;
+    private static final float SLANT = 0.7071f;
 
     public Projectile(GamePanel gp){
         super(gp);
@@ -26,7 +30,12 @@ public class Projectile extends Entity implements Poolable {
         if (!alive || isPlayers()) return false;
         int dx = gp.player.getCenterX() - getCenterX(), dy = gp.player.getCenterY() - getCenterY();
         boolean upright = direction == DIR_UP || direction == DIR_DOWN;
-        int ahead = (upright ? dy : dx) * (direction == DIR_UP || direction == DIR_LEFT ? -1 : 1), beside = upright ? dx : dy;
+        float ahead = (upright ? dy : dx) * (direction == DIR_UP || direction == DIR_LEFT ? -1 : 1), beside = upright ? dx : dy;
+        if (aside != 0) {
+            float down = ahead, right = beside * aside;
+            ahead = (down + right) * SLANT;
+            beside = (down - right) * SLANT;
+        }
         return ahead > -gp.tileSize / 4 && ahead < speed * ticks + gp.tileSize / 2 && Math.abs(beside) < gp.tileSize / 2;
     }
 
@@ -37,12 +46,53 @@ public class Projectile extends Entity implements Poolable {
         this.direction = direction;
         this.alive = alive;
         this.user = user;
+        aside = 0;
+        rest = 0f;
+        shooter = null;
         this.life = this.maxLife;
         deckPlace = null;
         gp.eHandler.secrets.decks.follow(this, user);
     }
 
+    /** One that has just been sent up or down flies at an angle: also to the left (-1) or to the right (1), no faster than before. */
+    public void slant(int aside) { this.aside = Integer.signum(aside); }
+
+    @Override
+    protected Sprite resolveCurrentSprite() {
+        int row = 4 + (direction == DIR_UP ? 2 : 0) + (aside > 0 ? 1 : 0);
+        return aside != 0 && walkFrames != null && walkFrames.length > row ? walkFrames[row][spriteNum - 1] : super.resolveCurrentSprite();
+    }
+
+    /** An arrow of a monster can be struck back at it; what bosses throw cannot. */
+    boolean canReturn() { return alive && user instanceof data.DataDrivenMonster; }
+
+    /** The way it came, faster, and it is the player's now. */
+    void sendBack() {
+        shooter = user;
+        user = gp.player;
+        direction = switch (direction) {
+            case DIR_UP    -> DIR_DOWN;
+            case DIR_DOWN  -> DIR_UP;
+            case DIR_LEFT  -> DIR_RIGHT;
+            default        -> DIR_LEFT;
+        };
+        speed = speed * 2 + 1;
+        attack += gp.player.strenght;
+        life = maxLife;
+        deckPlace = null;
+        gp.eHandler.secrets.decks.follow(this, gp.player);
+    }
+
+    /** One that flies back still finds them if they have stepped aside a little. */
+    private void seeksShooter() {
+        if (shooter == null || !shooter.alive || shooter.dying) return;
+        int dx = shooter.getCenterX() - worldX - solidArea.x - solidArea.width / 2, dy = shooter.getCenterY() - worldY - solidArea.y - solidArea.height / 2, most = 4;
+        if (direction == DIR_UP || direction == DIR_DOWN) worldX += Math.max(-most, Math.min(most, dx));
+        else worldY += Math.max(-most, Math.min(most, dy));
+    }
+
     public void update() {
+        seeksShooter();
         int moveSpeed = speed;
         // Use current-position collision for projectiles so hitboxes match rendered sprites.
         speed = 0;
@@ -51,7 +101,7 @@ public class Projectile extends Entity implements Poolable {
             int monsterIndex = gp.cChecker.checkEntity(this, gp.monster);
             if(monsterIndex != 999){
                 // projectiles also impart knockback based on their speed
-                gp.player.damageMonster(monsterIndex, this.attack);
+                gp.player.arrowComesBack(monsterIndex, this.attack, direction);
                 if (monsterIndex != 999) {
                     int kb = Math.max(1, this.speed / 3);
                     gp.player.knockBack(gp.monster[monsterIndex], kb, worldX, worldY);
@@ -102,11 +152,18 @@ public class Projectile extends Entity implements Poolable {
 
         speed = moveSpeed;
 
+        int step = speed;
+        if (aside != 0) {
+            rest += speed * SLANT;
+            step = (int) rest;
+            rest -= step;
+            worldX += aside * step;
+        }
         switch(direction) {
-            case DIR_UP:    worldY -= speed; break;
-            case DIR_DOWN:  worldY += speed; break;
-            case DIR_LEFT:  worldX -= speed; break;
-            case DIR_RIGHT: worldX += speed; break;
+            case DIR_UP:    worldY -= step; break;
+            case DIR_DOWN:  worldY += step; break;
+            case DIR_LEFT:  worldX -= step; break;
+            case DIR_RIGHT: worldX += step; break;
         }
 
         life--;
@@ -182,6 +239,7 @@ public class Projectile extends Entity implements Poolable {
         worldX = 0;
         worldY = 0;
         direction = DIR_DOWN;
+        aside = 0;
         spriteNum = 1;
         spriteCounter = 0;
     }

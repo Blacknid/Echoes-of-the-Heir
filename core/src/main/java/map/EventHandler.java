@@ -225,6 +225,8 @@ public class EventHandler {
         namedSpawnPoints.clear();
         waterZones.clear();
         spawnZones.clear();
+        exitLooks.clear();
+        lastExit = null;
         marks.clear();
         retries.clear();
         sinceLoad = 0;
@@ -376,8 +378,9 @@ public class EventHandler {
 
     public void registerMapTransition(int wx, int wy, int w, int h,
                                       String mapId, int spawnCol, int spawnRow, String spawnId) {
-        mapTransitions.add(new PixelEvent<>(wx, wy, w, h,
-            new MapTransition(mapId, spawnCol, spawnRow, spawnId)));
+        PixelEvent<MapTransition> e = new PixelEvent<>(wx, wy, w, h, new MapTransition(mapId, spawnCol, spawnRow, spawnId));
+        mapTransitions.add(e);
+        lastExit = e.hitbox;
     }
 
     /** Legacy tile-based overload (no spawnId). */
@@ -412,11 +415,13 @@ public class EventHandler {
                                   String requiredFragment, boolean permanentOpen) {
         int col = wx / gp.tileSize, row = wy / gp.tileSize;
         String gateId = gp.mapManager.currentMapId + ":" + col + ":" + row;
-        levelGates.add(new PixelEvent<>(wx, wy, w, h,
+        PixelEvent<LevelGateData> e = new PixelEvent<>(wx, wy, w, h,
             new LevelGateData(col, row, minLevel, blockedMessage,
                               targetMap, targetCol, targetRow, spawnId,
                               requiredItem, consumeItem, requiredFragment,
-                              permanentOpen, gateId)));
+                              permanentOpen, gateId));
+        levelGates.add(e);
+        lastExit = e.hitbox;
     }
 
     public void registerCheckpoint(int wx, int wy, int w, int h, boolean silent) {
@@ -441,20 +446,59 @@ public class EventHandler {
         MemoryGateData gate = new MemoryGateData(col, row, requiredFragments, blockedMessage,
                                targetMap, targetCol, targetRow, spawnId);
         gate.fragment = fragment;
-        memoryGates.add(new PixelEvent<>(wx, wy, w, h, gate));
+        PixelEvent<MemoryGateData> e = new PixelEvent<>(wx, wy, w, h, gate);
+        memoryGates.add(e);
+        lastExit = e.hitbox;
     }
 
     /** Every event on this map that leads to another one. Doors are objects, not events. */
     public List<WorldGuide.Exit> exits() {
         List<WorldGuide.Exit> out = new ArrayList<>();
-        for (var e : mapTransitions) addExit(out, e.hitbox, e.data.mapId);
-        for (var e : memoryGates)    addExit(out, e.hitbox, e.data.targetMap);
-        for (var e : levelGates)     addExit(out, e.hitbox, e.data.targetMap);
+        for (var e : mapTransitions) addExit(out, e.hitbox, e.data.mapId, true);
+        for (var e : memoryGates)    addExit(out, e.hitbox, e.data.targetMap, opens(e.data));
+        for (var e : levelGates)     addExit(out, e.hitbox, e.data.targetMap, opens(e.data));
         return out;
     }
 
-    private static void addExit(List<WorldGuide.Exit> out, Rect box, String map) {
-        if (map != null && !map.isBlank()) out.add(new WorldGuide.Exit(map, box.x + box.width / 2, box.y + box.height / 2));
+    private void addExit(List<WorldGuide.Exit> out, Rect box, String map, boolean open) {
+        if (map != null && !map.isBlank()) out.add(exit(box, map, open && gp.mapManager.knows(map)));
+    }
+
+    private WorldGuide.Exit exit(Rect box, String map, boolean open) {
+        return new WorldGuide.Exit(map, box.x + box.width / 2, box.y + box.height / 2, box, exitLooks.getOrDefault(box, ""), open, false, -1);
+    }
+
+    private Rect lastExit;
+    private final Map<Rect, String> exitLooks = new java.util.IdentityHashMap<>();
+    /** How the exit that was registered last looks, see {@link Passage.Look}; blank: whatever fits. */
+    void looksLike(String looks) { if (lastExit != null && !looks.isBlank()) exitLooks.put(lastExit, looks.trim()); }
+
+    private static final String UNPAINTED = "This part is not painted yet.";
+
+    /** They have just come in, and may turn round at once, unless they stand in an exit. */
+    void arrived() {
+        Rect a = gp.player.solidArea;
+        canTouchEvent = true;
+        Rect feet = new Rect(gp.passage.homeX() + a.x, gp.passage.homeY() + a.y, a.width, a.height);
+        for (WorldGuide.Exit e : exits()) if (e.box().intersects(feet)) {
+            canTouchEvent = false;
+            previousEventX = gp.passage.homeX();
+            previousEventY = gp.passage.homeY();
+        }
+    }
+
+    private boolean opens(MemoryGateData mg) {
+        int collected = (gp.memoryJournal != null) ? gp.memoryJournal.getCount() : 0;
+        return isMarked("gate" + mg.col + "_" + mg.row) || collected >= mg.requiredFragments
+            && (mg.fragment.isBlank() || gp.memoryJournal != null && gp.memoryJournal.has(mg.fragment)
+            || gp.travels.visited(mg.targetMap)); // been there when the gate still asked for something else
+    }
+
+    private boolean opens(LevelGateData gate) {
+        if (gate.permanentOpen && gp.openedGates.contains(gate.gateId)) return true;
+        return gp.player.level >= gate.minLevel
+            && (gate.requiredItem == null || gate.requiredItem.isEmpty() || gp.player.searchItemInInventory(gate.requiredItem) != 999)
+            && (gate.requiredFragment.isEmpty() || gp.memoryJournal != null && gp.memoryJournal.has(gate.requiredFragment));
     }
 
     /** Returns the {col, row} of a named spawn point, or null if not found. */
@@ -714,11 +758,11 @@ public class EventHandler {
 
         // Gates checked BEFORE dialogues, blocking barriers take priority.
         for (PixelEvent<LevelGateData> pe : levelGates) {
-            if (playerRect.intersects(pe.hitbox) && triggerLevelGate(pe.data)) return;
+            if (playerRect.intersects(pe.hitbox) && triggerLevelGate(pe)) return;
         }
 
         for (PixelEvent<MemoryGateData> pe : memoryGates) {
-            if (playerRect.intersects(pe.hitbox) && triggerMemoryGate(pe.data)) return;
+            if (playerRect.intersects(pe.hitbox) && triggerMemoryGate(pe)) return;
         }
 
         for (PixelEvent<DialogueData> pe : dialogueTriggers) {
@@ -801,8 +845,9 @@ public class EventHandler {
                 lastTriggerCol = pe.hitbox.x / gp.tileSize;
                 lastTriggerRow = pe.hitbox.y / gp.tileSize;
                 gp.mapManager.nextSpawnId = (mt.spawnId != null) ? mt.spawnId : "";
-                gp.startTransition(mt.mapId, mt.spawnCol, mt.spawnRow);
                 touchConsumed();
+                if (!gp.mapManager.knows(mt.mapId)) blocked(UNPAINTED);
+                else gp.mapManager.startTransition(mt.mapId, mt.spawnCol, mt.spawnRow, exit(pe.hitbox, mt.mapId, true));
                 return;
             }
         }
@@ -863,7 +908,9 @@ public class EventHandler {
     }
 
     /** @return true if the player was blocked (consume touch), false if passed silently. */
-    private boolean triggerLevelGate(LevelGateData gate) {
+    private boolean triggerLevelGate(PixelEvent<LevelGateData> at) {
+        LevelGateData gate = at.data;
+        if (!gate.targetMap.isEmpty() && !gp.multiplayerMode && !gp.mapManager.knows(gate.targetMap)) return blocked(UNPAINTED);
         // If this gate is permanently open, bypass all requirement checks
         if (gate.permanentOpen && gp.openedGates.contains(gate.gateId)) {
             if (!gate.targetMap.isEmpty()) {
@@ -875,7 +922,7 @@ public class EventHandler {
                 lastTriggerCol = gate.col;
                 lastTriggerRow = gate.row;
                 gp.mapManager.nextSpawnId = gate.spawnId != null ? gate.spawnId : "";
-                gp.startTransition(gate.targetMap, gate.targetCol, gate.targetRow);
+                gp.mapManager.startTransition(gate.targetMap, gate.targetCol, gate.targetRow, exit(at.hitbox, gate.targetMap, true));
                 touchConsumed();
                 return true;
             }
@@ -912,33 +959,36 @@ public class EventHandler {
                 lastTriggerCol = gate.col;
                 lastTriggerRow = gate.row;
                 gp.mapManager.nextSpawnId = gate.spawnId != null ? gate.spawnId : "";
-                gp.startTransition(gate.targetMap, gate.targetCol, gate.targetRow);
+                gp.mapManager.startTransition(gate.targetMap, gate.targetCol, gate.targetRow, exit(at.hitbox, gate.targetMap, true));
                 touchConsumed();
                 return true;
             }
             // Requirements met, no transition, pass silently (don't block other events)
             return false;
         } else {
-            // Snap player back 2 tiles, reset walk frame, then show dialogue
-            switch (gp.player.direction) {
-                case Entity.DIR_UP    -> gp.player.worldY += gp.tileSize * 2;
-                case Entity.DIR_DOWN  -> gp.player.worldY -= gp.tileSize * 2;
-                case Entity.DIR_LEFT  -> gp.player.worldX += gp.tileSize * 2;
-                case Entity.DIR_RIGHT -> gp.player.worldX -= gp.tileSize * 2;
-            }
-            gp.screenShake.shakeLight();
-            gp.player.hitFlashCounter = 10;
-
-            gp.player.spriteNum = 1;
-            gp.player.spriteCounter = 0;
-            String[][] d = eventMaster.ensureDialogues();
-            if (d[0] == null) d[0] = new String[1];
-            d[0][0] = gate.blockedMessage;
-            eventMaster.startDialogue(eventMaster, 0);
-            gp.gameState = GamePanel.dialogueState;
-            touchConsumed();
-            return true;
+            return blocked(gate.blockedMessage);
         }
+    }
+
+    /** Not this way: two tiles back, and why. */
+    private boolean blocked(String why) {
+        switch (gp.player.direction) {
+            case Entity.DIR_UP    -> gp.player.worldY += gp.tileSize * 2;
+            case Entity.DIR_DOWN  -> gp.player.worldY -= gp.tileSize * 2;
+            case Entity.DIR_LEFT  -> gp.player.worldX += gp.tileSize * 2;
+            case Entity.DIR_RIGHT -> gp.player.worldX -= gp.tileSize * 2;
+        }
+        gp.screenShake.shakeLight();
+        gp.player.hitFlashCounter = 10;
+        gp.player.spriteNum = 1;
+        gp.player.spriteCounter = 0;
+        String[][] d = eventMaster.ensureDialogues();
+        if (d[0] == null) d[0] = new String[1];
+        d[0][0] = why;
+        eventMaster.startDialogue(eventMaster, 0);
+        gp.gameState = GamePanel.dialogueState;
+        touchConsumed();
+        return true;
     }
 
     /** Who came from there may go back there. */
@@ -947,12 +997,11 @@ public class EventHandler {
     }
 
     /** @return true if the player was blocked (consume touch), false if passed silently. */
-    private boolean triggerMemoryGate(MemoryGateData mg) {
-        int collected = (gp.memoryJournal != null) ? gp.memoryJournal.getCount() : 0;
+    private boolean triggerMemoryGate(PixelEvent<MemoryGateData> at) {
+        MemoryGateData mg = at.data;
         String known = "gate" + mg.col + "_" + mg.row; // who has been through it, from either side, may go again
-        boolean enough = collected >= mg.requiredFragments && (mg.fragment.isBlank() || gp.memoryJournal != null && gp.memoryJournal.has(mg.fragment)
-            || gp.travels.visited(mg.targetMap)); // been there when the gate still asked for something else
-        if (enough || isMarked(known)) {
+        if (opens(mg)) {
+            if (mg.targetMap != null && !mg.targetMap.isEmpty() && !gp.multiplayerMode && !gp.mapManager.knows(mg.targetMap)) return blocked(UNPAINTED);
             mark(known);
             if (mg.targetMap != null && !mg.targetMap.isEmpty()) {
                 // Server-authoritative in multiplayer, see the mapTransitions loop above.
@@ -963,30 +1012,14 @@ public class EventHandler {
                 lastTriggerCol = mg.col;
                 lastTriggerRow = mg.row;
                 gp.mapManager.nextSpawnId = mg.spawnId != null ? mg.spawnId : "";
-                gp.startTransition(mg.targetMap, mg.targetCol, mg.targetRow);
+                gp.mapManager.startTransition(mg.targetMap, mg.targetCol, mg.targetRow, exit(at.hitbox, mg.targetMap, true));
                 touchConsumed();
                 return true;
             }
             // Requirements met, no transition, pass silently
             return false;
         } else {
-            switch (gp.player.direction) {
-                case Entity.DIR_UP    -> gp.player.worldY += gp.tileSize * 2;
-                case Entity.DIR_DOWN  -> gp.player.worldY -= gp.tileSize * 2;
-                case Entity.DIR_LEFT  -> gp.player.worldX += gp.tileSize * 2;
-                case Entity.DIR_RIGHT -> gp.player.worldX -= gp.tileSize * 2;
-            }
-            gp.screenShake.shakeLight();
-            gp.player.hitFlashCounter = 10;
-            gp.player.spriteNum = 1;
-            gp.player.spriteCounter = 0;
-            String[][] d = eventMaster.ensureDialogues();
-            if (d[0] == null) d[0] = new String[1];
-            d[0][0] = mg.blockedMessage;
-            eventMaster.startDialogue(eventMaster, 0);
-            gp.gameState = GamePanel.dialogueState;
-            touchConsumed();
-            return true;
+            return blocked(mg.blockedMessage);
         }
     }
 

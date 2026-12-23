@@ -12,19 +12,20 @@ import gfx.GdxRenderer;
 import gfx.Sprite;
 
 /**
- * The window for {@link DiceRules}, played with somebody in the tavern. Each die is shaken in a cup, thrown, tumbles over
- * the table and stays where it lies, so the table fills up. Who wins may double: the next round for twice the coins.
+ * The window for {@link DiceRules}, played with somebody in the tavern. One sits at the round table: each die is shaken in a cup,
+ * thrown, tumbles over the wood and stays where it lies. Ink leaves a stain. Who wins may double: the next round for twice the coins.
  */
 final class Dice extends MiniGame {
 
     static final int ROUNDS = 5;
     private static final int[] BETS = { 5, 10, 25, 50 };
-    private static final int W = 300, H = 200, SHAKE = 14, ROLL = 30, MOST_DOUBLES = 2;
+    private static final int SHAKE = 14, ROLL = 30, MOST_DOUBLES = 2;
 
     private enum Phase { BET, MINE, HIS, END }
 
     private final DiceRules rules;
-    private final String who, whoId;
+    private final Sprite room, table, drunk, bottles, papers, cup, tipped;
+    private final List<int[]> stains = new ArrayList<>();                // from the middle and the top; they stay
     private Phase phase = Phase.BET;
     private int bet, eyes = 6, wait, doubles, roll = -1, inked = -1, paid = -1;
     private boolean leaving, his;
@@ -37,10 +38,20 @@ final class Dice extends MiniGame {
     Dice(Games games, NPC_Generic with, Random dice) {
         super(games);
         rules = new DiceRules(dice);
-        who = with == null || with.name == null ? "Drunk" : with.name;
-        whoId = with == null || with.objectId == null ? "drunk" : with.objectId;
+        room = Forging.picture("minigames/tavern");
+        table = Forging.picture("minigames/round_table");
+        drunk = Forging.picture("minigames/drunk");
+        bottles = Forging.picture("minigames/bottles");
+        cup = Forging.picture("minigames/dice_cup");
+        tipped = Forging.picture("minigames/dice_cup_tipped");
+        papers = Forging.picture("minigames/papers");
         chosen = 0;
+        if (games.record(id(), "best row") >= ROW_PRIZE && give(PRIZE)) says = "I owe you this one. *hic*";
     }
+
+    /** For so many wins in a row the Drunk gives away their bone die. */
+    static final int ROW_PRIZE = 3;
+    static final String PRIZE = "bone_die";
 
     @Override public String id() { return "dice"; }
     @Override protected String[] rules() { return new String[] { "Roll and add up, as often as you dare.", "But an ink blot loses the round!" }; }
@@ -155,6 +166,7 @@ final class Dice extends MiniGame {
         if (eyes == 1) {
             gp.playSE(SFX.SPLAT, 0.9f, 0.9f);
             inked = 0;
+            stains.add(new int[] { slot(Math.min(10, (his ? hisRolls : myRolls).size() - 1)) - 1 + look.nextInt(5), (his ? HIS_Y : MY_Y) - 1 + look.nextInt(5), 14 + look.nextInt(4) });
         } else gp.playSE(SFX.WOOD, 0.8f, 1f);
         if (!his) {
             rules.mine(eyes);
@@ -178,6 +190,7 @@ final class Dice extends MiniGame {
                 games.add(id(), "coins", bet);
                 games.add(id(), "row", 1);
                 games.best(id(), "best row", games.record(id(), "row"));
+                if (games.record(id(), "row") >= ROW_PRIZE && give(PRIZE)) says = "Three in a row! Take my best die.";
                 games.wishes.won(id());
                 gp.playSE(SFX.GOT_GEM, 0.8f, 1.15f);
             }
@@ -218,90 +231,100 @@ final class Dice extends MiniGame {
 
     private static final Color BONE = new Color(240, 226, 196), BONE_LO = new Color(196, 168, 128), BONE_SIDE = new Color(214, 192, 152), PIP = new Color(52, 32, 34);
     private static final Color INK = new Color(58, 40, 104), INK_HI = new Color(125, 96, 196), INK_SEE = new Color(58, 40, 104, 140);
-    private static final Color FELT = new Color(44, 62, 48), FELT_HI = new Color(54, 76, 58), FELT_LO = new Color(34, 50, 40), RIM = new Color(92, 58, 36);
-    private static final Color CUP = new Color(110, 66, 40), CUP_HI = new Color(150, 96, 58), COIN = new Color(255, 206, 90), COIN_LO = new Color(196, 140, 52);
+    private static final Color CHALK = new Color(238, 228, 212), CHALK_LO = new Color(196, 172, 146), WOOD_SHADE = new Color(60, 34, 30, 120), NIGHT = new Color(34, 24, 26);
+    private static final int HIS_Y = 102, MY_Y = 170, ROW = -98, SUM = 104, CUP_X = -138, CUP_Y = 166;
 
     private GdxRenderer drawing;
     @Override protected void begin(GdxRenderer g2) { drawing = g2; super.begin(g2); }
 
     @Override public void draw(GdxRenderer g2) {
-        begin(g2);
-        veil(g2);
-        int x = (px.w - W) / 2, y = Math.max(4, (px.h - H) / 2);
-        px.window(x, y, W, H);
-        px.textCentered("Ink and Gold", x, y + 8, W, T.gold());
-        px.text("Rounds left: " + games.left(id(), ROUNDS), x + 12, y + 8, T.dim());
-        if (!forFun()) {
-            String purse = "" + gp.player.coin;
-            int pw = px.textWidth(purse);
-            px.text(purse, x + W - 12 - pw, y + 8, T.text());
-            coin(x + W - 22 - pw, y + 8);
-        }
+        beginScene(g2, NIGHT);
+        drawing = g2;
+        put(room, -320, -30);
+        frame(g2, drunk, phase == Phase.HIS ? time / 8 % 4 : time / 24 % 4, 64, 64, cx - 32, top + 46);
+        put(table, -204, 84);
+        put(bottles, -170, 82);
+        if (papers != null) g2.drawImage(papers, (cx + 122) * px.p, (top + 116) * px.p, (cx + 178) * px.p, (top + 116 + papers.getHeight()) * px.p, 0, 0, 56, papers.getHeight());
+        for (int[] st : stains) { drawing.setAlpha(0.7f); blot(cx + st[0], top + st[1], st[2]); drawing.setAlpha(1f); }
 
-        int tx = x + 10, ty = y + 21, tw = W - 20, th = 120;
-        px.rect(tx - 1, ty - 1, tw + 2, th + 2, T.ink());
-        px.rect(tx, ty, tw, th, RIM);
-        px.rect(tx + 3, ty + 3, tw - 6, th - 6, FELT);
-        for (int i = 0; i < 70; i++) px.rect(tx + 5 + i * 41 % (tw - 10), ty + 5 + i * 17 % (th - 10), 2, 1, i % 3 == 0 ? FELT_HI : FELT_LO);
-        px.rect(tx + 3, ty + th / 2, tw - 6, 1, FELT_LO);
+        row(rules.his, hisRolls, HIS_Y, phase == Phase.HIS);
+        row(rules.mine, myRolls, MY_Y, phase == Phase.MINE);
+        if (!rolling() || his) cup(cx + CUP_X, top + CUP_Y, false);
+        pot(cx, top + 150);
+        things();
+        if (rolling()) flying();
 
-        lane(who, hisFace(), rules.his, hisRolls, tx, ty + 6, phase == Phase.HIS, true);
-        lane("You", myFace(), rules.mine, myRolls, tx, ty + th - 34, phase == Phase.MINE, false);
-        pot(tx + tw / 2, ty + th / 2);
-        if (rolling()) flying(tx, ty, th);
-
-        String line = leaving ? "Leave now and your bet is gone. Esc again to go." : says;
-        int ly = ty + th + 6;
-        if (!leaving) px.text(who + ":", x + 14, ly, T.dim());
-        px.text(px.fit(line, W - 70), x + (leaving ? 14 : 18 + px.textWidth(who + ":")), ly, leaving ? T.red() : T.text());
-        if (isNew() && !leaving && phase != Phase.END) { px.textCentered(rules()[0], x, ly + 11, W, T.dim()); px.textCentered(rules()[1], x, ly + 20, W, T.dim()); }
-        else if (phase == Phase.END && rules.result != DiceRules.Result.NONE) {
-            String what = switch (rules.result) { case WON -> bet > 0 ? "+" + bet + " coins" : "You won"; case LOST -> bet > 0 ? "-" + bet + " coins" : "You lost"; default -> "Even"; };
-            px.textCentered(what, x, ly + 11, W, rules.result == DiceRules.Result.LOST ? T.red() : T.gold());
-        }
-
-        String[] labels = labels();
-        int n = labels.length, by = y + H - 22, bw = Math.min(86, (W - 24 - (n - 1) * 4) / n), bx = x + (W - n * bw - (n - 1) * 4) / 2;
-        for (int i = 0; i < n; i++) {
-            int at = i;
-            button(labels[i], i, bx + i * (bw + 4), by, bw, can(i), () -> press(at));
-        }
+        bubble(says, cx + 38, top + 62);
+        gift(cx - 96, top + 58);
+        myCoins("Rounds left: " + games.left(id(), ROUNDS));
+        if (isNew() && phase != Phase.END) note(rules()[0] + " " + rules()[1], cx + 100, top + 8, 108);
+        if (leaving) tag("Leave now and your bet is gone. Esc again to go.", cx, top + 222, T.red(), false);
         px.end();
     }
 
-    private Sprite hisFace() { return gp.ui.faceOf(whoId); }
-    private Sprite myFace() { return gp.player.getIdleFrame(Entity.DIR_DOWN, time / 12 % 6 + 1); }
+    /** What lies there to be chosen. */
+    private void things() {
+        String[] l = labels();
+        int from = 0;
+        switch (phase) {
+            case BET -> {
+                if (forFun()) break;
+                for (int i = 0; i < BETS.length; i++) {
+                    int at = i, x = cx - 84 + i * 56;
+                    coins(BETS[i], x, top + 152);
+                    thing(i, x - 18, top + 126, 36, 32, l[i], can(i), () -> press(at));
+                }
+                from = BETS.length;
+            }
+            case MINE -> {
+                if (!rolling()) {
+                    thing(0, cx + CUP_X - 8, top + CUP_Y - 10, 26, 25, l[0], can(0), () -> press(0));
+                    if (rules.mine > 0) thing(1, cx + ROW - 4, top + MY_Y - 4, Math.max(26, Math.min(11, myRolls.size()) * 17 + 6), 20, l[1] + " at " + rules.mine, can(1), () -> press(1));
+                }
+                return;
+            }
+            case HIS -> { return; }
+            case END -> {
+                if (paid < 34 || !canDouble()) { from = canDouble() ? 1 : 0; break; }
+                coins(bet * 2, cx, top + 152);
+                thing(0, cx - 26, top + 122, 52, 34, l[0], can(0), () -> press(0));
+                from = 1;
+            }
+        }
+        corner(l, from, this::can, this::press);
+    }
 
-    /** A face, a name, the dice that were thrown, and the sum. */
-    private void lane(String name, Sprite face, int sum, List<Integer> rolls, int x, int y, boolean turn, boolean top) {
-        px.box(x + 6, y, 28, 28, T.button(), turn ? T.gold() : T.edgeLo());
-        if (face != null) px.image(face, x + 8, y + 2, 24, 24);
-        px.text(name, x + 38, top ? y : y + 20, turn ? T.gold() : T.dim());
-        int sx = x + W - 20 - 44;
-        px.box(sx, y + 4, 34, 20, T.button(), turn ? T.gold() : T.edgeLo());
-        boolean blot = rolls.size() > 0 && rolls.get(rolls.size() - 1) == 1;
-        if (blot) blot(sx + 10, y + 7, 14);
-        else px.textCentered(sum == 0 ? "-" : "" + sum, sx, y + 10, 34, T.text());
+    /** The dice that were thrown, and the sum in chalk. */
+    private void row(int sum, List<Integer> rolls, int y, boolean turn) {
+        boolean blot = !rolls.isEmpty() && rolls.get(rolls.size() - 1) == 1;
         int shown = Math.min(rolls.size(), 11), from = rolls.size() - shown;
         for (int i = from; i < rolls.size(); i++) {
-            int dx = slot(i - from, x), dy = (top ? y + 12 : y + 4) + (i * 7 + (top ? 3 : 0)) % 3 - 1;
+            int dx = cx + slot(i - from), dy = top + y + (i * 7 + y) % 3 - 1;
+            px.rect(dx + 2, dy + 13, 13, 3, WOOD_SHADE);
             die(dx, dy, 14, rolls.get(i), false);
-            if (blot && i < rolls.size()) {                             // ink runs over all of them
+            if (blot) {                                                 // ink runs over all of them
                 drawing.setAlpha(0.55f);
                 px.rect(dx, dy, 14, 14, INK);
                 drawing.setAlpha(1f);
             }
         }
-        if (blot && inked >= 0 && inked < 30) splash(slot(rolls.size() - 1 - from, x) + 7, (top ? y + 12 : y + 4) + 7, inked);
+        if (blot && inked >= 0 && inked < 30) splash(cx + slot(rolls.size() - 1 - from) + 7, top + y + 7, inked);
+        if (sum == 0 && !turn && !blot) return;
+        int sx = cx + SUM, sy = top + y + 1;
+        String s = blot ? "0" : sum == 0 ? "-" : "" + sum;
+        px.flat(s, sx + (20 - px.textWidth(s)) / 2, sy + 2, turn ? Color.WHITE : CHALK);
+        px.rect(sx + 1, sy + 13, 17, 1, turn ? CHALK : CHALK_LO);       // underlined by hand
+        px.rect(sx + 4, sy + 14, 15, 1, CHALK_LO);
+        if (blot) for (int k = 0; k < 14; k++) px.rect(sx + 3 + k, sy + 10 - k * 2 / 3, 2, 1, CHALK);
     }
 
-    private int slot(int i, int x) { return x + 38 + i * 17; }
+    private static int slot(int i) { return ROW + i * 17; }
 
     /** The die on its way: shaken, thrown, it tumbles and comes to rest in the next place of its row. */
-    private void flying(int tx, int ty, int th) {
+    private void flying() {
         List<Integer> rolls = his ? hisRolls : myRolls;
-        int toX = slot(Math.min(10, rolls.size()), tx), toY = his ? ty + 18 : ty + th - 30;
-        int cupX = tx + 18, cupY = his ? ty + 40 : ty + th - 50;
+        int toX = cx + slot(Math.min(10, rolls.size())), toY = top + (his ? HIS_Y : MY_Y);
+        int cupX = cx + (his ? -8 : CUP_X), cupY = top + (his ? 94 : CUP_Y);
         if (roll < SHAKE) {                                             // the cup shakes
             int j = roll % 4 < 2 ? 1 : -1;
             cup(cupX + j, cupY - (roll % 3 == 0 ? 1 : 0), false);
@@ -309,10 +332,10 @@ final class Dice extends MiniGame {
         }
         float u = (roll - SHAKE) / (float) ROLL, e = 1 - (1 - u) * (1 - u);
         cup(cupX, cupY, u < 0.3f);
-        int fromX = cupX + 6, fromY = cupY;
-        int dx = Math.round(fromX + (toX - fromX) * e), dy = Math.round(fromY + (toY - fromY) * e);
+        int fromX = cupX + 6;
+        int dx = Math.round(fromX + (toX - fromX) * e), dy = Math.round(cupY + (toY - cupY) * e);
         int hop = (int) Math.round(Math.abs(Math.sin(u * Math.PI * 3)) * 12 * (1 - u));
-        px.rect(dx + 2, dy + 12, 10, 2, FELT_LO);                         // its shadow stays on the table
+        px.rect(dx + 2, dy + 13, 11, 2, WOOD_SHADE);                      // its shadow stays on the table
         float turns = (1 - e) * 5.5f, f = turns - (int) turns;
         int face = (int) turns == 0 ? eyes : 1 + Math.floorMod(eyes + (int) turns * 3, 6);
         int next = (int) turns <= 1 ? eyes : 1 + Math.floorMod(eyes + ((int) turns - 1) * 3, 6);
@@ -374,48 +397,26 @@ final class Dice extends MiniGame {
         }
     }
 
-    private void cup(int x, int y, boolean tipped) {
-        if (tipped) {                                                   // lying on its side, open to the table
-            px.rect(x - 2, y + 2, 12, 9, T.ink());
-            px.rect(x - 1, y + 3, 10, 7, CUP);
-            px.rect(x - 1, y + 3, 10, 1, CUP_HI);
-            px.rect(x + 8, y + 3, 1, 7, T.ink());
-            return;
-        }
-        px.rect(x, y - 2, 10, 13, T.ink());
-        px.rect(x + 1, y - 1, 8, 11, CUP);
-        px.rect(x + 1, y - 1, 8, 1, CUP_HI);
-        px.rect(x + 2, y + 1, 1, 7, CUP_HI);
+    private void cup(int x, int y, boolean over) {
+        Sprite s = over ? tipped : cup;                                 // on its side it is open to the table
+        if (s == null) return;
+        px.rect(x - 4, y + 13, s.getWidth() - 1, 3, WOOD_SHADE);
+        px.image(s, x - 6, y + 15 - s.getHeight(), s.getWidth(), s.getHeight());
     }
 
-    private void coin(int x, int y) {
-        px.rect(x, y + 1, 7, 5, T.ink());
-        px.rect(x + 1, y, 5, 7, T.ink());
-        px.rect(x + 1, y + 1, 5, 5, COIN);
-        px.rect(x + 2, y + 2, 1, 3, Color.WHITE);
-        px.rect(x + 4, y + 2, 1, 3, COIN_LO);
-    }
-
-    /** The coins at stake, in the middle of the table; at the end they go to who won. */
-    private void pot(int cx, int cy) {
-        if (bet <= 0 || phase == Phase.BET) return;
-        int stacks = Math.min(6, 1 + bet / 20), each = Math.min(8, 2 + bet / 10);
-        boolean gone = phase == Phase.END && paid >= 0;
-        float u = gone ? Math.min(1, paid / 26f) : 0;
-        int toX = rules.result == DiceRules.Result.EVEN ? 0 : 20 - (W - 20) / 2, toY = rules.result == DiceRules.Result.WON ? 40 : -40;
-        if (rules.result == DiceRules.Result.EVEN) u = 0;
-        if (gone && u >= 1 && rules.result != DiceRules.Result.EVEN) return;
-        for (int s = 0; s < stacks * 2; s++) {
-            int sx = cx - stacks * 5 + s % stacks * 10, sy = cy + 4 - s / stacks * 6;
-            float d = Math.max(0, Math.min(1, u * 1.6f - s * 0.06f));
-            int fx = Math.round(sx + toX * d), fy = Math.round(sy + toY * d - (float) Math.sin(d * Math.PI) * 20);
-            int h = s < stacks ? each : each / 2;
-            for (int k = 0; k < h; k++) {
-                px.rect(fx, fy - k * 2, 8, 2, T.ink());
-                px.rect(fx + 1, fy - k * 2, 6, 1, k == h - 1 ? COIN : COIN_LO);
-            }
+    /** The coins at stake, his and yours, between the two rows; at the end they go to who won. */
+    private void pot(int x, int y) {
+        if (phase == Phase.BET) return;
+        boolean over = phase == Phase.END && paid >= 0, even = rules.result == DiceRules.Result.EVEN;
+        float u = over ? Math.min(1, paid / 26f) : 0, e = u * u * (3 - 2 * u);
+        if (bet > 0 && u < 1) {
+            int to = rules.result == DiceRules.Result.WON ? 56 : -56;
+            coins(bet, x - 26, y + Math.round((even ? -56 : to) * e));
+            coins(bet, x + 26, y + Math.round((even ? 56 : to) * e));
+            if (!over) tag("" + bet * 2, x, y - 8, T.gold(), false);
         }
-        String s = (bet > 0 ? bet * 2 : 0) + "";
-        if (!gone) px.textCentered(s, cx - 20, cy - 20, 40, T.gold());
+        if (!over || paid > 110 && canDouble()) return;
+        String what = switch (rules.result) { case WON -> bet > 0 ? "+" + bet + " coins" : "You won"; case LOST -> bet > 0 ? "-" + bet + " coins" : "You lost"; default -> "Even"; };
+        tag(what, x, y - 38 - Math.min(5, paid / 4), rules.result == DiceRules.Result.LOST ? T.red() : T.gold(), rules.result == DiceRules.Result.WON);
     }
 }

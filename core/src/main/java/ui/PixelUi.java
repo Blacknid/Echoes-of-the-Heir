@@ -255,6 +255,20 @@ public final class PixelUi {
     /** A picture at screen pixels, for one that needs a size of its own. */
     public void pixels(Sprite s, int screenX, int screenY, int w, int h) { g.drawImage(s, ox + screenX, oy + screenY, w, h); }
 
+    private static final String[] STAR = { "...#...", "..###..", "#######", ".#####.", ".##.##.", ".#...#." };
+    private static final Color STAR_LO = new Color(255, 206, 90);
+
+    /** The mark of a fine piece, 7 by 6. */
+    public void star(int x, int y) {
+        for (int r = -1; r < 7; r++) for (int c = -1; c < 8; c++) if (!inStar(c, r) && (inStar(c - 1, r) || inStar(c + 1, r) || inStar(c, r - 1) || inStar(c, r + 1))) rect(x + c, y + r, 1, 1, theme.ink);
+        for (int r = 0; r < 6; r++) for (int c = 0; c < 7; c++) if (inStar(c, r)) rect(x + c, y + r, 1, 1, c < 4 && r < 3 ? TRAIL : STAR_LO);
+    }
+
+    private static boolean inStar(int c, int r) { return r >= 0 && r < 6 && c >= 0 && c < 7 && STAR[r].charAt(c) == '#'; }
+
+    /** The star in the corner of its picture, if it is one. */
+    void fine(entity.Entity item, int x, int y) { if (item != null && data.ItemFactory.isFine(item.itemId)) star(x, y); }
+
     /** A solid little triangle: dir -1 points left, 1 points right. */
     public void arrow(int x, int y, int dir, Color c) {
         for (int i = 0; i < 4; i++) rect(x + (dir < 0 ? i : 3 - i), y + 3 - i, 1, i * 2 + 1, c);

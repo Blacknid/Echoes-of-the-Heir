@@ -28,7 +28,7 @@ final class PixelJournal {
     PixelJournal(GamePanel gp) { this.gp = gp; }
 
     /** How many rows there are. */
-    int size() { return (gp.memoryJournal == null ? 0 : gp.memoryJournal.getAllSorted().size()) + gp.eHandler.secrets.tornPaintings().size() + (stone() ? 1 : 0) + (gp.games.any() ? 1 : 0); }
+    int size() { return (gp.memoryJournal == null ? 0 : gp.memoryJournal.getAllSorted().size()) + gp.eHandler.secrets.tornPaintings().size() + (stone() ? 1 : 0) + (gp.games.any() ? 2 : 0); }
 
     private boolean stone() { return object.OBJ_SwordStone.wasTried(gp); }
 
@@ -43,7 +43,7 @@ final class PixelJournal {
 
         List<MemoryFragment> all = gp.memoryJournal.getAllSorted();
         List<String> torn = gp.eHandler.secrets.tornPaintings();
-        int oath = stone() ? all.size() + torn.size() : -1, total = all.size() + torn.size() + (oath < 0 ? 0 : 1) + (gp.games.any() ? 1 : 0), chosen = Math.max(0, Math.min(total - 1, gp.ui.journalSelectedIndex));
+        int oath = stone() ? all.size() + torn.size() : -1, total = all.size() + torn.size() + (oath < 0 ? 0 : 1) + (gp.games.any() ? 2 : 0), chosen = Math.max(0, Math.min(total - 1, gp.ui.journalSelectedIndex));
         int w = Math.min(410, px.w - 12), h = Math.min(222, px.h - 12), x = (px.w - w) / 2, y = (px.h - h) / 2;
         int listW = 150;
         px.window(x, y, w, h);
@@ -67,9 +67,11 @@ final class PixelJournal {
                 continue;
             }
             if (i >= all.size() + torn.size()) {
-                Sprite s = ResourceCache.loadImageIfPresent("/res/fish/river_perch.png");
-                if (s != null) px.image(s, x + 7, ry - 6, 32, 32);
-                px.text("Games and fish", x + 39, ry + 6, T.text());
+                boolean fish = i == total - 2;
+                Sprite s = ResourceCache.loadImageIfPresent(fish ? "/res/fish/river_perch.png" : "/res/minigames/bone_die.png");
+                if (s != null && fish) px.image(s, x + 7, ry - 6, 32, 32);
+                else if (s != null) px.image(s, x + 11, ry - 2, 24, 24);
+                px.text(fish ? "Fish" : "Games", x + 39, ry + 6, T.text());
                 continue;
             }
             if (i >= all.size()) {
@@ -91,7 +93,8 @@ final class PixelJournal {
         if (first > 0) px.rect(x + listW / 2, top - 3, 16, 1, T.gold());
         if (first + fit < total) px.rect(x + listW / 2, top + fit * ROW, 16, 1, T.gold());
 
-        if (gp.games.any() && chosen == total - 1) gamesPage(x + listW + 14, top, w - listW - 22, h - 45);
+        if (gp.games.any() && chosen == total - 2) fishPage(x + listW + 14, top, w - listW - 22);
+        else if (gp.games.any() && chosen == total - 1) gamesPage(g2, x + listW + 14, top, w - listW - 22, h - 45);
         else if (chosen == oath) stonePage(g2, x + listW + 14, top, w - listW - 22);
         else if (chosen >= all.size() && !torn.isEmpty()) tornPage(g2, torn.get(chosen - all.size()), x + listW + 14, top, w - listW - 22, h - 45);
         else if (!all.isEmpty()) page(g2, all.get(chosen), x + listW + 14, top, w - listW - 22, h - 45);
@@ -160,11 +163,13 @@ final class PixelJournal {
         }
     }
 
-    /** What was caught, map by map, and the best of every game. */
-    private void gamesPage(int x, int y, int w, int h) {
+    /** What was caught, map by map. */
+    private void fishPage(int x, int y, int w) {
         int at = y, cell = (w - 4) / 3;
+        String key = "gold: a trophy";
+        px.text(key, x + w - px.textWidth(key), y, T.dim());
         for (var map : minigame.FishBook.maps().entrySet()) {
-            px.text(px.fit(gp.worldGuide.name(map.getKey()), w), x, at, T.dim());
+            px.text(px.fit(gp.worldGuide.name(map.getKey()), w - (at == y ? px.textWidth(key) + 6 : 0)), x, at, T.dim());
             int i = 0;
             for (var f : map.getValue()) {
                 int cx = x + i % 3 * cell, n = gp.games.record("fish", f.id());
@@ -180,15 +185,51 @@ final class PixelJournal {
             }
             at += 42;
         }
-        px.rect(x, at, w, 1, T.edgeLo());
-        at += 6;
-        int won = gp.games.record("dice", "won"), coins = gp.games.record("dice", "coins");
-        px.text("Dice", x, at, T.gold());
-        px.text(gp.games.record("dice", "played") == 0 ? "Not played yet." : won + " won, " + gp.games.record("dice", "best row") + " in a row, " + (coins > 0 ? "+" : "") + coins + " coins", x + 42, at, T.text());
-        var wishes = gp.games.wishes;
-        px.text("Wishes", x, at + 11, T.gold());
-        px.text(wishes.doneCount() + " came true, " + wishes.paintedCount() + " of " + wishes.people().size() + " painted", x + 42, at + 11, T.text());
-        px.textCentered("Your heaviest fish. Gold: you caught a trophy", x, y + h - 9, w, T.dim());
+    }
+
+    /** The prizes on their shelf, and the best of every game. */
+    private void gamesPage(GdxRenderer g2, int x, int y, int w, int h) {
+        String[] prizes = minigame.Games.PRIZES, from = { "Cups", "Dice", "Music", "Archery" };
+        int cell = w / prizes.length, board = y + 40;
+        px.rect(x, y, w, 40, T.button());
+        px.rect(x, board, w, 5, WOOD);
+        px.rect(x, board, w, 1, WOOD_HI);
+        px.rect(x, board + 5, w, 2, T.ink());
+        for (int i = 0; i < prizes.length; i++) {
+            Sprite s = ResourceCache.loadImageIfPresent("/res/minigames/" + prizes[i] + ".png");
+            int left = x + i * cell + (cell - 24) / 2;
+            boolean have = gp.games.hasPrize(prizes[i]);
+            if (have) px.rect(left + 3, board - 2, 18, 2, T.ink());
+            if (s != null && have) px.image(s, left, board - 25, 24, 24);
+            else if (s != null) g2.drawImageTinted(s, left * px.p, (board - 25) * px.p, 24 * px.p, 24 * px.p, UNSEEN, 1f);
+            px.textCentered(from[i], x + i * cell, board + 11, cell, have ? T.gold() : T.dim());
+        }
+        var g = gp.games;
+        String how = null;
+        for (int i = 0; i < prizes.length && how == null; i++) if (!g.hasPrize(prizes[i])) how = HOW[i];
+        px.textCentered(how == null ? "The shelf is full." : how, x, board + 24, w, T.text());
+        int at = board + 40;
+        px.rect(x, at - 5, w, 1, T.edgeLo());
+        int coins = g.record("cups", "coins");
+        at = line("Cups", g.record("cups", "played") == 0 ? NOT : g.record("cups", "found") + " found, " + g.record("cups", "best") + " in a row, " + (coins > 0 ? "+" : "") + coins + " coins", x, at);
+        coins = g.record("dice", "coins");
+        at = line("Dice", g.record("dice", "played") == 0 ? NOT : g.record("dice", "won") + " won, " + g.record("dice", "best row") + " in a row, " + (coins > 0 ? "+" : "") + coins + " coins", x, at);
+        int tunes = 0;
+        for (String key : gp.shopStock.keySet()) if (key.startsWith("game:music#best ") && gp.shopStock.get(key) >= 70) tunes++;
+        at = line("Music", g.record("music", "played") == 0 ? NOT : tunes + (tunes == 1 ? " tune" : " tunes") + " played well, " + g.record("music", "row") + " in a row", x, at);
+        at = line("Archery", g.record("archery", "played") == 0 ? NOT : "best: " + g.record("archery", "best") + " of " + minigame.Range.MOST + " points", x, at);
+        at = line("Forge", g.record("forge", "played") == 0 ? NOT : g.record("forge", "fine") + " fine, " + g.record("forge", "perfect") + " perfect blows", x, at);
+        line("Wishes", g.wishes.doneCount() + " came true, " + g.wishes.paintedCount() + " of " + g.wishes.people().size() + " painted", x, at);
+    }
+
+    private static final String NOT = "Not tried yet.";
+    private static final String[] HOW = { "Find the coin four times in one game.", "Win three rounds of dice in a row.", "Play the first three tunes at 90%.", "Get 40 points with the bow." };
+    private static final Color WOOD = new Color(122, 76, 48), WOOD_HI = new Color(170, 112, 68), UNSEEN = new Color(62, 44, 42);
+
+    private int line(String name, String what, int x, int at) {
+        px.text(name, x, at, T.gold());
+        px.text(what, x + 46, at, T.text());
+        return at + 12;
     }
 
     private static final Color TEAR = new Color(58, 42, 40), CANVAS = new Color(104, 82, 70);

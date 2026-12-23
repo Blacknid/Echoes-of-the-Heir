@@ -1017,7 +1017,7 @@ final class EditorPanel {
                 yield t == null ? null : t.image;
             }
             case "NPC_Generic", "Monster", "Chest", "Item", "Door", "Board" -> portrait(it);
-            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
+            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
             case "IT_GrassPatch" -> IT_GrassPatch.spriteFor(it.value());
             case "IT_Grass" -> Plants.icon("blades");
             default -> ResourceCache.loadImageIfPresent(Breakable.KINDS.get(it.value()).spritePath());

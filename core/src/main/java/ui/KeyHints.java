@@ -51,6 +51,7 @@ public final class KeyHints {
         if (!h.until.isBlank() && gp.eHandler.isMarked(h.until)) return false;
         if (gp.eHandler.isMarked(h.id) || !gp.eHandler.isMarked(h.after)) return false;
         if (h.action.equals("dash") && !gp.player.dashUnlocked) return false;
+        if (h.action.equals("shoot") && !gp.player.bow.isOwned()) return false;
         if (needsWeapon(h.action) && gp.player.currentWeapon == null) return false;
         return Math.hypot(h.x - gp.player.getCenterX(), h.y - gp.player.getCenterY()) < h.range * gp.tileSize;
     }
@@ -144,6 +145,7 @@ public final class KeyHints {
             case "attack", "lever", "charge" -> hit;
             case "dash" -> List.of(key(InputBindings.DASH));
             case "cut" -> List.of(key(InputBindings.DASH), "+", key(InputBindings.ATTACK));
+            case "shoot" -> List.of(key(InputBindings.SHOOT));
             case "journal" -> List.of(key(InputBindings.JOURNAL));
             default -> List.of();
         };

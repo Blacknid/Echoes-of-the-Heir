@@ -42,7 +42,7 @@ public class Sound {
         return pitch;
     }
 
-    private final String[] soundPath = new String[90];
+    private final String[] soundPath = new String[95];
     private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[soundPath.length];
 
     private Music currentMusic;     // active streamed track (if the current slot is a music slot)
@@ -118,6 +118,11 @@ public class Sound {
         for (int i = 0; i < 12; i++) soundPath[SFX.RUSTLE_GRASS + i] = "res/sound/plants/" + plants[i / 3] + (i % 3 + 1) + ".wav";
         soundPath[SFX.RUSTLE_DASH] = "res/sound/plants/dash.wav";
         for (int i = 0; i < 3; i++) soundPath[SFX.HIT_PLANT + i] = "res/sound/plants/hit" + (i + 1) + ".wav";
+        soundPath[SFX.FLUTE] = "res/sound/music/flute.wav";
+        soundPath[SFX.FLUTE_LONG] = "res/sound/music/flute_long.wav";
+        soundPath[SFX.LUTE] = "res/sound/music/lute.wav";
+        soundPath[SFX.BRUSH] = "res/sound/brush.wav";
+        soundPath[SFX.SQUEAK] = "res/sound/music/squeak.wav";
         checkVolume();
     }
 
@@ -206,6 +211,22 @@ public class Sound {
         sound.play(loud, Math.max(0.5f, Math.min(2f, pitch * (0.95f + (float) Math.random() * 0.1f))), side);
     }
 
+    /** A note: exactly this pitch, and several at the same moment. gain 0 only gets the sound ready. */
+    public void playNote(int slot, float gain, float pitch) {
+        if (Gdx.audio == null) return;
+        com.badlogic.gdx.audio.Sound sound = effect(slot);
+        float loud = Math.min(1f, linearVolume() * gain);
+        if (sound != null && loud > 0f) sound.play(loud, Math.max(0.5f, Math.min(2f, pitch)), 0f);
+    }
+
+    /** 1: as loud as the settings say, 0: silent, while something else plays. */
+    private float hush = 1f;
+    public void hush(float to) {
+        if (hush == to) return;
+        hush = to;
+        checkVolume();
+    }
+
     private final long[] ambience = new long[soundPath.length]; // what is going round, 0 = nothing
     private final float[] ambienceGain = new float[soundPath.length], ambiencePitch = new float[soundPath.length];
 
@@ -284,15 +305,15 @@ public class Sound {
 
     /** Map the 0..5 volumeScale to a 0..1 linear gain (mirrors the old dB curve, perceptually). */
     public void checkVolume() {
-        volume = switch (volumeScale) {
+        volume = (volumeScale < 0 || volumeScale > 5) ? 0 : switch (volumeScale) {
             case 0 -> 0f;
             case 1 -> 0.15f;
             case 2 -> 0.30f;
             case 3 -> 0.55f;
             case 4 -> 0.80f;
             case 5 -> 1f;
-            default -> volume;
-        };
+            default -> 1f;
+        } * hush;
         // Guarded like the rest of the streamed-track calls (see stop()): this one runs via
         // linearVolume() on the render path, so an unguarded throw here is the most frequent
         // chance of all to take down the GL thread.

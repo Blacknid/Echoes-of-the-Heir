@@ -333,7 +333,14 @@ final class WishBoard extends MiniGame {
     // ── What is wished for ───────────────────────────────────────────────────
 
     private void picture(Wish w, int x, int y, int size) {
-        if (w.kind().equals("win")) { dice(x, y, size); return; }
+        if (w.kind().equals("win")) {
+            Sprite cup = w.what().equals(Cups.ID) ? Forging.picture("minigames/cup") : null;
+            if (cup != null) px.image(cup, x + (size - 24) / 2, y + (size - 28) / 2, 24, 28);
+            else if (w.what().equals(Music.ID)) px.image(Forging.picture("minigames/little_flute"), x + (size - 24) / 2, y + (size - 24) / 2, 24, 24);
+            else if (w.what().equals(Range.ID)) px.image(Forging.picture("minigames/target_far"), x + (size - 26) / 2, y + (size - 28) / 2, 26, 28);
+            else dice(x, y, size);
+            return;
+        }
         Sprite s = pictures.computeIfAbsent(w.id(), id -> trimmed(find(w)));
         if (s == null) return;
         float k = Math.min(size / (float) s.getWidth(), size / (float) s.getHeight());

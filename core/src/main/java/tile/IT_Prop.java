@@ -565,6 +565,20 @@ public class IT_Prop extends interactiveTile {
         return false;
     }
 
+    private int birdsGone = -10000;
+
+    /** An arrow stays in it: leaves come down, a fruit, or birds fly up. */
+    public void shotAt() {
+        gp.weather.shakeLeaves(this, 5 + (int) (Math.random() * 4));
+        gp.playSE(audio.SFX.HIT_PLANT, 0.5f, 0.9f);
+        onAttackHit(gp.player);
+        boolean dark = gp.eManager != null && gp.eManager.dayState >= 2;
+        if (dark || gp.ticks() - birdsGone < 60 * 60 || Math.random() > 0.35) return;
+        birdsGone = gp.ticks();
+        int size = gp.tileSize * variant.sizeInTiles();
+        entity.Bird.flyUp(gp, worldX + gp.tileSize / 2, worldY + gp.tileSize, size * 3 / 5);
+    }
+
     /** Fruit-variant trees pop a fruit loose on each hit, up to a per-tree cap, without being
  * destroyed (destructible stays false, see class doc for why props never break). Reuses
      *  interactiveTile's invincible/invincibleCounter as a simple per-swing cooldown. */

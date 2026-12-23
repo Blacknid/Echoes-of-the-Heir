@@ -144,9 +144,11 @@ public final class LiveReload {
         if (path.startsWith("/res/ui/")) gp.cursor.forget();
         // These sheets are trimmed into copies when someone is made.
         String p = path.toLowerCase();
-        if (p.contains("/npc/") || p.contains("/monster/")) {
+        if (p.contains("/npc/") || p.contains("/monster/") || p.contains("/bosses/")) {
             groups.add("NPCs");
             groups.add("Monsters");
+            data.MonsterSheet.forget();
+            for (Entity e : gp.monster) if (e != null) e.refreshLook(); // a boss stays as it is, only its pictures are new
         }
         return true;
     }

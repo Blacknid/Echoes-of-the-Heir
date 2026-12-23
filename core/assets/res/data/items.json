@@ -368,5 +368,14 @@
     "description": "Stand at the shore and throw.\nEvery water has its own fish.",
     "sprite": "/res/fish/fishing_rod",
     "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
+  },
+  {
+    "id": "bow",
+    "name": "Hunting Bow",
+    "type": "quest",
+    "stackable": false,
+    "description": "Hold F to pull, let go to shoot.\nLet go when the tip blinks.",
+    "sprite": "/res/weapons/bow",
+    "solidArea": { "x": 18, "y": 18, "w": 28, "h": 28 }
   }
 ]

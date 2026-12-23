@@ -292,17 +292,44 @@ public class MapManager {
     /**
      * Begin a smooth fade-to-black → map load → fade-from-black transition.
      */
-    public void startTransition(String mapId, int spawnCol, int spawnRow) {
+    public void startTransition(String mapId, int spawnCol, int spawnRow) { startTransition(mapId, spawnCol, spawnRow, null); }
+
+    /** Is there such a map? */
+    public boolean knows(String map) { return mapRegistry.containsKey(map) || map.startsWith("/"); }
+
+    private boolean byAnExit; // then somebody who has nowhere to arrive at stands before the way back
+
+    /** @param by the exit that is taken, or null */
+    public void startTransition(String mapId, int spawnCol, int spawnRow, WorldGuide.Exit by) {
         if (gp.mapEditor.blockIfUnsaved()) return; // leaving would drop unsaved map edits
         nextMapId = mapId;
         nextCol = spawnCol;
         nextRow = spawnRow;
-        gp.ui.transitionAlpha = 0f;
-        gp.ui.subState = 0;
-        gp.gameState = GamePanel.transitionState;
+        byAnExit = by != null;
+        gp.passage.begin(mapId, by);
     }
 
-    /** Called by UI.drawTransition() at peak darkness. */
+    /** Before the way back to that map, or null. */
+    private int[] beforeTheWayTo(String map) {
+        WorldGuide.Exit back = gp.worldGuide.wayTo(map);
+        if (back == null) return null;
+        int ts = gp.tileSize, best = -1;
+        int[] found = null;
+        gfx.geom.Rect a = gp.player.solidArea, box = back.box();
+        for (int d = 0; d < 4; d++) {                              // the side with the most room
+            int dx = Passage.dx(d), dy = Passage.dy(d);
+            int x = back.x() + dx * (box.width / 2 + ts) - ts / 2, y = back.y() + dy * (box.height / 2 + ts) - ts / 2;
+            int col = Math.round(x / (float) ts), row = Math.round(y / (float) ts), room = 0;
+            while (room < 5 && gp.cChecker.isFree(new gfx.geom.Rect((col + dx * room) * ts + a.x, (row + dy * room) * ts + a.y, a.width, a.height))
+                    && !gp.eHandler.isInWaterZone((col + dx * room) * ts + a.x, (row + dy * room) * ts + a.y, a.width, a.height)) room++;
+            if (room <= best) continue;
+            best = room;
+            found = new int[] { col, row };
+        }
+        return best > 0 ? found : null;
+    }
+
+    /** The map asked for last, when all is covered. */
     public void changeMap() {
         changeMap(nextMapId, nextCol, nextRow);
     }
@@ -386,10 +413,20 @@ public class MapManager {
                 spawnRow = sp[1];
                 System.out.println("MapManager: Resolved spawnId '" + nextSpawnId + "' -> (" + spawnCol + "," + spawnRow + ")");
             } else {
-                System.out.println("MapManager: SpawnId '" + nextSpawnId + "' not found, using col/row fallback");
+                System.out.println("MapManager: SpawnId '" + nextSpawnId + "' not found on " + currentMapId);
+                if (byAnExit) spawnCol = spawnRow = -1;
             }
             nextSpawnId = "";
         }
+
+        if (byAnExit && (spawnCol < 0 || spawnRow < 0)) {
+            int[] at = beforeTheWayTo(previousMapId);
+            if (at != null) {
+                spawnCol = at[0];
+                spawnRow = at[1];
+            }
+        }
+        byAnExit = false;
 
         // -1 means "use map default spawn" (set by SpawnPoint objects during loadEventsFromTMX)
         if (spawnCol < 0 || spawnRow < 0) {
@@ -672,7 +709,9 @@ public class MapManager {
     }
 
     public void resetGame(boolean restart) {
+        gp.passage.finish(); // else it would put the Heir back where the old map had them
         gp.deathSoundPlayed = false;
+        gp.player.bow.collect();
         if (!restart) gp.player.thrown.bringBack();
 
         if (restart) {

@@ -30,13 +30,13 @@ import util.ResourceCache;
 public class WorldGuide {
 
     /** A way out of the current map. x and y are its middle, in world pixels. */
-    public record Exit(String map, int x, int y) { }
+    public record Exit(String map, int x, int y, gfx.geom.Rect box, String looks, boolean open, boolean door, int faces) { }
 
     /** Where a quest wants the player to go, on the current map. */
     public record Goal(int x, int y, String quest, String step) { }
 
     private static final class Place {
-        String name;
+        String name, ambience, particles, weather, music;
         final Set<String> exits = new LinkedHashSet<>(), people = new HashSet<>(), items = new HashSet<>(), enemies = new HashSet<>(), signals = new HashSet<>();
     }
 
@@ -69,10 +69,22 @@ public class WorldGuide {
         List<Exit> out = new ArrayList<>(gp.eHandler.exits());
         for (Entity e : gp.obj) {
             if (e instanceof OBJ_Door d && d.portal && d.location != null && !d.location.matches("\\d+,\\d+"))
-                out.add(new Exit(d.location, d.worldX + d.solidArea.x + d.solidArea.width / 2, d.worldY + d.solidArea.y + d.solidArea.height / 2));
+                out.add(exitOf(d));
         }
         return out;
     }
+
+    public Exit exitOf(OBJ_Door d) {
+        gfx.geom.Rect box = new gfx.geom.Rect(d.worldX + d.solidArea.x, d.worldY + d.solidArea.y, d.solidArea.width, d.solidArea.height);
+        return new Exit(d.location, box.x + box.width / 2, box.y + box.height / 2, box, d.looks, !d.requiresKey || gp.player.hasKey > 0, true, d.spawnDirection);
+    }
+
+    /** The map properties of the same names, or null. */
+    public String ambience(String map) { return place(map).ambience; }
+    public String particles(String map) { return place(map).particles; }
+    public boolean isIndoors(String map) { return "INDOORS".equalsIgnoreCase(place(map).weather); }
+    /** The number of its song, or -1 if the one before goes on. */
+    public int song(String map) { return MapObjectLoader.song(place(map).music); }
 
     /** The exit to take to reach a map the shortest way, or null if there is none. */
     public Exit wayTo(String map) { return wayToNearest(map::equalsIgnoreCase); }
@@ -245,7 +257,12 @@ public class WorldGuide {
 
     private static Place read(Document doc) {
         Place p = new Place();
-        p.name = property(doc.getDocumentElement(), "mapName");
+        Element top = doc.getDocumentElement();
+        p.name = property(top, "mapName");
+        p.ambience = property(top, "ambience");
+        p.particles = property(top, "particles");
+        p.weather = property(top, "weather");
+        p.music = property(top, "music");
         NodeList objects = doc.getElementsByTagName("object");
         for (int i = 0; i < objects.getLength(); i++) {
             Element o = (Element) objects.item(i);

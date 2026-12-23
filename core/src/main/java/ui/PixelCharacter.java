@@ -92,5 +92,6 @@ final class PixelCharacter {
     private void equipped(Entity item, int x, int y) {
         px.box(x, y, 20, 20, T.button(), T.edgeLo());
         if (item != null && item.down1 != null) px.image(item.down1, x + 2, y + 2, 16, 16);
+        px.fine(item, x + 2, y + 2);
     }
 }

@@ -1,5 +1,9 @@
 package entity;
 
+import data.MonsterMoves;
+import data.MonsterSheet;
+import data.MonsterSheet.Act;
+import data.MonsterSheet.Move;
 import gfx.Color;
 import gfx.GdxRenderer;
 import gfx.Sprite;
@@ -9,9 +13,8 @@ import audio.SFX;
 import main.GamePanel;
 
 /**
- * The Withered Tree, a 3-phase Ent boss with melee, stomp, and root attacks.
- * Uses 128×128 sprites rendered at 6× tileSize.
- * Phase 1 = Ent1 (Guardian), Phase 2 = Ent2 (Wrath), Phase 3 = Ent3 (Blight).
+ * The Withered Tree, a dead tree that grew around a throne, with the hollow king inside. It sleeps until
+ * somebody comes near. Three phases with a sheet each: the Guardian, Wrath, the Blight.
  *
  * Attack repertoire:
  *   - Melee Swing: close-range branch strike
@@ -26,13 +29,18 @@ public class BOSS_WitheredTree extends Entity {
     private static final float PHASE_2_THRESHOLD = 0.66f;
     private static final float PHASE_3_THRESHOLD = 0.33f;
 
-    // Sprite storage per phase: [phase][direction][frame]
-    private final Sprite[][][] phaseWalkFrames  = new Sprite[3][][];
-    private final Sprite[][][] phaseIdleFrames  = new Sprite[3][][];
-    private final Sprite[][][] phaseAttackFrames = new Sprite[3][][];
-    private final Sprite[][][] phaseHurtFrames  = new Sprite[3][][];
-    private final Sprite[][][] phaseDeathFrames = new Sprite[3][][];
-    private final Sprite[][][] phaseSwingFrames = new Sprite[3][][];
+    private static final String SHEET = "/res/bosses/Withered_Tree_"; // and 1, 2 or 3
+    private static final float SCALE = 4f;                            // tiles, as wide as a frame of 128 pixels
+    /** What only the tree does, in the order of its sheets. The first one ends after the stomp, the second after the roots. */
+    private static final int LEAVES = 0, STOMP = 1, ROOTS = 2, WHIRL = 3, THORNS = 4;
+    private static final Move SIDES = new Move(8, 4), AROUND = new Move(8, 1);
+    private static final Move[][] MOVES = {{SIDES, AROUND}, {SIDES, AROUND, AROUND}, {SIDES, AROUND, AROUND, AROUND, AROUND}};
+    private static final int LOWER = 22;                              // its roots reach over the box it stands in
+
+    private final MonsterSheet[] forms = new MonsterSheet[3];
+    private MonsterSheet look;                                        // while it changes still the old one
+    private MonsterMoves moves;                                       // standing and walking
+    private int fullLight;
 
     private int currentPhase = 0;
 
@@ -44,7 +52,7 @@ public class BOSS_WitheredTree extends Entity {
     private static final int ATK_TRIPLE_BOLT = 5;
     private static final int ATK_THORN_RING  = 6;
 
-    private Sprite[][] leafBoltFrames; // [direction][frame]
+    private Sprite[][] leafPictures, thornPictures;
     private static final int LEAF_BOLT_SPEED = 4;
     private static final int LEAF_BOLT_LIFE  = 120; // frames before disappearing
     private static final int LEAF_BOLT_RANGE = 260; // can fire from this far
@@ -53,10 +61,8 @@ public class BOSS_WitheredTree extends Entity {
     private static final int LEAF_BOLT_COOLDOWN = 40;
 
     private boolean bossAttacking = false;
-    private int attackFrameCounter = 0;
-    private int attackFrameIndex = 0;
+    private int attackTick = 0;
     private int attackCooldown = 0;
-    private static final int ATTACK_HIT_FRAME = 3;
     private boolean attackHitApplied = false;
     private int consecutiveMelees = 0; // track melee count for combo variety
 
@@ -87,6 +93,7 @@ public class BOSS_WitheredTree extends Entity {
     private static final int WHIRLWIND_HIT_INTERVAL = 15;
     private static final int WHIRLWIND_WINDUP = 26; // it spins up before it can hurt
     private float whirlwindAngle = 0;
+    private float spin = 0;                        // pictures of the whirl it has gone through
 
     private boolean thornRingActive = false;
     private int thornRingTimer = 0;
@@ -107,18 +114,11 @@ public class BOSS_WitheredTree extends Entity {
     private int hurtTimer = 0;
     private static final int HURT_DURATION = 20;
 
-    private int idleFrameCounter = 0;
-    private int idleFrameIndex = 0;
     private boolean isMoving = false;
-
-    // Boss-specific sprite frame size (raw pixel size on the spritesheet)
-    private static final int SPRITE_SIZE = 128;
-    // Boss render scale: 6× the player tile size
-    private static final int BOSS_SCALE = 6;
 
     private static final int[]   ATTACK_COOLDOWNS = {90, 60, 28};
     private int baseAttack = 4, baseDefense = 1; // one more in each later phase; monsters.json: attack, defense
-    private static final int[]   SWING_FRAME_TICKS = {9, 8, 7}; // the branch lands on the fourth picture
+    private static final int[]   SWING_LANDS = {27, 24, 21}, SWING_TICKS = {63, 56, 49};
     private static final int     WARNING = 11;   // a red glint this long before something lands
     private static final int     ROOT_REACH = 40;
     private static final int[]   PHASE_SPEED      = {1, 2, 3};
@@ -172,8 +172,6 @@ public class BOSS_WitheredTree extends Entity {
         exp = 4;
         defaultSpeed = 1;
         speed = defaultSpeed;
-        walkFrameCount = 6;
-        animationFrameInterval = 8;
         aggroRange = 8 * gp.tileSize;
         invincibleDuration = 15;
 
@@ -193,46 +191,36 @@ public class BOSS_WitheredTree extends Entity {
         attackArea.width  = gp.tileSize * 5 / 4; // 80 at 64px tile
         attackArea.height = gp.tileSize * 5 / 4; // 80 at 64px tile
 
-        loadAllPhaseSprites();
+        refreshLook();
         applyPhase(0);
     }
 
-
-    private void loadAllPhaseSprites() {
-        String[] prefixes = {"Ent1", "Ent2", "Ent3"};
-        for (int p = 0; p < 3; p++) {
-//            String pre  = prefixes[p];    nu avem neaparat nevoie de asa ceva, dar nu sterg pentru a intelege mai bine
-            String base = "/res/bosses/" + prefixes[p];
-            // Sheet rows: DOWN(0), RIGHT(1), LEFT(2), UP(3)
-            // Game dirs:  DOWN(0), LEFT(1),  RIGHT(2), UP(3)
-            // Swap rows 1 & 2 so sprites match direction constants
-            phaseWalkFrames[p]   = swapLeftRight(loadSpriteMatrix(base + "/With_shadow/" + prefixes[p] + "_Walk_with_shadow",   SPRITE_SIZE, SPRITE_SIZE));
-            phaseIdleFrames[p]   = swapLeftRight(loadSpriteMatrix(base + "/With_shadow/" + prefixes[p] + "_Idle_with_shadow",   SPRITE_SIZE, SPRITE_SIZE));
-            phaseAttackFrames[p] = swapLeftRight(loadSpriteMatrix(base + "/With_shadow/" + prefixes[p] + "_Attack_with_shadow", SPRITE_SIZE, SPRITE_SIZE));
-            phaseHurtFrames[p]   = swapLeftRight(loadSpriteMatrix(base + "/With_shadow/" + prefixes[p] + "_Hurt_with_shadow",   SPRITE_SIZE, SPRITE_SIZE));
-            phaseDeathFrames[p]  = swapLeftRight(loadSpriteMatrix(base + "/With_shadow/" + prefixes[p] + "_Death_with_shadow",  SPRITE_SIZE, SPRITE_SIZE));
-           // phaseSwingFrames[p]  = swapLeftRight(loadSpriteMatrix(base + "/Parts/" + prefixes[p] + "_Attack_swing", SPRITE_SIZE, SPRITE_SIZE));
-        }
-
-        // Load leaf projectile frames from Ent2's leaves spritesheet
-        Sprite[][] leafSheet = swapLeftRight(loadSpriteMatrix("/res/bosses/Ent2/Parts/Ent2_Attack_leaves", SPRITE_SIZE, SPRITE_SIZE));
-        // leafSheet is [4 directions][7 frames]; pick a single visible frame per direction for the projectile
-        leafBoltFrames = new Sprite[4][2];
-        for (int d = 0; d < 4 && d < leafSheet.length; d++) {
-            leafBoltFrames[d][0] = leafSheet[d][3]; // mid-animation frame
-            leafBoltFrames[d][1] = leafSheet[d][4]; // alternate for animation
-        }
+    /** Also when the files have changed. */
+    @Override
+    public void refreshLook() {
+        for (int f = 0; f < forms.length; f++) forms[f] = MonsterSheet.boss(SHEET + (f + 1), gp.tileSize, SCALE, MOVES[f]);
+        leafPictures = shots("/res/projectiles/Leaf_Blade", 4);
+        thornPictures = shots("/res/projectiles/Thorn", 8);
+        if (moves == null) moves = new MonsterMoves(gp, this, forms[0], 46, 0, false, () -> currentPhase > 0 && !isPlayerInRange(aggroRange));
+        wear(phaseTransitioning ? shownForm : currentPhase);
     }
 
-    /** Swap rows 1 (LEFT) and 2 (RIGHT) to match game direction constants. */
-    private static Sprite[][] swapLeftRight(Sprite[][] matrix) {
-        if (matrix.length >= 3) {
-            Sprite[] tmp = matrix[1];
-            matrix[1] = matrix[2];
-            matrix[2] = tmp;
-        }
-        return matrix;
+    private Sprite[][] shots(String path, int rows) {
+        Sprite[][] own = object.OBJ_Shot.pictures(path, rows);
+        return own != null ? own : new object.OBJ_Arrow(gp).walkFrames;
     }
+
+    private int shownForm;
+
+    private void wear(int form) {
+        shownForm = form;
+        look = forms[form];
+        spriteScale = look.scale;
+        moves.wears(look);
+    }
+
+    /** It sleeps until somebody comes near or hurts it. */
+    private boolean sleeps() { return !introPlayed && life >= maxLife && !isPlayerInRange(aggroRange); }
 
     /** From monsters.json: how hard it hits and how tough it is in its first phase. */
     public void setBase(int attack, int defense) {
@@ -240,15 +228,15 @@ public class BOSS_WitheredTree extends Entity {
         baseDefense = defense;
         this.attack = attack + currentPhase;
         this.defense = defense + currentPhase;
+        fullLight = lightRadius;
+        lightRadius = Math.min(2, fullLight);
     }
 
     private int walkSpeed() { return PHASE_SPEED[currentPhase] + (enraged ? 1 : 0); }
 
     private void applyPhase(int phase) {
         currentPhase = phase;
-        walkFrames   = phaseWalkFrames[phase];
-        idleFrames   = phaseIdleFrames[phase];
-        attackFrames = phaseAttackFrames[phase];
+        if (!phaseTransitioning) wear(phase);
         speed        = walkSpeed();
         defaultSpeed = speed;
         defense      = baseDefense + phase;
@@ -272,7 +260,6 @@ public class BOSS_WitheredTree extends Entity {
         rootBarrageActive = false;
         whirlwindActive = false;
         thornRingActive = false;
-        attackFrameCounter = 0;
         speed = 0;
         invincible = true; // brief invulnerability during transition
         invincibleCounter = 0;
@@ -322,6 +309,7 @@ public class BOSS_WitheredTree extends Entity {
 
         if (phaseTransitionTimer <= 0) {
             phaseTransitioning = false;
+            wear(currentPhase);
             invincible = false;
             invincibleCounter = 0;
             invincibleDuration = 15;
@@ -333,9 +321,7 @@ public class BOSS_WitheredTree extends Entity {
         applyPhase(newPhase);
         crowdControlTimer = 30;
         bossAttacking = false;
-        attackFrameCounter = 0;
     }
-
 
     private int chooseAttack(double dist) {
         // Phase 3: can use all attacks including whirlwind + leaf bolt + thorn ring
@@ -410,9 +396,11 @@ public class BOSS_WitheredTree extends Entity {
         if (bossAttacking || stompActive || rootBarrageActive || whirlwindActive || thornRingActive) return;
 
         // Boss intro: first time player enters range, dramatic pause
-        if (!introPlayed && isPlayerInRange(aggroRange)) {
+        if (sleeps()) return;
+        if (!introPlayed) {
             introPlayed = true;
             introTimer = INTRO_DURATION;
+            lightRadius = fullLight;
             hpBarOn = true;
             phaseNameTimer = 80;
             gp.screenShake.shakeLight();
@@ -486,8 +474,7 @@ public class BOSS_WitheredTree extends Entity {
     private void startAttack() {
         volley = 0;
         bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
+        attackTick = 0;
         attackHitApplied = false;
         speed = 0;
         isMoving = false;
@@ -497,6 +484,11 @@ public class BOSS_WitheredTree extends Entity {
 
     @Override
     public void update() {
+        if (sleeps()) {
+            tickInvincibleAndFlash();
+            return;
+        }
+
         // Phase transition drama
         if (phaseTransitioning) {
             updatePhaseTransition();
@@ -609,31 +601,12 @@ public class BOSS_WitheredTree extends Entity {
             }
             isMoving = (worldX != prevX || worldY != prevY);
 
-            if (isMoving) {
-                spriteCounter++;
-                if (spriteCounter > animationFrameInterval) {
-                    spriteNum++;
-                    if (spriteNum > walkFrameCount) spriteNum = 1;
-                    spriteCounter = 0;
-                }
-                // Walking leaf particles
-                if (rng.nextInt(8) == 0) {
-                    Particle p = gp.particlePool.get();
-                    p.setWithPosition(this, this, LEAF_PARTICLE, 3, 1, 15,
-                            rng.nextInt(3) - 1, -1, Particle.STYLE_DEFAULT);
-                    gp.particleList.add(p);
-                }
-            } else {
-                idleFrameCounter++;
-                if (idleFrameCounter > 12) {
-                    idleFrameIndex++;
-                    if (idleFrames != null && direction >= 0 && direction < idleFrames.length
-                            && idleFrames[direction] != null
-                            && idleFrameIndex >= idleFrames[direction].length) {
-                        idleFrameIndex = 0;
-                    }
-                    idleFrameCounter = 0;
-                }
+            // Walking leaf particles
+            if (isMoving && rng.nextInt(8) == 0) {
+                Particle p = gp.particlePool.get();
+                p.setWithPosition(this, this, LEAF_PARTICLE, 3, 1, 15,
+                        rng.nextInt(3) - 1, -1, Particle.STYLE_DEFAULT);
+                gp.particleList.add(p);
             }
         }
 
@@ -649,36 +622,30 @@ public class BOSS_WitheredTree extends Entity {
             }
         }
         if (hitFlashCounter > 0) hitFlashCounter--;
+        moves.tick(bossAttacking || phaseTransitioning || introTimer > 0);
     }
 
+    @Override
+    public void stepRemoteInterp() {
+        super.stepRemoteInterp();
+        moves.tick(false);
+    }
 
     private void updateAttack() {
-        attackFrameCounter++;
-        int framesPerSprite = SWING_FRAME_TICKS[currentPhase];
-        if (attackFrameCounter == ATTACK_HIT_FRAME * framesPerSprite - WARNING) gp.player.warnOf(this);
-        int newIndex = attackFrameCounter / framesPerSprite;
-        int maxFrames = safeLen(phaseAttackFrames[currentPhase], direction, 7);
+        attackTick++;
+        if (attackTick == SWING_LANDS[currentPhase] - WARNING) gp.player.warnOf(this);
 
-        if (newIndex >= maxFrames) {
+        if (attackTick >= SWING_TICKS[currentPhase]) {
             bossAttacking = false;
             speed = walkSpeed();
             attackCooldown = ATTACK_COOLDOWNS[currentPhase];
             return;
         }
-        attackFrameIndex = newIndex;
-
-        if (attackFrameIndex == ATTACK_HIT_FRAME && !attackHitApplied) {
+        if (attackTick == SWING_LANDS[currentPhase]) {
             attackHitApplied = true;
-            spawnSwingParticle();
             if (volley > 0) throwLeaves();
             else if (playerWithin(ATTACK_RANGE)) strike(0);
         }
-    }
-
-    private void spawnSwingParticle() {
-        BossSwingEffect swing = new BossSwingEffect(
-                gp, this, phaseSwingFrames[currentPhase], direction, attackFrameIndex);
-        gp.particleList.add(swing);
     }
 
     // ── Hurting the player ───────────────────────────────────────────────────
@@ -723,7 +690,7 @@ public class BOSS_WitheredTree extends Entity {
             return next <= ticks && playerWithin(WHIRLWIND_REACH);
         }
         return bossAttacking && !thornRingActive && volley == 0 && !attackHitApplied
-                && ATTACK_HIT_FRAME * SWING_FRAME_TICKS[currentPhase] - attackFrameCounter <= ticks && playerWithin(ATTACK_RANGE);
+                && SWING_LANDS[currentPhase] - attackTick <= ticks && playerWithin(ATTACK_RANGE);
     }
 
     private float ringAt(int tick) { return stompRingMaxRadius * Math.min(1f, tick / (float) STOMP_EXPAND_FRAMES); }
@@ -753,10 +720,7 @@ public class BOSS_WitheredTree extends Entity {
         stompRingRadius = 0;
         speed = 0;
         isMoving = false;
-        bossAttacking = true; // use attack animation
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
-        attackHitApplied = false;
+        bossAttacking = true;
     }
 
     private void updateStomp() {
@@ -768,9 +732,6 @@ public class BOSS_WitheredTree extends Entity {
             if (stompTelegraphTimer % 6 == 0) {
                 gp.screenShake.shake(1.5f, 4);
             }
-            // Update attack animation during telegraph
-            attackFrameCounter++;
-            attackFrameIndex = Math.min(attackFrameCounter / 14, ATTACK_HIT_FRAME - 1);
             return;
         }
 
@@ -782,8 +743,6 @@ public class BOSS_WitheredTree extends Entity {
             gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 6);
             gp.triggerHitstop(5);
             gp.playSE(SFX.HIT_HEAVY, 1.6f, 0.6f);
-            attackFrameIndex = ATTACK_HIT_FRAME;
-            spawnSwingParticle();
 
             // Ground debris particles
             for (int i = 0; i < 20; i++) {
@@ -821,9 +780,6 @@ public class BOSS_WitheredTree extends Entity {
         speed = 0;
         isMoving = false;
         bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
-        attackHitApplied = false;
 
         // Pre-calculate root target positions leading toward the player
         int bx = getCenterX();
@@ -843,11 +799,6 @@ public class BOSS_WitheredTree extends Entity {
 
     private void updateRootBarrage() {
         rootBarrageTimer++;
-
-        // Update attack animation
-        attackFrameCounter++;
-        attackFrameIndex = Math.min(attackFrameCounter / 8,
-                safeLen(phaseAttackFrames[currentPhase], direction, 7) - 1);
 
         // Spawn roots at intervals
         if (rootBarrageWave < ROOT_WAVE_COUNT
@@ -896,11 +847,10 @@ public class BOSS_WitheredTree extends Entity {
         whirlwindActive = true;
         whirlwindTimer = -WHIRLWIND_WINDUP;
         whirlwindAngle = 0;
+        spin = 0;
         speed = walkSpeed() + 1; // faster during whirlwind
         isMoving = true;
         bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
 
         gp.playSE(SFX.WEAPON_SWING);
         gp.screenShake.shakeLight();
@@ -911,10 +861,7 @@ public class BOSS_WitheredTree extends Entity {
         if (whirlwindTimer == WHIRLWIND_HIT_INTERVAL - WARNING) gp.player.warnOf(this);
         whirlwindAngle += 0.3f;
 
-        // Rapidly cycle through attack frames for spinning effect
-        attackFrameCounter++;
-        int totalFrames = safeLen(phaseAttackFrames[currentPhase], direction, 7);
-        attackFrameIndex = (attackFrameCounter / 3) % totalFrames;
+        spin += Math.min(0.5f, 0.12f + 0.38f * (whirlwindTimer + WHIRLWIND_WINDUP) / WHIRLWIND_WINDUP); // faster and faster
 
         // Chase the player while spinning
         if (whirlwindTimer > 0) {
@@ -922,15 +869,12 @@ public class BOSS_WitheredTree extends Entity {
             checkCollision();
         }
 
-        // Cycle directions for visual spinning
+        // It looks everywhere, so that it can go everywhere
         direction = Math.floorMod(whirlwindTimer / (whirlwindTimer < 0 ? 7 : 4), 4);
 
         // Periodic damage pulses
         if (whirlwindTimer > 0 && whirlwindTimer % WHIRLWIND_HIT_INTERVAL == 0) {
             if (playerWithin(WHIRLWIND_REACH)) strike(0);
-
-            // Swing trail particles
-            spawnSwingParticle();
         }
 
         // Whirlwind trail particles each frame
@@ -962,9 +906,6 @@ public class BOSS_WitheredTree extends Entity {
         speed = 0;
         isMoving = false;
         bossAttacking = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
-        attackHitApplied = false;
 
         gp.playSE(SFX.WEAPON_SWING);
         gp.screenShake.shakeLight();
@@ -973,11 +914,6 @@ public class BOSS_WitheredTree extends Entity {
     private void updateThornRing() {
         thornRingTimer++;
         if (thornRingTimer == THORN_RING_WINDUP - WARNING) gp.player.warnOf(this);
-
-        // Update attack animation during windup
-        attackFrameCounter++;
-        int totalFrames = safeLen(phaseAttackFrames[currentPhase], direction, 7);
-        attackFrameIndex = Math.min(attackFrameCounter / 5, totalFrames - 1);
 
         // Pulse particles during windup
         if (thornRingTimer < THORN_RING_WINDUP && thornRingTimer % 4 == 0) {
@@ -997,19 +933,9 @@ public class BOSS_WitheredTree extends Entity {
             gp.screenShake.shakeMedium();
             gp.stirring.slam(getCenterX(), getCenterY() + gp.tileSize, 5);
             gp.triggerHitstop(4);
-            spawnSwingParticle();
 
-            // Determine how many directions to fire: 8 if enraged, 4 otherwise
-            int[] dirs;
-            if (enraged) {
-                dirs = new int[]{DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT,
-                                 rotateCW(DIR_UP), rotateCW(DIR_DOWN),
-                                 rotateCW(DIR_LEFT), rotateCW(DIR_RIGHT)};
-            } else {
-                dirs = new int[]{DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT};
-            }
-
-            for (int d : dirs) {
+            // To all four sides, and in between as well once it is enraged
+            for (int i = 0; i < (enraged ? 8 : 4); i++) {
                 Projectile bolt = gp.projectilePool.get();
                 bolt.name = "Thorn";
                 bolt.speed = THORN_RING_SPEED;
@@ -1023,10 +949,10 @@ public class BOSS_WitheredTree extends Entity {
                 bolt.solidArea.height = gp.tileSize * 24 / 64;
                 bolt.solidAreaDefaultX = bolt.solidArea.x;
                 bolt.solidAreaDefaultY = bolt.solidArea.y;
-                // Reuse leaf bolt frames as stand-in visuals
-                bolt.walkFrames = leafBoltFrames;
+                bolt.walkFrames = thornPictures;
                 bolt.set(getCenterX() - gp.tileSize / 2, getVisualCenterY() - gp.tileSize / 2,
-                         d, true, this);
+                         i < 4 ? new int[] {DIR_UP, DIR_DOWN, DIR_LEFT, DIR_RIGHT}[i] : i < 6 ? DIR_UP : DIR_DOWN, true, this);
+                if (i >= 4) bolt.slant(i % 2 == 0 ? -1 : 1);
                 gp.projectilesList.add(bolt);
             }
 
@@ -1076,7 +1002,7 @@ public class BOSS_WitheredTree extends Entity {
             bolt.solidArea.height = gp.tileSize / 4;
             bolt.solidAreaDefaultX = bolt.solidArea.x;
             bolt.solidAreaDefaultY = bolt.solidArea.y;
-            bolt.walkFrames = leafBoltFrames;
+            bolt.walkFrames = leafPictures;
             // From the tree's body, not its feet
             bolt.set(getCenterX() - gp.tileSize / 2, getVisualCenterY() - gp.tileSize / 2, d, true, this);
             gp.projectilesList.add(bolt);
@@ -1173,9 +1099,9 @@ public class BOSS_WitheredTree extends Entity {
     public void draw(GdxRenderer g2) {
         int screenX = worldX - gp.getCamWorldX() + gp.player.screenX;
         int screenY = worldY - gp.getCamWorldY() + gp.player.screenY;
-        int drawSize = gp.tileSize * BOSS_SCALE;
+        int drawSize = (int) (gp.tileSize * spriteScale);
 
-        // Hitbox center in screen space, sprite is centered on this point
+        // Hitbox center in screen space
         int bossCX = screenX + solidArea.x + solidArea.width / 2;
         int bossCY = screenY + solidArea.y + solidArea.height / 2;
 
@@ -1189,33 +1115,29 @@ public class BOSS_WitheredTree extends Entity {
 
         drawGroundMarks(g2, bossCX, bossCY);
 
-        Sprite currentSprite = getCurrentSprite();
-
-        int drawW = drawSize;
-        int drawH = drawSize;
-
+        int drawX = screenX - (drawSize - gp.tileSize) / 2 + poseX(), drawY = screenY - (drawSize - gp.tileSize) + poseY();
         if (dying) {
-            drawDeathSequence(g2, screenX, screenY, drawSize);
+            drawDeathSequence(g2, drawX, drawY, drawSize);
             return;
         }
 
-        if (currentSprite != null) {
-            int drawX = bossCX - drawW / 2;
-            int drawY = bossCY - drawH / 2;
-            g2.drawImage(currentSprite, drawX, drawY, drawW, drawH);
-        }
+        Sprite picture = resolveCurrentSprite();
+        if (picture == null) return;
+        g2.drawImage(picture, drawX, drawY, drawSize, drawSize);
 
         // Hit flash overlay, GPU-native white silhouette tint (no intermediate buffer).
-        if (hitFlashCounter > 0 && currentSprite != null) {
-            float flashAlpha = Math.min(1f, hitFlashCounter / 6f * 0.8f);
-            int drawX = bossCX - drawSize / 2;
-            int drawY = bossCY - drawSize / 2;
-            g2.drawImageFlash(currentSprite, drawX, drawY, drawSize, drawSize, flashAlpha);
-        }
-
+        if (hitFlashCounter > 0) g2.drawImageFlash(picture, drawX, drawY, drawSize, drawSize, Math.min(1f, hitFlashCounter / 6f * 0.8f));
         changeAlpha(g2, 1f);
     }
 
+    @Override
+    protected int poseY() { return LOWER * gp.tileSize / 64; }
+
+    @Override
+    protected GroundShadow.Feet standsAt() {
+        GroundShadow.Feet feet = moves.feet();
+        return feet == null ? null : new GroundShadow.Feet(feet.middle(), feet.ground() + poseY() / (gp.tileSize * spriteScale), feet.width());
+    }
 
     private void drawGroundMarks(GdxRenderer g2, int cx, int cy) {
         int px = Math.max(1, (int) Math.round(gp.scale));
@@ -1255,12 +1177,12 @@ public class BOSS_WitheredTree extends Entity {
 
     private int deathDrawn = -1;
 
-    private void drawDeathSequence(GdxRenderer g2, int screenX, int screenY, int drawSize) {
+    private void drawDeathSequence(GdxRenderer g2, int drawX, int drawY, int drawSize) {
         int px = Math.max(1, (int) Math.round(gp.scale));
         // Shivers, by whole pixels, while it falls apart.
         if (dyingCounter < 45) {
             int by = dyingCounter < 25 ? 2 : 1;
-            screenX += (dyingCounter / 2 % 2 == 0 ? by : -by) * px;
+            drawX += (dyingCounter / 2 % 2 == 0 ? by : -by) * px;
         }
         boolean steps = dyingCounter != deathDrawn;
         deathDrawn = dyingCounter;
@@ -1277,12 +1199,8 @@ public class BOSS_WitheredTree extends Entity {
 
         dyingAnimation(g2);
 
-        Sprite currentSprite = getCurrentSprite();
-        if (currentSprite != null) {
-            int drawX = screenX + solidArea.x + solidArea.width / 2 - drawSize / 2;
-            int drawY = screenY + solidArea.y + solidArea.height / 2 - drawSize / 2;
-            g2.drawImage(currentSprite, drawX, drawY, drawSize, drawSize);
-        }
+        Sprite picture = resolveCurrentSprite();
+        if (picture != null) g2.drawImage(picture, drawX, drawY, drawSize, drawSize);
         changeAlpha(g2, 1f);
     }
 
@@ -1304,38 +1222,29 @@ public class BOSS_WitheredTree extends Entity {
         }
     }
 
-    private Sprite getCurrentSprite() {
-        if (dying) {
-            int deathFrame = Math.min(dyingCounter / 9, 5);
-            return safeFrameWithFallback(phaseDeathFrames[currentPhase], direction, deathFrame);
+    @Override
+    protected Sprite resolveCurrentSprite() {
+        if (dying) return MonsterSheet.at(forms[2].row(Act.DIE, direction), dyingCounter, dyingBlinkTicks);
+        if (phaseTransitioning) return MonsterSheet.at(look.row(Act.DIE, direction), PHASE_TRANSITION_DURATION - phaseTransitionTimer, PHASE_TRANSITION_DURATION);
+        if (!introPlayed) return look.row(Act.WAIT, direction)[0];
+        if (introTimer > 0) return MonsterSheet.at(look.row(Act.WAIT, direction), INTRO_DURATION - introTimer, INTRO_DURATION);
+        if (stompActive) return MonsterSheet.atBlow(look.own(STOMP, direction), STOMP_TELEGRAPH_FRAMES - 1 - stompTelegraphTimer + stompTimer, STOMP_TELEGRAPH_FRAMES, STOMP_TELEGRAPH_FRAMES + STOMP_EXPAND_FRAMES + 10);
+        if (rootBarrageActive) return look.own(ROOTS, direction)[rootPicture(rootBarrageTimer)];
+        if (whirlwindActive) {
+            Sprite[] row = look.own(WHIRL, direction);
+            return row[(int) spin % row.length];
         }
-        if (bossAttacking) {
-            return safeFrameWithFallback(phaseAttackFrames[currentPhase], direction, attackFrameIndex);
-        }
-        if (isHurt) {
-            int hurtFrame = Math.min((HURT_DURATION - hurtTimer) / 5, 3);
-            return safeFrameWithFallback(phaseHurtFrames[currentPhase], direction, hurtFrame);
-        }
-        if (isMoving) {
-            Sprite walk = getWalkFrameImage(direction, spriteNum);
-            if (walk == null) walk = getWalkFrameImage(DIR_DOWN, spriteNum);
-            if (walk == null) walk = safeFrameWithFallback(idleFrames, direction, 0);
-            return walk;
-        }
-        // Idle
-        Sprite idle = safeFrame(idleFrames, direction, idleFrameIndex);
-        if (idle == null) idle = safeFrame(idleFrames, DIR_DOWN, idleFrameIndex);
-        if (idle == null) idle = getWalkFrameImage(direction, 1);
-        if (idle == null) idle = getWalkFrameImage(DIR_DOWN, 1);
-        return idle;
+        if (thornRingActive) return MonsterSheet.atBlow(look.own(THORNS, direction), thornRingTimer, THORN_RING_WINDUP, THORN_RING_DURATION);
+        if (bossAttacking) return MonsterSheet.atBlow(volley > 0 ? look.own(LEAVES, direction) : look.row(Act.ATTACK, direction), attackTick, SWING_LANDS[currentPhase], SWING_TICKS[currentPhase]);
+        if (isHurt) return MonsterSheet.at(look.row(Act.HIT, direction), HURT_DURATION - hurtTimer, HURT_DURATION);
+        return moves.picture();
     }
 
-    /** safeFrame with automatic fallback to DIR_DOWN if the requested direction row doesn't exist. */
-    private static Sprite safeFrameWithFallback(Sprite[][] frames, int dir, int frame) {
-        Sprite img = safeFrame(frames, dir, frame);
-        if (img == null) img = safeFrame(frames, DIR_DOWN, frame);
-        if (img == null) img = safeFrame(frames, DIR_DOWN, 0);
-        return img;
+    /** Its arms go into the ground, work there while the roots come up, and are pulled out again. */
+    private static int rootPicture(int tick) {
+        if (tick < 0) return (tick + ROOT_WINDUP) * 3 / ROOT_WINDUP;
+        if (tick < ROOT_WAVE_COUNT * ROOT_WAVE_INTERVAL + 6) return tick / 6 % 4 == 3 ? 4 : 3 + tick / 6 % 4;
+        return tick < ROOT_WAVE_COUNT * ROOT_WAVE_INTERVAL + 20 ? 6 : 7;
     }
 
     @Override
@@ -1347,20 +1256,4 @@ public class BOSS_WitheredTree extends Entity {
 
     @Override
     public boolean shouldShowHpBar() { return introPlayed && alive && !dying && isPlayerInRange(20 * gp.tileSize); }
-
-
-    private static Sprite safeFrame(Sprite[][] frames, int dir, int frame) {
-        if (frames != null && dir >= 0 && dir < frames.length
-                && frames[dir] != null && frame >= 0 && frame < frames[dir].length) {
-            return frames[dir][frame];
-        }
-        return null;
-    }
-
-    private static int safeLen(Sprite[][] frames, int dir, int fallback) {
-        if (frames != null && dir >= 0 && dir < frames.length && frames[dir] != null) {
-            return frames[dir].length;
-        }
-        return fallback;
-    }
 }

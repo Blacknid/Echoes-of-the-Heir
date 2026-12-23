@@ -159,6 +159,8 @@ public class MonsterFactory {
         boss.exp = intVal(def, "exp", boss.exp);
     }
 
+    static final String STAND_IN = "/res/monster/Monster_walking-sheet"; // for one whose sheet cannot be used
+
     private static Entity buildMonster(GamePanel gp, Map<String, String> def, int col, int row) {
         // Boss types get their own dedicated class
         String aiBehavior = def.getOrDefault("aiBehavior", "melee_chase");
@@ -221,8 +223,13 @@ public class MonsterFactory {
         if (!readHurtArea(m, def, ts)) m.setOctagonHurt(hcx, hcy, hr);
 
         // Sprites
-        String sheet = def.get("spriteSheet");
-        if (sheet != null) {
+        MonsterSheet look = MonsterSheet.of(def, col * 7 + row * 5, gp.tileSize);
+        String sheet = def.getOrDefault("spriteSheet", look == null && def.containsKey("sheet") ? STAND_IN : null);
+        if (look != null) {
+            m.walkFrames = look.sides(MonsterSheet.Act.WALK);
+            m.walkFrameCount = look.row(MonsterSheet.Act.WALK, Entity.DIR_DOWN).length;
+            m.spriteScale *= look.scale;
+        } else if (sheet != null) {
             String fprStr = def.getOrDefault("framesPerRow", "6,6,6,6");
             String[] parts = fprStr.split(",");
             int[] fpr = new int[parts.length];
@@ -234,6 +241,8 @@ public class MonsterFactory {
         String projType = def.get("projectileType");
         if ("arrow".equals(projType)) {
             m.projectile = new object.OBJ_Arrow(gp);
+        } else if (projType != null && projType.startsWith("/")) {
+            m.projectile = new object.OBJ_Shot(gp, projType);
         }
 
         applySoundAndLight(m, def, 2);
@@ -257,7 +266,7 @@ public class MonsterFactory {
 
         // Store AI config in a behavior wrapper that overrides setAction/damageReaction
         DataDrivenMonster monster = new DataDrivenMonster(gp, m, monsterAI, fleeThreshold, shootCooldown, preferredDist, fleeDist);
-        monster.readPoses(def);
+        monster.readPoses(def, look);
         monster.calls = def.get("calls");
         monster.callsHowMany = intVal(def, "callsCount", 2);
         return monster;

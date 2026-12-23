@@ -67,11 +67,6 @@ public class KeyHandler implements InputProcessor {
     }
 
     public boolean keyDown(int code) {
-        if (code == Input.Keys.F) {
-            System.out.println("[DBG] keyDown F, token=" + keyToken(code) + " tokensForSHOOT=" + InputBindings.tokensFor(InputBindings.SHOOT)
-                + " gameState=" + gp.gameState + " playState=" + GamePanel.playState
-                + " debugMenuOpen=" + gp.debugMenuOpen);
-        }
         onController = false;
         gp.actions.setPhysical(keyToken(code), true);
 
@@ -169,6 +164,12 @@ public class KeyHandler implements InputProcessor {
         // SHOP STATE
         else if (gp.gameState == GamePanel.shopState) {
             handleShopState(code);
+        }
+        else if (gp.gameState == GamePanel.transitionState) {
+            boolean walking = gp.actions.consumePressed(InputBindings.MOVE_UP) | gp.actions.consumePressed(InputBindings.MOVE_DOWN)
+                    | gp.actions.consumePressed(InputBindings.MOVE_LEFT) | gp.actions.consumePressed(InputBindings.MOVE_RIGHT);
+            if (!walking) gp.passage.hurry();
+            gp.actions.clearAllPending();
         }
         else if (gp.gameState == GamePanel.minigameState) {
             boolean go = gp.actions.consumePressed(InputBindings.MENU_CONFIRM) | gp.actions.consumePressed(InputBindings.INTERACT)
@@ -957,6 +958,7 @@ public class KeyHandler implements InputProcessor {
         // finally reaches handleXState and reads it as "cancel", instantly closing the screen
         // that press had nothing to do with.
         if (gp.actions.consumePressed(InputBindings.PAUSE))            { gp.gameState = GamePanel.pauseState; gp.actions.clearAllPending(); }
+        if (gp.games.range.isOn() && gp.actions.consumePressed(InputBindings.OPTIONS)) { gp.games.range.cancel("Enough for today? Come back when you like."); gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.OPTIONS))          { gp.gameState = GamePanel.optionsState; gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.CHARACTER_SCREEN) && !isOverlayOpen()) { gp.gameState = GamePanel.characterState; gp.ui.selectionVisible = false; gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.SKILL_TREE) && !isOverlayOpen())       { gp.gameState = GamePanel.skillTreeState; gp.actions.clearAllPending(); }
@@ -976,14 +978,8 @@ public class KeyHandler implements InputProcessor {
         }
         if (gp.actions.consumePressed(InputBindings.THROW) && !isOverlayOpen()) gp.player.askThrow(false);
         if (attackPressed || interactPressed) { enterPressed = true; }
-        // shotKeyPressed is read (but never cleared) by Player.fireProjectileIfRequested(), so
-        // it must be true for exactly one tick per press, same as TouchControlsOverlay's
-        // documented true-then-false-next-sample contract, reset every poll, then re-set only
-        // on a fresh edge, instead of leaving it permanently true after the first press. SHOOT
-        // (F/R2) is a separate action from ATTACK so one controller press can't fire both the
-        // sword swing and the arrow at once.
-        shotKeyPressed = gp.actions.consumePressed(InputBindings.SHOOT);
-        if (shotKeyPressed) System.out.println("[DBG] pollGameplayActions: SHOOT consumed, shotKeyPressed=true");
+        // Only that it went down; entity.Bow looks itself how long it is held.
+        if (gp.actions.consumePressed(InputBindings.SHOOT)) shotKeyPressed = true;
 
         // Dash: fires once per press regardless of which bound key/button triggered it
         // consumePressed already gives one-shot-on-rising-edge semantics, replacing the old

@@ -15,8 +15,8 @@ public class OBJ_Door extends Entity {
     public int spawnCol = 1;
     public int spawnRow = 1;
 
-    /** Direction the player faces after entering through this door (default: DIR_DOWN). */
-    public int spawnDirection = DIR_DOWN;
+    /** Direction the player faces after entering through this door, or -1: into the room. */
+    public int spawnDirection = -1;
     /** Named spawn point on the target map, resolved after the map loads. */
     public String spawnId = "";
 
@@ -36,6 +36,9 @@ public class OBJ_Door extends Entity {
 
     /** Prompt text shown when player is nearby (e.g. "Enter", "Open Door"). */
     public String promptText = "Enter";
+
+    /** See {@link map.Passage.Look}; blank: whatever fits. */
+    public String looks = "";
 
     public OBJ_Door(GamePanel gp) {
         super(gp);
@@ -95,6 +98,11 @@ public class OBJ_Door extends Entity {
                 startDialogue(this, 0);
                 return;
             }
+            if (!location.matches("\\d+,\\d+") && !gp.mapManager.knows(location)) {
+                ensureDialogues()[1][0] = "This part is not painted yet.";
+                startDialogue(this, 1);
+                return;
+            }
             if (requiresKey) gp.player.hasKey--;
 
             if (location.matches("\\d+,\\d+")) {
@@ -148,7 +156,7 @@ public class OBJ_Door extends Entity {
         gp.mapManager.doorEntryCol = worldX / gp.tileSize;
         gp.mapManager.doorEntryRow = worldY / gp.tileSize;
         gp.mapManager.nextSpawnId = (spawnId != null) ? spawnId : "";
-        gp.startTransition(loc, col, row);
+        gp.mapManager.startTransition(loc, col, row, gp.worldGuide.exitOf(this));
     }
 
     /**

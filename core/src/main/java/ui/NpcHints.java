@@ -59,7 +59,7 @@ final class NpcHints {
         listen(now, target);
         px.begin(g2, gp.screenWidth, gp.screenHeight, gp.mouseH.gameX, gp.mouseH.gameY);
         for (Entity n : gp.npc) {
-            if (n == null) continue;
+            if (n == null || gp.games.range.speaks(n)) continue;
             if (look && gp.questManager != null && n.objectId != null) {
                 QuestManager.Mark mark = gp.questManager.markFor(n.objectId);
                 if (mark != null) marks.put(n, mark);

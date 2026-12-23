@@ -41,6 +41,9 @@ public class BossIntroCutscene {
         return boss;
     }
 
+    /** For how many ticks the camera has been standing still in front of it, 0 = it moves. */
+    public int heldFor() { return phase == Phase.HOLD ? phaseTimer : 0; }
+
     /** Begins the cutscene: locks the camera onto the player's current spot and starts panning toward `boss`. */
     public void start(Entity boss) {
         if (isActive() || boss == null) return;

@@ -1,0 +1,47 @@
+# Hills and rooms drawn with the Cliffs tool of the map editor. Without this file they stay as normal tiles.
+cliff 2 hill village_grass height=2 edges=0 shadow=true jump=true dark=false
+stair 11 74 2 Vines
+stair 19 87 2 Vines
+row 58 0-15
+row 59 0-16
+row 60 0-19
+row 61 0-21
+row 62 0-22
+row 63 0-22
+row 64 0-22
+row 65 0-24
+row 66 0-24
+row 67 0-24
+row 68 0-24
+row 69 0-24
+row 70 0-24
+row 71 0-24
+row 72 0-24
+row 73 0-24
+row 74 0-24
+row 75 0-7 17-24
+row 76 0-6 18-24
+row 77 0-4 19-24
+row 78 0-3 18-24
+row 79 0-4 18-24
+row 80 0-6 16-24
+row 81 0-6 14-24
+row 82 0-24
+row 83 0-24
+row 84 0-24
+row 85 0-24
+row 86 0-24
+row 87 0-24
+cliff 3 hill village_grass height=2 edges=0 shadow=true jump=true dark=false
+row 98 0-39
+row 99 0-39
+row 100 0-39
+row 101 0-58
+row 102 0-58
+row 103 0-58
+row 104 0-58
+row 105 0-58
+row 106 0-58
+row 107 0-58
+row 108 0-57
+row 109 0-56

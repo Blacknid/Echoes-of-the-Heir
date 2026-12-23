@@ -37,12 +37,8 @@ public class OBJ_Arrow extends Projectile {
 
 
     public void getImage(){
-        Sprite[][] temp_images = loadSpriteMatrix("/res/projectiles/Arrow", 32, 32);
         walkFrames = new Sprite[4][2];
-        walkFrames[DIR_UP][0]    = walkFrames[DIR_UP][1]    = rotateImage(temp_images[1][3], -180);
-        walkFrames[DIR_DOWN][0]  = walkFrames[DIR_DOWN][1]  = temp_images[1][3];
-        walkFrames[DIR_LEFT][0]  = walkFrames[DIR_LEFT][1]  = rotateImage(temp_images[0][0], -180);
-        walkFrames[DIR_RIGHT][0] = walkFrames[DIR_RIGHT][1] = temp_images[0][0];
+        for (int d = 0; d < 4; d++) walkFrames[d][0] = walkFrames[d][1] = entity.BowArt.flying(d);
     }
     public boolean haveResource(Entity user) {
 

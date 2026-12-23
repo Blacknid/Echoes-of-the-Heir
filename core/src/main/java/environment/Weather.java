@@ -148,6 +148,9 @@ public final class Weather {
     /** Ground or a roof lies there, whatever is below. */
     public boolean isCovered(int col, int row) { int s = surface(col, row); return s == GROUND || s == ROOF; }
 
+    /** Something tall is drawn there, over whoever stands behind it. */
+    public boolean isBehindSomething(int col, int row) { return surface(col, row) == ROOF; }
+
     private int surface(int col, int row) {
         if (surface == null) readMap();
         return col < 0 || row < 0 || col >= surface.length || row >= surface[0].length ? OPEN : surface[col][row];
@@ -385,6 +388,23 @@ public final class Weather {
         b.life = 110 + random.nextInt(90);
         b.color = tree.leafColor();
         blown.add(b);
+    }
+
+    /** Something hit this tree: some of its leaves come down. */
+    public void shakeLeaves(IT_Prop tree, int count) {
+        if (tree.leafColor() == null) return;
+        float px = px();
+        gfx.geom.Rect art = tree.artBounds();
+        for (int i = 0; i < count && blown.size() < MAX_BLOWN; i++) {
+            Blown b = new Blown();
+            b.x = art.x / px + (0.2f + 0.6f * random.nextFloat()) * art.width / px;
+            b.y = art.y / px + (0.25f + 0.4f * random.nextFloat()) * art.height / px;
+            b.speed = (random.nextBoolean() ? 1 : -1) * (0.1f + random.nextFloat() * 0.25f);
+            b.phase = random.nextFloat() * 6.28f;
+            b.life = 70 + random.nextInt(60);
+            b.color = tree.leafColor();
+            blown.add(b);
+        }
     }
 
     private void land(Drop d, int left, int top, int w, int h) {

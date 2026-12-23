@@ -37,7 +37,7 @@ final class Things {
     /** Carried as their own object type instead of by an item id. */
     private static final List<String> PLAIN_ITEMS = List.of("Key", "Potion", "Coins");
     /** What the Secrets tool places. A chest that waits for a signal is a type of its own here. */
-    static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge",
+    static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge",
         "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone");
     /** Those that each place has its own picture of, see tile.SecretArt. */
     private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note", "SwordStone");
@@ -151,7 +151,7 @@ final class Things {
     }
 
     static List<EditorPanel.Item> secrets() {
-        String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Fight area", "IT_FightArea"},
+        String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Target", "IT_Target"}, {"Fight area", "IT_FightArea"},
             {"Gate", "IT_Gate"}, {"Ink wall", "IT_InkWall"}, {"Hidden chest", "HiddenChest"}, {"Bridge", "IT_Bridge"},
             {"Cracked wall", "IT_CrackedWall"}, {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"},
             {"Sword in a stone", "SwordStone"} };
@@ -166,7 +166,7 @@ final class Things {
     static String signalKey(String type) {
         return switch (type) {
             case "IT_Lever" -> "puzzle";
-            case "IT_Plate", "IT_Statue", "IT_FightArea", "IT_CrackedWall" -> "signal";
+            case "IT_Plate", "IT_Statue", "IT_Target", "IT_FightArea", "IT_CrackedWall" -> "signal";
             case "IT_Gate", "IT_InkWall", "IT_Bridge", "HiddenChest" -> "after";
             default -> null;
         };
@@ -245,6 +245,8 @@ final class Things {
         }
         return b;
     }
+
+    private static final List<String> LOOKS = List.of("", "road", "house", "cave", "stairs"); // see map.Passage.Look
 
     // ── Ways between maps ────────────────────────────────────────────────────
 
@@ -327,6 +329,11 @@ final class Things {
             case "IT_Plate" -> {
                 boolean heavy = "true".equals(property(block, "heavy"));
                 out.add(new Setting("Needs", heavy ? "a big crate" : "any weight", d -> change.accept(TmxPatcher.withProperty(block, "heavy", "bool", heavy ? null : "true"))));
+            }
+            case "IT_Target" -> {
+                boolean straw = "straw".equals(property(block, "look")), exact = "true".equals(property(block, "exact"));
+                out.add(new Setting("Looks", straw ? "straw man" : "round", d -> change.accept(TmxPatcher.withProperty(block, "look", null, straw ? null : "straw"))));
+                if (!straw) out.add(new Setting("Needs", exact ? "the red ring" : "any hit", d -> change.accept(TmxPatcher.withProperty(block, "exact", "bool", exact ? null : "true"))));
             }
             case "IT_Statue" -> {
                 out.add(facing("Looks", "faces", "down", block, change));
@@ -453,9 +460,19 @@ final class Things {
                     places.addAll(spotsOf(map));
                     out.add(new Setting("At", spot.isEmpty() ? START : readable(spot), d -> change.accept(leadTo(block, door, map, next(places, spot, d)))));
                 }
+                String looks = property(block, "looksLike");
+                out.add(new Setting("Looks like", looks.isEmpty() ? "as it fits" : looks, d -> {
+                    String v = next(LOOKS, looks, d);
+                    change.accept(TmxPatcher.withProperty(block, "looksLike", null, v.isEmpty() ? null : v));
+                }));
                 if (door) {
-                    int dir = Math.max(0, List.of(FACING).indexOf(property(block, "spawnDirection")));
-                    out.add(new Setting("Faces", FACING[dir], d -> change.accept(TmxPatcher.withProperty(block, "spawnDirection", null, FACING[Math.floorMod(dir + d, 4)]))));
+                    List<String> ways = new ArrayList<>(List.of(""));
+                    ways.addAll(List.of(FACING));
+                    String faces = property(block, "spawnDirection");
+                    out.add(new Setting("Faces", faces.isEmpty() ? "as they walk" : faces, d -> {
+                        String v = next(ways, faces, d);
+                        change.accept(TmxPatcher.withProperty(block, "spawnDirection", null, v.isEmpty() ? null : v));
+                    }));
                     boolean locked = "true".equals(property(block, "isLocked"));
                     out.add(new Setting("Locked", locked ? "yes" : "no", d -> change.accept(TmxPatcher.withProperty(block, "isLocked", "bool", locked ? null : "true"))));
                 }

@@ -17,7 +17,7 @@ public final class GroundShadow {
     private static final float STRENGTH = 0.36f;
 
     /** Where the feet of a picture are, in parts of its size. */
-    record Feet(float middle, float ground, float width) { }
+    public record Feet(float middle, float ground, float width) { }
     private static final Map<Sprite, Feet> FEET = new IdentityHashMap<>();
 
     private static java.util.List<int[]> only;             // {x, y, width, height} on the screen; null = everywhere
@@ -115,7 +115,7 @@ public final class GroundShadow {
         if (f.width() > 0f) oval(g2, x + Math.round(f.middle() * size / px) * px, y + Math.round(f.ground() * size / px) * px - px, f.width() * size / px * 0.72f, 0, px, 0.9f);
     }
 
-    static void forget() { FEET.clear(); GroundItem.forget(); Critter.forget(); }
+    static void forget() { FEET.clear(); GroundItem.forget(); Critter.forget(); Bird.forget(); BowArt.forget(); }
 
     /** Look where in a picture somebody stands. */
     static Feet feet(Sprite s) { return feet(s, 0.4f); }

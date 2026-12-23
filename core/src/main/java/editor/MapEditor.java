@@ -1764,7 +1764,7 @@ public final class MapEditor {
             case "IT_PaintingPiece" -> "Painting piece " + Things.pieceOf(selected.block) + " of " + map.Secrets.PIECES;
             case "Board" -> "Wish board";
             case "IT_GrassPatch", "IT_Grass" -> tile.Plants.of("IT_Grass".equals(selected.type) ? "blades" : selected.value).name();
-            case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall" ->
+            case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall" ->
                 Things.secrets().stream().filter(i -> i.type().equals(selected.type)).findFirst().orElseThrow().label();
             default -> Things.readable(selected.value);
         };

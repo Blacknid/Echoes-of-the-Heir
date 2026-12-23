@@ -31,7 +31,10 @@
     { "id": "ink_hearts",     "from": "magic_trader",   "title": "Hearts of ink",       "text": "Two ink hearts, for a potion I may not name.",           "bring": "ink_heart", "count": 2, "coins": 55, "after": 3 },
     { "id": "heavy_night",    "from": "eater",          "title": "Midnight snack",      "text": "Catch a fish of 2 kg. The night has the fat ones.",      "catch": "any", "kg": 2, "count": 1, "coins": 34, "after": 1 },
     { "id": "cheer_up",       "from": "musician",       "title": "Three in a row",      "text": "Win three rounds of dice. People cheer, I play.",        "win": "dice", "count": 3, "coins": 40, "after": 2 },
+    { "id": "quick_eyes",     "from": "magic_trader",   "title": "Quick eyes",          "text": "Find the coin under my cups four times. No magic!",      "win": "cups", "count": 4, "coins": 35, "after": 1 },
     { "id": "stumps",         "from": "explorer",       "title": "Walking wood",        "text": "Three Hollow Stumps. I want to see roots.", "kill": "hollow_stump", "count": 3, "coins": 40 },
-    { "id": "two_rare",       "from": "village_elder",  "title": "Stories of the deep", "text": "Catch two rare fish, and tell me about them.",           "catch": "rare", "count": 2, "coins": 70, "after": 5 }
+    { "id": "two_rare",       "from": "village_elder",  "title": "Stories of the deep", "text": "Catch two rare fish, and tell me about them.",           "catch": "rare", "count": 2, "coins": 70, "after": 5 },
+    { "id": "play_with_me",   "from": "flutist",        "title": "Not alone today",     "text": "Play along with me two times, and play it well.",        "win": "music", "count": 2, "coins": 30, "after": 1 },
+    { "id": "steady_hand",    "from": "archer",         "title": "A steady hand",       "text": "20 points or more on my targets. Two times.",            "win": "archery", "count": 2, "coins": 35, "after": 2 }
   ]
 }

@@ -558,7 +558,9 @@ public class Player extends Entity {
         lookForHighGrass();
         thrown.update();
         updateThrow();
+        bow.update();
         if (updateAttackingOrMovement()) return; // returns true when input is locked mid-frame
+        if (bow.isPulling()) turnTo(bow.aim());
         updateCamera();
     }
 
@@ -863,6 +865,7 @@ public class Player extends Entity {
             if (slowed && !dashing) targetSpeed *= 0.5f;
             if (isCharging() && !dashing) targetSpeed *= 0.65f;
             if (missSlow > 0 && !dashing) targetSpeed *= 0.4f;
+            if (bow.isPulling() && !dashing) targetSpeed *= 0.45f;
             if (!dashing && climber.isOnSteps()) targetSpeed *= climber.pace();
             if (!dashing && isSwimming) {
                 targetSpeed *= 0.6f;
@@ -969,7 +972,6 @@ public class Player extends Entity {
         }
 
         fireMouseAttackIfRequested();
-        fireProjectileIfRequested();
         return false;
     }
 
@@ -1092,25 +1094,6 @@ public class Player extends Entity {
         }
     }
 
-    private void fireProjectileIfRequested() {
-        if (gp.keyH.shotKeyPressed) {
-            System.out.println("[DBG] fireProjectileIfRequested: shotKeyPressed=true alive=" + projectile.alive
-                + " counter=" + shotAvailableCounter + " mana=" + mana
-                + " haveResource=" + projectile.haveResource(this));
-        }
-        if(gp.keyH.shotKeyPressed && !projectile.alive && shotAvailableCounter == 30 && projectile.haveResource(this)) {
-            projectile.attack = 2 + strenght;
-            projectile.set(worldX, worldY, direction, true, this);
-            projectile.subtractResource(this);
-            gp.projectilesList.add(projectile);
-            shotAvailableCounter = 0;
-            gp.playSE(SFX.ARROW);
-        }
-        if (shotAvailableCounter < 30) {
-            shotAvailableCounter++;
-        }
-    }
-
     // Debug-menu cheat: holds invincible true indefinitely, bypassing the normal i-frame timeout.
     public boolean godMode = false;
 
@@ -1208,7 +1191,15 @@ public class Player extends Entity {
                 y += fight * 0.09 * (gp.mouseH.gameY - gp.screenHeight / 2.0);
             }
         }
+        if (bow.isPulling()) {                                   // look where the arrow will go
+            x += bow.aimsByMouse() ? 0.13 * (gp.mouseH.gameX - gp.screenWidth / 2.0) : Math.cos(bow.aim()) * 60;
+            y += bow.aimsByMouse() ? 0.13 * (gp.mouseH.gameY - gp.screenHeight / 2.0) : Math.sin(bow.aim()) * 44;
+        }
         float goalX = (float) Math.max(-LEAN_X, Math.min(LEAN_X, x)), goalY = (float) Math.max(-LEAN_Y, Math.min(LEAN_Y, y));
+        if (weight == 0 && !bow.isPulling()) {
+            goalX += gp.exitSense.lookX();
+            goalY += gp.exitSense.lookY();
+        }
         leanGoalX += (goalX - leanGoalX) * LEAN_PACE;
         leanGoalY += (goalY - leanGoalY) * LEAN_PACE;
         leanX += (leanGoalX - leanX) * LEAN_PACE;
@@ -1284,6 +1275,45 @@ public class Player extends Entity {
     private int wasX, wasY;                                      // a tick ago
     private double wayAngle;                                     // where they went since then
 
+    // ── On the way from one map to the next, see map.Passage ──
+
+    /** Whatever they were doing, now they only walk. */
+    public void standReady() {
+        hop.stop();
+        endSwing();
+        letGo();
+        dashing = false;
+        dashCounter = evadeRecovery = 0;
+        charge = 0;
+        knockBack = false;
+        speed = defaultSpeed + bootSpeed();
+        keyH.enterPressed = keyH.dashPressed = gp.mouseH.leftClicked = false;
+        gp.nearbyInteractable = null;
+    }
+
+    /** The side they were really going to, not the one they look at. */
+    public int wayGone() {
+        boolean gone = Math.abs(inertiaVelX) + Math.abs(inertiaVelY) > 0.1f;
+        if (!gone) return direction;
+        if (Math.abs(inertiaVelX) == Math.abs(inertiaVelY)) return direction;
+        return Math.abs(inertiaVelX) > Math.abs(inertiaVelY) ? inertiaVelX < 0 ? DIR_LEFT : DIR_RIGHT : inertiaVelY < 0 ? DIR_UP : DIR_DOWN;
+    }
+
+    public int goingSpeed() { return Math.max(4, Math.min(6, Math.round(Math.max(currentSpeed, speed)))); }
+
+    /** One tick of walking; where to is not decided here. */
+    public void walkOn(int way) {
+        direction = way;
+        movingThisFrame = true;
+        updateSprite();
+    }
+
+    /** The keys take over without a stop. */
+    public void keepGoing() {
+        currentSpeed = speed;
+        wasMovingLastFrame = true;
+    }
+
     void step(float hard) { gp.ambience.step(getCenterX(), worldY + gp.tileSize - 6, isSwimming, hard); }
 
     private void updateSprite() {
@@ -1292,7 +1322,10 @@ public class Player extends Entity {
         pWalkStateTime += PDT;
         int before = spriteNum;
         spriteNum = walkClip.frameIndex(direction, pWalkStateTime) + 1;
-        if (spriteNum != before && !dashing && !climber.isHolding() && (spriteNum == 2 || spriteNum == 6)) step(1f); // where a foot comes down
+        if (spriteNum != before && !dashing && !climber.isHolding() && (spriteNum == 2 || spriteNum == 6)) {
+            step(1f);
+            gp.traces.step(this);
+        } // where a foot comes down
     }
 
     /** Walk baseline 150 ms at speed 5 (=9 ticks). Scale inversely with speed, same law as before. */
@@ -1344,6 +1377,7 @@ public class Player extends Entity {
         focus = 0;
         swingFlip = !swingFlip;
         aimsByMouse = by == Attack.MOUSE;
+        bow.swung(aimsByMouse);
         pull = 0f;
         if (!cuts && !spins) lookForPull();
         // Slow weapons sound deeper, fast ones higher.
@@ -1709,6 +1743,31 @@ public class Player extends Entity {
         }
     }
 
+    private static final double RETURNS = 1.25;                  // tiles: nearer than that the blade meets it
+
+    /** The blade meets an arrow just before it arrives: back with it. */
+    private void returnArrows() {
+        for (Entity p : gp.projectilesList) {
+            if (!(p instanceof Projectile shot) || shot.isPlayers() || !shot.canReturn() || gp.eHandler.secrets.decks.apart(this, shot)) continue;
+            int x = shot.worldX + shot.solidArea.x + shot.solidArea.width / 2, y = shot.worldY + shot.solidArea.y + shot.solidArea.height / 2;
+            double dx = x - getCenterX(), dy = y - getCenterY();
+            if (Math.hypot(dx, dy) > gp.tileSize * RETURNS || !attackCone.contains(x, y) && Math.hypot(dx, dy) > gp.tileSize * 0.4) continue;
+            shot.sendBack();
+            invincible = true;                                   // it does not hit in the same moment
+            invincibleCounter = Math.max(invincibleCounter, 52);
+            combatFx.spark(x, y, true);
+            combatFx.ring(x, y);
+            gp.playSE(SFX.METAL, 1.1f, 1.7f);
+            gp.screenShake.kick(attackAngle, 9f);
+            gp.triggerHitstop(4);
+        }
+    }
+
+    /** One of them hits a monster: as strong as it was sent, whatever the player does by now. */
+    void arrowComesBack(int i, int power, int way) {
+        if (gp.monster[i] != null) asBlow(arrowAsBlow(), main.MouseHandler.angleForDirection(way), 1f, () -> damageMonster(i, power));
+    }
+
     private boolean wantsToWalk() { return !rooted && (keyH.upPressed || keyH.downPressed || keyH.leftPressed || keyH.rightPressed); }
 
     /** Stop swinging, whether it was finished or broken off. */
@@ -1964,6 +2023,94 @@ public class Player extends Entity {
         return m.life < before;
     }
 
+    // ── The bow ──────────────────────────────────────────────────────────────
+
+    public final Bow bow = new Bow(gp, this);
+    private static Entity ARROW;                                 // stands in for the sword while a hit of an arrow is worked out
+
+    private Entity arrowAsBlow() {
+        if (ARROW == null || ARROW.gp != gp) {
+            ARROW = new Entity(gp);
+            ARROW.name = "Arrow";
+            ARROW.type = TYPE_SWORD;
+            ARROW.knockBackPower = 2;
+        }
+        return ARROW;
+    }
+
+    boolean canShoot() {
+        return !attacking && !dashing && !hop.isOn() && !isSwimming && !climber.isHolding() && pulling == null && !gp.inputLocked && !playerDying && !isPulled();
+    }
+
+    void beginsToPull() {
+        dropCharge();
+        idleDelayCounter = 0;
+        shownAt = gp.ticks();
+    }
+
+    void turnTo(double angle) { direction = angleToCardinal(angle); }
+
+    /** How many tiles above the ground they stand. */
+    int height() { return gp.eHandler.secrets.heights.of(this); }
+
+    /** A step back with the shot, seen only. */
+    void recoils(double angle, float hard) {
+        int px = (int) Math.round(gp.scale) * (hard > 0.6f ? 2 : 1);
+        animOffsetX = -(int) Math.round(Math.cos(angle)) * px;
+        animOffsetY = -(int) Math.round(Math.sin(angle)) * px;
+        shownAt = gp.ticks();
+    }
+
+    void stands() { if (!attacking) animOffsetX = animOffsetY = 0; }
+
+    /** With keys the bow finds somebody who is about there: monsters first, else a target. */
+    boolean aimsAtTarget;
+    double towardsTarget(double angle, double tiles, double degrees) {
+        double to = towardsNearestMonster(angle, tiles, degrees);
+        aimsAtTarget = false;
+        if (to != angle) return to;
+        double best = Math.toRadians(degrees);
+        for (tile.interactiveTile e : gp.iTile) {
+            if (!(e instanceof tile.IT_Target t) || !t.isUp() || t.straw) continue;
+            double dx = t.faceX() - getCenterX(), dy = t.faceY() - getCenterY(), far = Math.hypot(dx, dy);
+            if (far > tiles * gp.tileSize) continue;
+            double a = Math.atan2(dy, dx + t.runs() * far / 15), off = Math.abs(Math.IEEEremainder(a - angle, Math.PI * 2));
+            if (off >= best) continue;
+            best = off;
+            to = a;
+            aimsAtTarget = true;
+        }
+        return to;
+    }
+
+    /** What a plain arrow does: never as much in the same time as the sword, but from afar. */
+    int arrowPower() { return strenght + 2 + (currentWeapon == null ? 0 : currentWeapon.attackValue / 2); }
+
+    /** An arrow meets a monster. False if that one got out of its way. @param up how high the shooter stood */
+    boolean arrowWounds(ArrowShot a, int i, int up) {
+        Entity m = gp.monster[i];
+        int before = m.life, above = Math.max(0, Math.min(2, up - gp.eHandler.secrets.heights.of(m)));
+        asBlow(arrowAsBlow(), a.angle(), Bow.damage(a) * (1f + 0.2f * above), () -> damageMonster(i, arrowPower()));
+        return m.life < before || m.dying || !m.alive;
+    }
+
+    /** An arrow meets a crate, a barrel or a vase. True if that broke. */
+    boolean arrowBreaks(int i, ArrowShot a) {
+        tile.interactiveTile thing = gp.iTile[i];
+        if (!(thing instanceof tile.Breakable b) || !b.givesToArrow(a.power())) return false;
+        asBlow(arrowAsBlow(), a.angle(), 1f, () -> damageInteractiveTile(i));
+        return gp.iTile[i] != thing;
+    }
+
+    void arrowHitsEye(Eye eye, ArrowShot a) {
+        gp.playSE(SFX.GOT_GEM);
+        eye.life -= Math.max(1, Math.round(arrowPower() * Bow.damage(a)) - eye.defense);
+        generateParticle(this, eye);
+        eye.invincible = true;
+        eye.damageReaction();
+        if (eye.life <= 0) eye.dying = true;
+    }
+
     void sparkAt(int x, int y) { combatFx.spark(x, y, true); }
 
     void quakeAt(int x, int y) {
@@ -2021,7 +2168,11 @@ public class Player extends Entity {
     int leanY()              { return animOffsetY; }
 
     /** The slash and the sparks; RenderPipeline calls this after the monsters and the scenery. */
-    public void drawCombatFx(GdxRenderer g2) { if (!playerDying) combatFx.drawOver(g2); }
+    public void drawCombatFx(GdxRenderer g2) {
+        if (playerDying) return;
+        combatFx.drawOver(g2);
+        if (gp.gameState == GamePanel.playState) bow.drawOver(g2);
+    }
     public void drawSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawSwing(g2); }
     public void drawShadowSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawShadow(g2); }
     public void drawSparksBehind(GdxRenderer g2, gfx.geom.Rect thing, int foot) { if (!playerDying) combatFx.drawSparksBehind(g2, thing.x, thing.y, thing.width, thing.height, foot); }
@@ -2117,6 +2268,7 @@ public class Player extends Entity {
             default        -> { }
         }
         attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, around ? Math.PI : wide);
+        returnArrows();
 
         // Everything in the arc, each thing once per swing.
         boolean landed = false;
@@ -2246,7 +2398,7 @@ public class Player extends Entity {
 
     /** How the player is hitting right now, for quests that ask for it: dash, spin, focus, finish (the third hit) or swing. */
     private String way() {
-        if (flung != null) return "throw";
+        if (flung != null) return flung == ARROW ? "bow" : "throw";
         if (!attacking) return "";
         return move == Move.CUT ? "dash" : move == Move.SPIN ? "spin" : focusedSwing ? "focus" : comboStep == 2 ? "finish" : "swing";
     }
@@ -2688,6 +2840,7 @@ public class Player extends Entity {
         if (monster.burnTicks > 0) spreadFire(monster);
         int coinDrop = Math.max(1, monster.exp / 2);
         monster.beginDeath(monster.exp, 1, coinDrop);
+        if (monster.projectile instanceof OBJ_Arrow) bow.loot(monster);
         gp.screenShake.shakeMedium();
         // Soul Reaper: heal 1 HP on kill
         if (soulReaperUnlocked && life < maxLife) {
@@ -3225,12 +3378,29 @@ public class Player extends Entity {
         }
     }
 
+    /** By its name or its id; a fine piece also counts as an ordinary one. */
+    private static boolean isCalled(Entity item, String what) {
+        return what.equalsIgnoreCase(item.name) || what.equalsIgnoreCase(item.itemId) || what.equalsIgnoreCase(data.ItemFactory.base(item.itemId));
+    }
+
+    /** One thing in the bag becomes another, in the same place and still in the hand. False if it is not in the bag. */
+    public boolean exchange(Entity old, Entity now) {
+        int i = inventory.indexOf(old);
+        if (i < 0) return false;
+        inventory.set(i, now);
+        if (currentWeapon == old) currentWeapon = now;
+        if (currentShield == old) currentShield = now;
+        getAttack();
+        getDefense();
+        getPlayerAttackImages();
+        return true;
+    }
+
     public int searchItemInInventory(String itemName) {
         int itemIndex = 999;
         for (int i = 0; i < inventory.size(); i++) {
             Entity item = inventory.get(i);
-            if (item.name.equalsIgnoreCase(itemName)
-                    || (item.itemId != null && item.itemId.equalsIgnoreCase(itemName))) {
+            if (isCalled(item, itemName)) {
                 itemIndex = i;
                 break;
             }
@@ -3274,7 +3444,7 @@ public class Player extends Entity {
 
     public int countOf(String itemId) {
         int n = 0;
-        for (Entity e : inventory) if (itemId.equalsIgnoreCase(e.itemId) || itemId.equalsIgnoreCase(e.name)) n += Math.max(1, e.amount);
+        for (Entity e : inventory) if (isCalled(e, itemId)) n += Math.max(1, e.amount);
         return n;
     }
 
@@ -3282,7 +3452,7 @@ public class Player extends Entity {
     public void spend(String itemId, int count) {
         for (int i = inventory.size() - 1; i >= 0 && count > 0; i--) {
             Entity e = inventory.get(i);
-            if (!itemId.equalsIgnoreCase(e.itemId) && !itemId.equalsIgnoreCase(e.name)) continue;
+            if (!isCalled(e, itemId)) continue;
             int had = Math.max(1, e.amount), used = Math.min(had, count);
             count -= used;
             if (used == had) inventory.remove(i);
@@ -3473,6 +3643,7 @@ public class Player extends Entity {
     }
 
     private void letGo() {
+        bow.drop();
         if (pulling instanceof object.OBJ_SwordStone stone) stone.letGo();
         if (pulling != null) pulling.pull = 0;
         pulling = null;
@@ -3574,7 +3745,7 @@ public class Player extends Entity {
         if (isHidden()) return;
         Sprite image;
         int tempScreenX = screenX + camOffsetX;
-        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift();
+        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift() - gp.games.heroHop();
         int frame = Math.max(1, spriteNum);
 
         int drawW = (int)(gp.tileSize * spriteScale);
@@ -3625,10 +3796,17 @@ public class Player extends Entity {
         if (invincible && !dashing && !hop.isOn() && move != Move.CUT && !(pulling instanceof object.OBJ_SwordStone)) drawAlpha *= (invincibleCounter % 4 < 2) ? 0.5f : 0.85f;
         if (drawAlpha < 1.0f) g2.setAlpha(Math.max(0f, drawAlpha));
         boolean armed = !isSwimming;
-        if (armed) combatFx.drawCarried(g2, drawX, drawY, true);
+        if (armed) drawArms(g2, drawX, drawY, true);
         g2.drawImage(image, drawX, drawY, drawW, drawH);
-        if (armed) combatFx.drawCarried(g2, drawX, drawY, false);
+        if (armed) drawArms(g2, drawX, drawY, false);
         g2.setAlpha(1f);
+    }
+
+    /** Sword and bow; the bow lies over the sword if both are on the back. */
+    private void drawArms(GdxRenderer g2, int x, int y, boolean behindBody) {
+        if (!behindBody) combatFx.drawCarried(g2, x, y, false);
+        bow.draw(g2, x, y, behindBody);
+        if (behindBody) combatFx.drawCarried(g2, x, y, true);
     }
 
     public Sprite getIdleFrame(int dir, int frame) {

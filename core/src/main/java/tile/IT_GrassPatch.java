@@ -152,6 +152,16 @@ public class IT_GrassPatch extends interactiveTile {
         return false;
     }
 
+    /** An arrow goes through it: it bends and loses a few leaves, no more. */
+    public void brush(double way) {
+        if (state == State.BURNS || !isUp()) return;
+        push(Math.cos(way), Math.cos(way) < 0 ? -1 : 1, 0.9f, 6);
+        shake = SHAKE;
+        leaves(kind.blocks() ? 4 : 2, way);
+        rustle(0.35f, 1.3f);
+        if (kind.nature() == Plants.Nature.PUFF && gp.ticks() - puffedAt > 40) puff();
+    }
+
     private void rustle(float loud, float high) {
         gp.playSE(SFX.HIT_PLANT + (int) (Math.random() * 3), loud, high * (0.92f + 0.16f * (float) Math.random()));
     }

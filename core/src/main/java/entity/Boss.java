@@ -1,5 +1,8 @@
 package entity;
 
+import data.MonsterMoves;
+import data.MonsterSheet;
+import data.MonsterSheet.Act;
 import gfx.Color;
 import gfx.GdxRenderer;
 import gfx.Sprite;
@@ -7,36 +10,31 @@ import gfx.Sprite;
 import main.GamePanel;
 
 /**
- * Shared base for boss enemies: sprite-driven animation state (idle/walk/attack/hurt/death),
- * a name-tagged HP bar, and a simple telegraphed melee attack.
+ * Shared base for boss enemies: which picture of its sheet it shows, a name-tagged HP bar, and a
+ * simple telegraphed melee attack.
  *
- * To add a new boss: extend this class, load your sprite sheets with loadDirectionalSheet(...) into
- * walkFrames/idleFrames/attackFrames/hurtFrames/deathFrames, set the stat fields, and override
- * setAction() for custom AI (or just call chaseAndAttack(range) for simple melee chasers).
- *
- * loadDirectionalSheet(path, frameSize) assumes rows are DOWN, LEFT, RIGHT, UP (top to bottom).
- * If your sheet uses a different row order, use the other overload and just list the actual
- * order, see its javadoc.
+ * To add a new boss: extend this class, name its sheet in sheets() and call dress(...) in the
+ * constructor, set the stat fields, and override setAction() for custom AI (or just call
+ * chaseAndAttack(range) for simple melee chasers). MODDING.md tells how such a sheet is made.
  */
 public abstract class Boss extends Entity {
     { dyingBlinkTicks = 24; dyingFadeTicks = 20; holdsGround = true; }
 
     private static final Color HP_FG = new Color(220, 50, 30);
 
-    protected Sprite[][] hurtFrames;
-    protected Sprite[][] deathFrames;
+    private MonsterSheet look, deathLook;   // now, and when it dies: always as in its last form
+    private MonsterMoves moves;             // standing, walking and waiting
 
-    // Attack animation state: windup plays the attack frames, damage lands on attackHitFrame.
+    // Attack animation state: the first half of its pictures until the blow lands, then the others.
     protected boolean attackingNow = false;
-    protected int attackFrameCounter = 0;
-    protected int attackFrameIndex = 0;
+    private int attackTick = 0;
     protected int attackCooldownTimer = 0;
     private boolean attackHitApplied = false;
     private boolean attackDodged = false;
     private static final int WARNING = 11;  // a red glint this long before it lands
 
-    protected int attackHitFrame = 3;       // frame index (0-based) within attackFrames that lands the hit
-    protected int attackFrameSpeed = 6;     // ticks per attack frame
+    protected int attackHitTick = 18;       // it lands so many ticks after it began
+    protected int attackTicks = 36;         // and is over after so many
     protected int attackCooldown = 60;      // ticks between attacks
     protected int attackRange;              // pixels; set from solidArea/tileSize in subclass
 
@@ -73,7 +71,9 @@ public abstract class Boss extends Entity {
     protected String phase2Name = null;                 // non-null: rename on transition
     protected boolean phase2FullHeal = false;            // true: heal to maxLife on transition
     protected float phase2AttackCooldownMultiplier = 1f; // < 1 = attacks more often after transition
+    protected int phase2ChangeTicks = 0;                 // > 0: it stands still for so long, shows the DIE row of its first sheet and cannot be hurt
     private boolean phase2Active = false;
+    private int changing = 0;
 
     // Minion summoning: opt in by setting summonMonsterId (null = disabled).
     protected String summonMonsterId = null;
@@ -83,17 +83,19 @@ public abstract class Boss extends Entity {
     private int summonTimer = 0;
     private final java.util.List<Entity> liveSummons = new java.util.ArrayList<>();
 
-    // Dash-evade: opt in by setting evadeDashChance > 0 and dashFrames. When the player's melee
-    // would hit this boss, there's a evadeDashChance chance it dashes away instead of taking the hit.
-    protected Sprite[][] dashFrames;
+    // Dash-evade: opt in by setting evadeDashChance > 0. When the player's melee would hit this
+    // boss, there's a evadeDashChance chance it dashes away instead of taking the hit.
+    protected int dashMove = 0;                          // which of the own moves of its sheet shows it
     protected float evadeDashChance = 0f;
     protected int evadeDashDurationTicks = 14;
     protected int evadeDashDistanceTiles = 2;
     private boolean evadingNow = false;
     private int evadeDashTimer = 0;
 
-    // Teleport: opt in by setting teleportIntervalMinTicks/MaxTicks > 0. Reuses deathFrames played
-    // forward (vanish in place) then reversed (reappear at the new spot), see updateTeleport().
+    // Teleport: opt in by setting teleportIntervalMinTicks/MaxTicks > 0. It vanishes in place, and
+    // appears at the new spot with the same pictures backwards, see updateTeleport().
+    protected int vanishMove = 1;
+    private static final int TELEPORT_TICKS = 54;        // each of the two
     protected int teleportIntervalMinTicks = 0;
     protected int teleportIntervalMaxTicks = 0;
     protected int teleportMinDistanceTiles = 3;
@@ -153,28 +155,40 @@ public abstract class Boss extends Entity {
         setOctagonHurt(centerX, centerY, hitboxWidth / 2, hitboxHeight / 2);
     }
 
-    /**
-     * Loads a [direction][frame] sprite matrix, assuming the sheet's rows are already in the
-     * engine's order: row 0 = DOWN, row 1 = LEFT, row 2 = RIGHT, row 3 = UP.
-     */
-    protected Sprite[][] loadDirectionalSheet(String path, int frameSize) {
-        return loadSpriteMatrix(path, frameSize, frameSize);
-    }
+    /** The sheet of its first form and, if it looks different then, the one of its second. */
+    protected abstract MonsterSheet[] sheets();
 
     /**
-     * Loads a [direction][frame] sprite matrix from a sheet whose rows are in a different order
- * than the engine expects. Just list which direction each row actually is, top to bottom
-     * e.g. a sheet drawn as DOWN, RIGHT, LEFT, UP would be:
-     * <pre>loadDirectionalSheet(path, size, DIR_DOWN, DIR_RIGHT, DIR_LEFT, DIR_UP);</pre>
+     * Puts its first look on. The sheet decides how large it is drawn.
+     * @param stride pixels it covers in one round of its walk
+     * @param hover art pixels between it and its shadow
      */
-    protected Sprite[][] loadDirectionalSheet(String path, int frameSize, int row0, int row1, int row2, int row3) {
-        Sprite[][] raw = loadSpriteMatrix(path, frameSize, frameSize);
-        Sprite[][] sheet = new Sprite[Math.max(raw.length, 4)][];
-        int[] rowDirs = {row0, row1, row2, row3};
-        for (int i = 0; i < rowDirs.length && i < raw.length; i++) {
-            sheet[rowDirs[i]] = raw[i];
-        }
-        return sheet;
+    protected void dress(int stride, int hover) {
+        moves = new MonsterMoves(gp, this, sheets()[0], stride, hover, false, () -> !isPlayerInRange(aggroRange));
+        refreshLook();
+    }
+
+    /** Also when the files have changed. */
+    @Override
+    public void refreshLook() {
+        MonsterSheet[] all = sheets();
+        deathLook = all[all.length - 1];
+        look = phase2Active && changing == 0 ? deathLook : all[0];
+        spriteScale = look.scale;
+        moves.wears(look);
+    }
+
+    // It is followed by so many copies that do what it did a moment ago.
+    protected int copies = 0;
+    private static final int COPY_LAG = 8;
+    private static final float[] COPY_ALPHA = {0.4f, 0.22f};
+    private record Moment(int x, int y, Sprite picture) { }
+    private final java.util.ArrayList<Moment> past = new java.util.ArrayList<>();
+
+    private void remember() {
+        if (copies == 0) return;
+        past.add(0, new Moment(worldX, worldY, resolveCurrentSprite()));
+        while (past.size() > copies * COPY_LAG + 1) past.remove(past.size() - 1);
     }
 
     // When set > range, the boss backs off to this distance between attacks instead of sitting in
@@ -284,8 +298,7 @@ public abstract class Boss extends Entity {
 
     protected void startAttack() {
         attackingNow = true;
-        attackFrameCounter = 0;
-        attackFrameIndex = 0;
+        attackTick = 0;
         attackHitApplied = attackDodged = false;
         attackCone = null;
         onPath = false;
@@ -302,21 +315,17 @@ public abstract class Boss extends Entity {
 
     /** Advances the attack animation and applies damage on the hit frame. Call from update(). */
     protected void updateAttack() {
-        attackFrameCounter++;
-        if (attackFrameCounter == attackHitFrame * attackFrameSpeed - WARNING) gp.player.warnOf(this);
-        int newIndex = attackFrameCounter / attackFrameSpeed;
-        int maxFrames = frameCount(attackFrames, direction);
+        attackTick++;
+        if (attackTick == attackHitTick - WARNING) gp.player.warnOf(this);
 
-        if (newIndex >= maxFrames) {
+        if (attackTick >= attackTicks) {
             attackingNow = false;
             speed = defaultSpeed;
             attackCooldownTimer = attackCooldown;
             attackCone = null;
             return;
         }
-        attackFrameIndex = newIndex;
-
-        if (attackFrameIndex == attackHitFrame && !attackHitApplied) {
+        if (attackTick == attackHitTick) {
             attackHitApplied = true;
             onAttackHit();
         }
@@ -324,7 +333,7 @@ public abstract class Boss extends Entity {
 
     @Override
     public boolean strikesSoon(int ticks) {
-        if (!attackingNow || attackHitApplied || attackDodged || attackHitFrame * attackFrameSpeed - attackFrameCounter > ticks) return false;
+        if (!attackingNow || attackHitApplied || attackDodged || attackHitTick - attackTick > ticks) return false;
         gfx.geom.Cone cone = new gfx.geom.Cone(getCenterX(), getCenterY(), gp.tileSize * attackConeRadiusScale, attackAngle, attackConeHalfAngle);
         return gp.cChecker.checkEntityCone(this, cone, new Entity[]{gp.player}) != 999;
     }
@@ -336,7 +345,7 @@ public abstract class Boss extends Entity {
     @Override
     public boolean hurtsByTouch() { return false; }
 
-    /** Called once, on the hit frame of the attack animation. Default: cone-hitbox melee damage, same shape as the player's attack. */
+    /** Called once, when the attack lands. Default: cone-hitbox melee damage, same shape as the player's attack. */
     protected void onAttackHit() {
         double radius = gp.tileSize * attackConeRadiusScale;
         attackCone = new gfx.geom.Cone(getCenterX(), getCenterY(), radius, attackAngle, attackConeHalfAngle);
@@ -350,6 +359,12 @@ public abstract class Boss extends Entity {
         isHurt = true;
         hurtTimer = hurtDuration;
     }
+
+    /** While the camera of its intro stands still in front of it, in each tick from 1 on. */
+    protected void onShown(int tick) {}
+
+    /** While it turns into its second form, in each tick from 1 on. */
+    protected void onChanging(int tick) {}
 
     /** Called once, the moment the death animation finishes. Override to set defeat flags, advance quests, trigger map transitions, etc. */
     protected void onDefeated() {}
@@ -374,7 +389,10 @@ public abstract class Boss extends Entity {
         // instead of running its normal AI, the camera is showing it off, not fighting it yet.
         // Clears every flag currentSprite() would otherwise prioritize over idle (in case the boss
         // was mid-attack/hurt/evade/teleport at the exact moment the cutscene trigger fired).
+        shownFor = 0;
         if (gp.bossIntroCutscene != null && gp.bossIntroCutscene.getBoss() == this) {
+            shownFor = gp.bossIntroCutscene.heldFor();
+            if (shownFor > 0) onShown(shownFor);
             onPath = false;
             direction = DIR_DOWN;
             attackingNow = false;
@@ -382,7 +400,7 @@ public abstract class Boss extends Entity {
             evadingNow = false;
             teleportPhase = TELEPORT_NONE;
             speed = defaultSpeed;
-            advanceWalkOrIdle(false); // keep the idle animation looping while frozen for the cutscene
+            moves.tick(true); // it still breathes
             return;
         }
 
@@ -392,6 +410,10 @@ public abstract class Boss extends Entity {
         }
 
         checkPhase2Transition();
+        if (changing > 0) {
+            updateChange();
+            return;
+        }
         updateSummons();
 
         if (evadingNow) {
@@ -403,12 +425,11 @@ public abstract class Boss extends Entity {
             if (attackingNow) {
                 updateAttack();
             } else {
-                int prevX = worldX, prevY = worldY;
                 setAction();
-                boolean moving = (worldX != prevX || worldY != prevY);
-                advanceWalkOrIdle(moving);
             }
         }
+        moves.tick(attackingNow || evadingNow || teleportPhase != TELEPORT_NONE);
+        remember();
 
         if (invincible) {
             invincibleCounter++;
@@ -420,15 +441,50 @@ public abstract class Boss extends Entity {
         if (hitFlashCounter > 0) hitFlashCounter--;
     }
 
+    @Override
+    public void stepRemoteInterp() {
+        super.stepRemoteInterp();
+        moves.tick(false);
+        remember();
+    }
+
     /**
      * One-time phase-2 transition at phase2HealthFraction of max life: optional rename, optional
  * full heal, optional faster attacks, then (if summonMonsterId is set) starts periodic minion
      * summoning. All fields default to "off"; a subclass only needs to set the ones it wants.
      */
     private void checkPhase2Transition() {
-        if (phase2Active || phase2HealthFraction <= 0f || dying) return;
+        if (phase2Active || changing > 0 || phase2HealthFraction <= 0f || dying) return;
         if (life > maxLife * phase2HealthFraction) return;
+        if (phase2ChangeTicks <= 0) {
+            enterPhase2();
+            refreshLook();
+            return;
+        }
+        changing = phase2ChangeTicks;
+        attackingNow = evadingNow = isHurt = false;
+        attackCone = null;
+        teleportPhase = TELEPORT_NONE;
+        onPath = false;
+        speed = 0;
+    }
 
+    /** It gets its new name and its life back in the middle of the change, and its new looks at the end. */
+    private void updateChange() {
+        invincible = true;
+        invincibleCounter = 0;
+        if (hitFlashCounter > 0) hitFlashCounter--;
+        changing--;
+        onChanging(phase2ChangeTicks - changing);
+        if (!phase2Active && changing <= phase2ChangeTicks / 2) enterPhase2();
+        if (changing > 0) return;
+        refreshLook();
+        invincible = false;
+        speed = defaultSpeed;
+        attackCooldownTimer = Math.max(attackCooldownTimer, 30);
+    }
+
+    private void enterPhase2() {
         phase2Active = true;
         if (phase2Name != null) name = phase2Name;
         if (phase2FullHeal) life = maxLife;
@@ -490,18 +546,16 @@ public abstract class Boss extends Entity {
     /**
      * Rolls evadeDashChance and, if it hits, dashes this boss away from the player instead of
  * taking the incoming hit, see Entity.tryDodgeIncomingHit(). Only usable once phase 2 has
-     * started, dashFrames is loaded, and the boss isn't already mid-attack/evade/teleport.
+     * started and the boss isn't already mid-attack/evade/teleport.
      */
     @Override
     public boolean tryDodgeIncomingHit() {
-        if (!phase2Active || evadeDashChance <= 0f || dashFrames == null) return false;
+        if (!phase2Active || changing > 0 || evadeDashChance <= 0f) return false;
         if (attackingNow || evadingNow || teleportPhase != TELEPORT_NONE || dying) return false;
         if (bossRandom.nextFloat() >= evadeDashChance) return false;
 
         evadingNow = true;
         evadeDashTimer = evadeDashDurationTicks;
-        spriteNum = 0;
-        spriteCounter = 0;
         double away = Math.atan2(getCenterY() - gp.player.getCenterY(), getCenterX() - gp.player.getCenterX());
         evadeDashTargetX = getCenterX() + Math.cos(away) * gp.tileSize * evadeDashDistanceTiles;
         evadeDashTargetY = getCenterY() + Math.sin(away) * gp.tileSize * evadeDashDistanceTiles;
@@ -513,17 +567,7 @@ public abstract class Boss extends Entity {
     private void updateEvadeDash() {
         evadeDashTimer--;
         moveFreelyToward(evadeDashTargetX, evadeDashTargetY);
-
-        spriteCounter++;
-        if (spriteCounter > animationFrameInterval) {
-            spriteCounter = 0;
-            if (spriteNum < frameCount(dashFrames, direction) - 1) spriteNum++;
-        }
-
-        if (evadeDashTimer <= 0) {
-            evadingNow = false;
-            spriteNum = 0;
-        }
+        if (evadeDashTimer <= 0) evadingNow = false;
     }
 
     /** Ticks down to the next teleport once phase 2 is active; starts the vanish when it fires. */
@@ -539,23 +583,20 @@ public abstract class Boss extends Entity {
     }
 
     /**
-     * Teleport = deathFrames played forward in place (vanish), then a new spot is picked near the
- * player, then deathFrames played backward at the new spot (reappear), reusing the death
-     * animation both ways instead of needing dedicated teleport art.
+     * It vanishes in place, then a new spot is picked near the player, where it appears again with
+     * the same pictures backwards.
      */
     private void updateTeleport() {
-        int maxFrame = frameCount(deathFrames, direction) - 1;
-
         if (teleportPhase == TELEPORT_VANISHING) {
             teleportFrameCounter++;
-            if (teleportFrameCounter / 6 > maxFrame) {
+            if (teleportFrameCounter >= TELEPORT_TICKS) {
                 relocateNearPlayer();
                 teleportPhase = TELEPORT_REAPPEARING;
                 teleportFrameCounter = 0;
             }
         } else { // TELEPORT_REAPPEARING
             teleportFrameCounter++;
-            if (teleportFrameCounter / 6 > maxFrame) {
+            if (teleportFrameCounter >= TELEPORT_TICKS) {
                 teleportPhase = TELEPORT_NONE;
                 teleportTimer = randomInterval(teleportIntervalMinTicks, teleportIntervalMaxTicks);
             }
@@ -581,56 +622,35 @@ public abstract class Boss extends Entity {
         }
     }
 
-    // Separate counter/frame index for the idle animation, so it loops independently of the walk
-    // cycle's spriteNum (which has its own frame count and only advances while actually moving).
-    private int idleSpriteCounter = 0;
-    private int idleSpriteNum = 0;
+    private static final int SHOWN_FROM = 14, SHOWN_TICKS = 96; // when it plays its waiting pictures for the camera
+    private int shownFor = 0;
 
-    private void advanceWalkOrIdle(boolean moving) {
-        if (moving) {
-            spriteCounter++;
-            if (spriteCounter > animationFrameInterval) {
-                spriteNum++;
-                if (spriteNum > walkFrameCount) spriteNum = 1;
-                spriteCounter = 0;
-            }
-        } else {
-            idleSpriteCounter++;
-            if (idleSpriteCounter > animationFrameInterval) {
-                idleSpriteCounter = 0;
-                idleSpriteNum++;
-                if (idleSpriteNum >= frameCount(idleFrames, direction)) idleSpriteNum = 0;
-            }
-        }
+    /** 1 while it is there, less while it vanishes or appears. */
+    private float presence() {
+        if (teleportPhase == TELEPORT_NONE) return 1f;
+        float gone = Math.min(1f, teleportFrameCounter / (float) TELEPORT_TICKS);
+        return teleportPhase == TELEPORT_VANISHING ? 1f - gone : gone;
     }
 
-    private Sprite currentSprite() {
-        if (dying) {
-            int frame = Math.min(dyingCounter / 8, frameCount(deathFrames, direction) - 1);
-            return safeFrame(deathFrames, direction, frame);
-        }
-        if (teleportPhase != TELEPORT_NONE) {
-            int maxFrame = frameCount(deathFrames, direction) - 1;
-            int frame = Math.min(teleportFrameCounter / 6, maxFrame);
-            // Vanishing plays the death animation forward; reappearing plays it backward, so the
-            // boss looks like it's un-vanishing at the new spot instead of just popping in.
-            if (teleportPhase == TELEPORT_REAPPEARING) frame = maxFrame - frame;
-            return safeFrame(deathFrames, direction, frame);
-        }
-        if (evadingNow) {
-            return safeFrame(dashFrames, direction, spriteNum);
-        }
-        if (attackingNow) {
-            return safeFrame(attackFrames, direction, attackFrameIndex);
-        }
-        if (isHurt) {
-            int frame = Math.min((hurtDuration - hurtTimer) / 4, frameCount(hurtFrames, direction) - 1);
-            return safeFrame(hurtFrames, direction, frame);
-        }
-        if (onPath) {
-            return safeFrame(walkFrames, direction, spriteNum - 1);
-        }
-        return safeFrame(idleFrames, direction, idleSpriteNum);
+    @Override
+    protected Sprite resolveCurrentSprite() {
+        if (dying) return MonsterSheet.at(deathLook.row(Act.DIE, direction), dyingCounter, dyingBlinkTicks);
+        if (changing > 0) return MonsterSheet.at(look.row(Act.DIE, direction), phase2ChangeTicks - changing, phase2ChangeTicks);
+        if (shownFor > SHOWN_FROM && shownFor < SHOWN_FROM + SHOWN_TICKS) return MonsterSheet.at(look.row(Act.WAIT, direction), shownFor - SHOWN_FROM, SHOWN_TICKS);
+        if (teleportPhase != TELEPORT_NONE) return MonsterSheet.at(look.own(vanishMove, direction), Math.round((1f - presence()) * TELEPORT_TICKS), TELEPORT_TICKS);
+        if (evadingNow) return MonsterSheet.at(look.own(dashMove, direction), evadeDashDurationTicks - evadeDashTimer, evadeDashDurationTicks);
+        if (attackingNow) return MonsterSheet.atBlow(look.row(Act.ATTACK, direction), attackTick, attackHitTick, attackTicks);
+        if (isHurt) return MonsterSheet.at(look.row(Act.HIT, direction), hurtDuration - hurtTimer, hurtDuration);
+        return moves.picture();
+    }
+
+    @Override
+    protected boolean playsDeath() { return true; }
+
+    @Override
+    protected GroundShadow.Feet standsAt() {
+        GroundShadow.Feet feet = moves.feet();
+        return feet == null || teleportPhase == TELEPORT_NONE ? feet : new GroundShadow.Feet(feet.middle(), feet.ground(), presence() < 0.2f ? 0f : feet.width() * presence());
     }
 
     @Override
@@ -646,7 +666,7 @@ public abstract class Boss extends Entity {
             return;
         }
 
-        Sprite sprite = currentSprite();
+        Sprite sprite = resolveCurrentSprite();
 
         int drawX = screenX - (drawSize - gp.tileSize) / 2;
         int drawY = screenY - (drawSize - gp.tileSize);
@@ -659,6 +679,15 @@ public abstract class Boss extends Entity {
             changeAlpha(g2, 1f);
             return;
         }
+
+        for (int i = copies; i > 0; i--) {
+            if (past.size() <= i * COPY_LAG) continue;
+            Moment m = past.get(i * COPY_LAG);
+            if (m.picture == null || m.picture == sprite && m.x == worldX && m.y == worldY) continue;
+            changeAlpha(g2, COPY_ALPHA[Math.min(i, COPY_ALPHA.length) - 1]);
+            g2.drawImage(m.picture, drawX + m.x - worldX, drawY + m.y - worldY, drawSize, drawSize);
+        }
+        changeAlpha(g2, 1f);
 
         if (sprite != null) {
             g2.drawImage(sprite, drawX, drawY, drawSize, drawSize);
@@ -688,20 +717,4 @@ public abstract class Boss extends Entity {
     }
 
     private float hpTrail = 1f; // runs after the real value, so that you see what a hit took
-
-    private static Sprite safeFrame(Sprite[][] frames, int dir, int frame) {
-        if (frames == null) return null;
-        if (dir < 0 || dir >= frames.length || frames[dir] == null) dir = DIR_DOWN;
-        if (dir < 0 || dir >= frames.length || frames[dir] == null) return null;
-        if (frame < 0) frame = 0;
-        if (frame >= frames[dir].length) frame = frames[dir].length - 1;
-        return frames[dir][frame];
-    }
-
-    private static int frameCount(Sprite[][] frames, int dir) {
-        if (frames == null) return 1;
-        if (dir < 0 || dir >= frames.length || frames[dir] == null) dir = DIR_DOWN;
-        if (dir < 0 || dir >= frames.length || frames[dir] == null) return 1;
-        return Math.max(1, frames[dir].length);
-    }
 }

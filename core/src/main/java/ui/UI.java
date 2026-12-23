@@ -481,7 +481,6 @@ public class UI {
     int counter = 0;
     public Entity npc;
     int charIndex = 0;
-    public float transitionAlpha = 0f;
     // OPTIMIZATION: typewriter text accumulator, replaces String += String concatenation
     // (which allocated a fresh String every character). StringBuilder reuses internal char[].
     private final StringBuilder dialogueBuilder = new StringBuilder(256);
@@ -675,6 +674,7 @@ public class UI {
         journalScreen = new PixelJournal(gp);
         title = new PixelTitle(gp);
         loading = new LoadingScreen(gp);
+        signs = new ExitSigns(gp);
         earlyFetch = new data.EarlyFetch(gp);
 
         Font pixelBase;
@@ -782,6 +782,7 @@ public class UI {
             drawMessage();
             drawLevelUpBanner();
             gp.games.fishing.drawHint(g2);
+            gp.games.drawRange(g2);
             if (gp.thoughts != null) gp.thoughts.draw(g2);
         }
 
@@ -809,7 +810,8 @@ public class UI {
             drawGameOverScreen();
         }
         if (gp.gameState == GamePanel.transitionState) {
-            drawTransition(g2);
+            drawPlayerLife();
+            drawMessage();
         }
 
         if (gp.gameState == GamePanel.levelUpState) {
@@ -836,6 +838,8 @@ public class UI {
         }
 
         if (gp.gameState == GamePanel.minigameState) gp.games.draw(g2);
+
+        gp.passage.draw(g2);
 
         if (actTitleTimer > 0) {
             drawActTitle();
@@ -884,6 +888,11 @@ public class UI {
         actTitleTimer = ACT_TITLE_TOTAL;
     }
 
+    /** Its name is shown for a moment, unless the big title says it. */
+    public void arrivedAt(String name) { if (actTitleTimer <= 0) signs.arrivedAt(name); }
+
+    private final ExitSigns signs;
+
     private void drawActTitle() {
         if (actTitleText == null) return;
         int elapsed = ACT_TITLE_TOTAL - actTitleTimer;
@@ -926,6 +935,7 @@ public class UI {
      *  Must be called from GamePanel.update() so animations run at a fixed rate on weak hardware. */
     public void updateAnimations() {
         animTick++;
+        signs.update();
         loading.update();
         if (gp.gameState == GamePanel.titleState) title.tick(this);
         if (usernameNagTimer > 0) usernameNagTimer--;
@@ -1072,7 +1082,8 @@ public class UI {
         npc = null;
         shopNpc = null;
         subState = commandNum = titleScreenState = 0;
-        transitionAlpha = 0f;
+        gp.passage.finish();
+        signs.clear();
         actTitleTimer = 0;
     }
 
@@ -1089,7 +1100,10 @@ public class UI {
     public void drawBossBar(GdxRenderer g2, String name, String says, float life, float trail, Color c, float... marks) { hud.boss(g2, name, says, life, trail, c, marks); }
 
     /** Names, quest marks and greetings over people. */
-    public void drawNpcHints(GdxRenderer g2) { npcHints.draw(g2); }
+    public void drawNpcHints(GdxRenderer g2) {
+        npcHints.draw(g2);
+        signs.draw(g2);
+    }
 
     /** Small panel under the coins naming the current quest and what to do next. */
     public void drawQuestTracker(GdxRenderer g2, String name, String detail) { hud.quest(g2, name, detail); }
@@ -1949,6 +1963,7 @@ public class UI {
             boolean away = gp.player.inventory.get(i) == gp.mouseH.draggedItem();
             if (away) g2.setAlpha(0.3f);
             g2.drawImage(gp.player.inventory.get(i).down1, slotX, slotY);
+            PixelUi.at(g2, gp.screenHeight, slotX + 4, slotY + 4).fine(gp.player.inventory.get(i), 0, 0);
             if (away) g2.setAlpha(1f);
 
             if (gp.player.inventory.get(i).amount > 1) {
@@ -2024,8 +2039,10 @@ public class UI {
                     int iconX = dFrameX + 20;
                     int iconY = dFrameY + 20;
                     g2.drawImage(item.down1, iconX, iconY, gp.tileSize, gp.tileSize);
+                    PixelUi.at(g2, gp.screenHeight, iconX, iconY).fine(item, 0, 0);
                     g2.setFont(cachedFont(Font.PLAIN, 28F));
                     g2.setColor(Color.white);
+                    if (g2.getFontMetrics().stringWidth(item.name) > dFrameWidth - gp.tileSize - 45) g2.setFont(cachedFont(Font.PLAIN, 20F));
                     g2.drawString(item.name, iconX + gp.tileSize + 10, iconY + gp.tileSize / 2 + 5);
 
                     int statY = iconY + gp.tileSize / 2 + 24;
@@ -2213,7 +2230,7 @@ public class UI {
 
         if (!shopSellTab) {
             for (ShopListing listing : shopNpc.shopItems) {
-                boolean enabled = listing.canPay(gp.player) && listing.inStock();
+                boolean enabled = listing.canPay(gp.player) && listing.inStock() || plainPiece(listing) != null && gp.player.coin >= againPrice(listing);
                 shopMenu.item(MenuItem.button("", () -> buyItem(listing)).enabled(enabled));
                 shopRowActions.add(() -> buyItem(listing));
             }
@@ -2232,7 +2249,7 @@ public class UI {
  * base a sell offer on, a vendor won't buy what they don't deal in). */
     private int listingPriceFor(String itemId) {
         for (ShopListing listing : shopNpc.shopItems) {
-            if (listing.itemId.equals(itemId)) return listing.price;
+            if (listing.itemId.equals(data.ItemFactory.base(itemId))) return listing.price;
         }
         return 0;
     }
@@ -2258,6 +2275,13 @@ public class UI {
             gp.mpClient.sendShopBuy(listing.itemId, 1);
             return;
         }
+        entity.Entity plain = plainPiece(listing);
+        if (plain != null) {
+            if (gp.player.coin < againPrice(listing)) { setShopStatus("Not enough coins."); return; }
+            gp.player.coin -= againPrice(listing);
+            gp.games.forge(plain, againPrice(listing));
+            return;
+        }
         if (!listing.canPay(gp.player) || !listing.inStock()) {
             if (!listing.needs.isEmpty()) setShopStatus(!listing.inStock() ? "Already forged." : gp.player.coin < listing.price ? "Not enough coins." : "Materials are missing.");
             return;
@@ -2276,6 +2300,24 @@ public class UI {
         }
         gp.playSE(audio.SFX.MENU_SELECT);
         setShopStatus((listing.needs.isEmpty() ? "Bought " : "Forged: ") + item.name + ".");
+        rebuildShopRows();
+        if (!listing.needs.isEmpty()) gp.games.forge(item, againPrice(listing));
+    }
+
+    /** What was forged here and is in the bag, but is not a fine piece yet: it can be hammered again. */
+    private entity.Entity plainPiece(ShopListing listing) {
+        if (listing.needs.isEmpty() || listing.inStock()) return null;
+        for (entity.Entity e : gp.player.inventory) if (listing.itemId.equals(e.itemId) && gp.games.canForge(e)) return e;
+        return null;
+    }
+
+    private static int againPrice(ShopListing listing) { return Math.max(5, listing.price / 4); }
+
+    /** From the anvil back to the goods. */
+    public void backToShop(String status) {
+        if (gp.gameState != GamePanel.minigameState || shopNpc == null) return;
+        gp.gameState = GamePanel.shopState;
+        if (!status.isEmpty()) setShopStatus(status);
         rebuildShopRows();
     }
 
@@ -2403,13 +2445,16 @@ public class UI {
         java.util.List<PixelShop.Ware> out = new java.util.ArrayList<>();
         if (shopNpc == null) return out;
         if (!shopSellTab) {
-            for (ShopListing l : shopNpc.shopItems)
-                out.add(new PixelShop.Ware(l.itemId, shop().item(l.itemId), l.price, l.infinite() ? -1 : Math.max(0, l.stock), l.canPay(gp.player) && l.inStock(), l.needs));
+            for (ShopListing l : shopNpc.shopItems) {
+                boolean again = plainPiece(l) != null;
+                out.add(new PixelShop.Ware(l.itemId, shop().item(l.itemId), again ? againPrice(l) : l.price, l.infinite() ? -1 : Math.max(0, l.stock),
+                        again ? gp.player.coin >= againPrice(l) : l.canPay(gp.player) && l.inStock(), again ? java.util.Map.of() : l.needs, again));
+            }
         } else {
             for (int i = 0; ; i++) {
                 entity.Entity item = sellableInventoryItem(i);
                 if (item == null) break;
-                out.add(new PixelShop.Ware(item.itemId, item, offerFor(item.itemId), -1, true, java.util.Map.of()));
+                out.add(new PixelShop.Ware(item.itemId, item, offerFor(item.itemId), -1, true, java.util.Map.of(), false));
             }
         }
         return out;
@@ -2609,12 +2654,12 @@ public class UI {
         // Key bindings table
         g2.setFont(cachedFont(Font.PLAIN, 19F));
         String[] actions = {
-            "Move", "Attack / Confirm", "Spin Attack", "Dash Attack", "Throw Sword", "Shoot", "Dodge Roll", "Blink",
+            "Move", "Attack / Confirm", "Spin Attack", "Dash Attack", "Throw Sword", "Bow (if you have one)", "Dodge Roll", "Blink",
             "Shockwave", "Void Snare", "Frost Nova", "Overdrive",
             "Inventory", "Skill Tree", "Quest Log", "Pause", "Options", "Debug Tools"
         };
         String[] keys = {
-            "W A S D", "ENTER / Click", "Hold Attack", "Attack in a Roll", "B / Right click", "F", "SHIFT + Move", "SPACE",
+            "W A S D", "ENTER / Click", "Hold Attack", "Attack in a Roll", "B / Right click", "Hold F", "SHIFT + Move", "SPACE",
             "Z", "X", "C", "V", "E", "K", "Q", "P", "ESC", "Ctrl+D / F9"
         };
 
@@ -2744,42 +2789,6 @@ public class UI {
             }
         }
     }
-    private int transitionHoldCounter = 0;
-    private static final int TRANSITION_HOLD_FRAMES = 10; // frames to stay fully black after map loads
-
-    public void drawTransition(GdxRenderer g2) {
-        // Phase 0: Fade to black
-        if (subState == 0) {
-            transitionAlpha += 0.033f; // ~30 frames
-            if (transitionAlpha >= 1.0f) {
-                transitionAlpha = 1.0f;
-                gp.changeMap();
-                transitionHoldCounter = 0;
-                subState = 1;
-            }
-        }
-        // Phase 1: Hold fully black, wait for player + camera to settle
-        else if (subState == 1) {
-            transitionAlpha = 1.0f;
-            transitionHoldCounter++;
-            if (transitionHoldCounter >= TRANSITION_HOLD_FRAMES) {
-                subState = 2;
-            }
-        }
-        // Phase 2: Fade from black, slow cinematic reveal
-        else if (subState == 2) {
-            transitionAlpha -= 0.02f; // ~50 frames (~0.83s)
-            if (transitionAlpha <= 0f) {
-                transitionAlpha = 0f;
-                subState = 0;
-                gp.gameState = GamePanel.playState;
-            }
-        }
-
-        g2.setColor(cachedColor(0, 0, 0, (int)(transitionAlpha * 255)));
-        g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
-    }
-
     public void drawLevelUpScreen() {
         int w = 420, h = 340;
         int x = (gp.screenWidth - w) / 2;

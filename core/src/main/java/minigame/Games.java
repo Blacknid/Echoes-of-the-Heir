@@ -19,6 +19,8 @@ public final class Games {
     final GamePanel gp;
     public final Fishing fishing;
     public final Wishes wishes;
+    /** Archery, which is played out in the world. */
+    public final Range range;
     private MiniGame running;
     private boolean fromKey;
     private int life;
@@ -29,11 +31,14 @@ public final class Games {
         this.gp = gp;
         fishing = new Fishing(this);
         wishes = new Wishes(this);
+        range = new Range(this);
     }
 
     private MiniGame create(String id, NPC_Generic with) {
         return switch (id == null ? "" : id) {
             case "dice" -> new Dice(this, with);
+            case Cups.ID -> new Cups(this, with);
+            case Music.ID -> new Music(this, with);
             case "board" -> new WishBoard(this, with);
             default -> null;
         };
@@ -46,12 +51,23 @@ public final class Games {
         return !gp.multiplayerMode && (gp.mpClient == null || !gp.mpClient.isConnected()) && (gp.bleSession == null || !gp.bleSession.isActive());
     }
 
-    public boolean has(String id) { return allowed() && ("dice".equals(id) || "board".equals(id)); }
+    public boolean has(String id) { return allowed() && ("dice".equals(id) || Cups.ID.equals(id) || Range.ID.equals(id) || Music.ID.equals(id) && com.badlogic.gdx.Gdx.app.getType() != com.badlogic.gdx.Application.ApplicationType.Android || "board".equals(id)); }
 
     public void start(String id, NPC_Generic with) {
+        if (Range.ID.equals(id)) { if (allowed()) range.start(with); return; }
         MiniGame g = allowed() ? create(id, with) : null;
         if (g != null) start(g);
     }
+
+    /** Hammer something that lies in the bag already; at best it becomes a fine one. False if that is not possible here. */
+    public boolean forge(entity.Entity piece, int again) {
+        if (!canForge(piece)) return false;
+        start(new Forging(this, piece, again));
+        return true;
+    }
+
+    /** Swords and shields that are not fine yet. */
+    public boolean canForge(entity.Entity piece) { return allowed() && piece != null && entity.GroundItem.isGear(piece) && !data.ItemFactory.isFine(piece.itemId) && data.ItemFactory.create(gp, data.ItemFactory.fine(piece.itemId)) != null; }
 
     void start(MiniGame g) {
         running = g;
@@ -74,6 +90,7 @@ public final class Games {
     /** Every tick, also while nothing is played. */
     public void update() {
         rest();
+        range.update();
         if (gp.gameState != GamePanel.minigameState) {
             if (running != null) running.over();
             running = null;                             // the game was left for the title, or loaded
@@ -101,6 +118,9 @@ public final class Games {
     public void click(int x, int y) { if (running != null) running.click(x, y); }
     public void draw(GdxRenderer g2)        { if (running != null) running.draw(g2); }
     public void drawInWorld(GdxRenderer g2) { if (running != null) running.drawInWorld(g2); }
+    public int heroHop() { return running == null ? 0 : running.heroHop(); }
+    /** Words and points of the archery, over the world. */
+    public void drawRange(GdxRenderer g2)    { range.draw(g2); }
     /** On the ground, under everybody. */
     public void drawOnWater(GdxRenderer g2)  { fishing.drawOnWater(g2); }
     public void drawBehindPlayer(GdxRenderer g2) { fishing.drawBehindPlayer(g2); }
@@ -121,17 +141,39 @@ public final class Games {
         return false;
     }
 
+    /** What can stand on the shelf in the journal, and who gives it for what. */
+    public static final String[] PRIZES = { "star_cup", "bone_die", "little_flute", "golden_arrow" };
+    public static String prizeName(String what) {
+        return switch (what) {
+            case "star_cup" -> "a star cup";
+            case "bone_die" -> "a bone die";
+            case "little_flute" -> "a little flute";
+            default -> "a golden arrow";
+        };
+    }
+
+    /** Something to keep from somebody, once. It stands on the shelf in the journal. */
+    boolean prize(String what) {
+        if (hasPrize(what)) return false;
+        set("prize", what, 1);
+        gp.playSE(audio.SFX.LEVEL_UP, 0.6f, 1.2f);
+        return true;
+    }
+    public boolean hasPrize(String what) { return record("prize", what) > 0; }
+
     // ── Enough for now ───────────────────────────────────────────────────────
 
     /** How many rounds are left, of so many. */
     int left(String what, int of) { return Math.max(0, of - record("rest", what)); }
 
-    void use(String what) {
-        add("rest", what, 1);
+    void use(String what) { use(what, 1); }
+
+    void use(String what, int n) {
+        add("rest", what, n);
         resting.put(what, REST);
     }
 
-    public boolean tired(String game) { return "dice".equals(game) && left("dice", Dice.ROUNDS) == 0; }
+    public boolean tired(String game) { return "dice".equals(game) && left("dice", Dice.ROUNDS) == 0 || Cups.ID.equals(game) && Cups.tired(this); }
 
     private void rest() {
         int now = gp.eManager == null ? 0 : gp.eManager.dayState / 2; // day and evening, or night and morning

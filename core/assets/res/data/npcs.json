@@ -520,6 +520,9 @@
       "rain": ["Wet strings. No good."],
       "withered_tree": ["You went up close to that tree? Madness."]
     },
+    "game": "archery",
+    "gameAsk": "Three rounds, six arrows each. You may use mine. Do you want to try the range?",
+    "gameYes": "Take the bow",
     "idleSprite": "/res/NPC/Archer_idle",
     "idleFramesPerRow": [6],
     "staticNPC": true,
@@ -1084,6 +1087,9 @@
       "rain": ["Listen. The rain plays along."],
       "phantom": ["The sad voice has stopped. I almost miss it."]
     },
+    "game": "music",
+    "gameAsk": "You listen well. Would you like to play a tune with me?",
+    "gameYes": "Play along",
     "idleSprite": "/res/NPC/Main/Flutist",
     "idleFramesPerRow": [6],
     "interactRange": 96,
@@ -1342,6 +1348,9 @@
       "rain": ["Fresh rainwater. Useful."],
       "phantom": ["You broke an Echo? What did it feel like?"]
     },
+    "game": "cups",
+    "gameAsk": "Your eyes are quick, I can see that. Three cups, one coin. Shall we?",
+    "gameTired": "The cups need a rest. And so does my purse. Come back later.",
     "lightColor": "#C08CFF",
     "idleSprite": "/res/NPC/Magic_Trader",
     "standsOnProp": true,

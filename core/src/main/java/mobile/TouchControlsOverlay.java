@@ -80,10 +80,8 @@ public class TouchControlsOverlay {
 
     private final List<SkillEntry> skills = new ArrayList<>();
 
-    // shotKeyPressed must go true-then-false within one input sample: Player.update() reads it
-    // as "was the shoot key freshly pressed" (only cleared by KeyHandler.keyUp on desktop), so a
-    // held-true value from a tap would otherwise fire every frame the cooldown allows.
-    private boolean shotArmedThisFrame = false;
+    /** A finger holds the bow pulled; the same as its key being down. */
+    private boolean shotHeld = false;
     private boolean attackButtonHeld = false;
     private long attackButtonPressStartedAt = 0L;
     private long inventoryButtonPressStartedAt = 0L;
@@ -160,7 +158,7 @@ public class TouchControlsOverlay {
 
         dashButton = addActionButton(skin, "DASH", () -> gp.keyH.dashPressed = true);
         attackButton = addAttackButton(skin);
-        shotButton = addActionButton(skin, "SHOT", () -> shotArmedThisFrame = true);
+        shotButton = addShotButton(skin);
         pauseButton = addActionButton(skin, "PAUSE", this::pause); //pause, should be on top middle
         inventoryButton = addInventoryButton(skin);
 
@@ -309,6 +307,7 @@ public class TouchControlsOverlay {
             if (wasInPlayState) {
                 releaseJoystick();
                 attackButtonHeld = false;
+                holdShot(false);
                 skillRadialArmed = false;
                 skillRadial.close();
             }
@@ -324,13 +323,6 @@ public class TouchControlsOverlay {
             } else {
                 gp.keyH.enterPressed = false;
             }
-        }
-
-        if (shotArmedThisFrame) {
-            gp.keyH.shotKeyPressed = true;
-            shotArmedThisFrame = false;
-        } else if (play) {
-            gp.keyH.shotKeyPressed = false;
         }
     }
 
@@ -472,6 +464,32 @@ public class TouchControlsOverlay {
         TextButton b = new TextButton(label, skin);
         b.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { onTap.go(); }
+        });
+        stage.addActor(b);
+        actionButtons.add(b);
+        return b;
+    }
+
+    private void holdShot(boolean down) {
+        if (down == shotHeld) return;
+        shotHeld = down;
+        gp.actions.setPhysical(main.input.InputBindings.tokensFor(main.input.InputBindings.SHOOT).get(0), down);
+    }
+
+    private TextButton addShotButton(Skin skin) {
+        TextButton b = new TextButton("SHOT", skin);
+        b.addListener(new ClickListener() {
+            @Override
+            public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                holdShot(true);
+                return super.touchDown(event, x, y, pointer, button);
+            }
+
+            @Override
+            public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                super.touchUp(event, x, y, pointer, button);
+                holdShot(false);
+            }
         });
         stage.addActor(b);
         actionButtons.add(b);

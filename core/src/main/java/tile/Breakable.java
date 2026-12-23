@@ -160,6 +160,9 @@ public class Breakable extends interactiveTile {
         return k.extraScale() > 1.5f ? HEAVY : round ? ROUND : SOLID;
     }
 
+    /** Clay breaks from any arrow, wood only from a strong one, and big crates from none. */
+    public boolean givesToArrow(float power) { return !hard && !isHeavy() && (kind.stuff() == PieceArt.Kind.CLAY || power > 0.7f); }
+
     public Weight weight() { return weight; }
     public boolean yields() { return !hard; }
     /** Enough for a heavy plate. */

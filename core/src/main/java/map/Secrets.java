@@ -40,6 +40,7 @@ public final class Secrets {
     private final SignalLook look;
     /** The high ones among the bridges: one can be on them or below. */
     public final Decks decks;
+    public final Heights heights;
     private final List<IT_Bridge> bridges = new ArrayList<>();
     private final List<Rect> ways = new ArrayList<>();     // open bridges and broken walls: what lies below no longer counts
     private final Set<String> fights = new HashSet<>();    // signals of the fights that go on right now
@@ -49,6 +50,7 @@ public final class Secrets {
         this.gp = gp;
         look = new SignalLook(gp);
         decks = new Decks(gp);
+        heights = new Heights(gp);
     }
 
     /** Another map. */

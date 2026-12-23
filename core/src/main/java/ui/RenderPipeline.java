@@ -26,7 +26,7 @@ public class RenderPipeline {
     // re-added in the optimization pass if paused-state CPU cost ever matters (it won't on the GPU).
     private boolean worldCacheValid = false;
 
-    private Sprite agroEnemyIndicator;
+    private Sprite agroEnemyIndicator, wondersIndicator;
 
     ArrayList<Entity> entityList = new ArrayList<>(150);
     int entityListIndex = 0;
@@ -57,6 +57,7 @@ public class RenderPipeline {
         hillFront = new environment.HillFront(gp, hillLight);
         agroEnemyIndicator = util.ResourceCache.loadScaledImageIfPresent(
             "/res/effects/aggro_enemy.png", gp.tileSize / 2, gp.tileSize / 2);
+        wondersIndicator = util.ResourceCache.loadScaledImageIfPresent("/res/effects/wonders_enemy.png", gp.tileSize / 2, gp.tileSize / 2);
     }
 
     public void invalidateWorldCache() {
@@ -168,7 +169,10 @@ public class RenderPipeline {
             }
             swingBeforeEntity(g2, e);
             g2.setAlpha(1f);
-            if (e == gp.player) gp.games.drawBehindPlayer(g2);
+            if (e == gp.player) {
+                gp.passage.drawDoorway(g2);
+                gp.games.drawBehindPlayer(g2);
+            }
             if (gp.mapEditor.seesThrough(e)) g2.setAlpha(0.25f);
             g2.setShade(shadeOn(e));
             e.draw(g2);
@@ -215,6 +219,7 @@ public class RenderPipeline {
         boolean title = gp.gameState == GamePanel.titleState; // scenery only: no player, no hints
         if (!title) {
             gp.player.drawCombatFx(g2);
+            gp.traces.draw(g2);
             gp.games.drawInWorld(g2);
             gp.drawLocalPlayerNametag(g2);
         }
@@ -289,7 +294,9 @@ public class RenderPipeline {
 
     private map.Decks decks() { return gp.eHandler.secrets.decks; }
     /** Darker in the shadow of a high bridge. */
-    private float shadeOn(Entity e) {
+    private float shadeOn(Entity e) { return e == gp.player ? shadeBelow(e) * gp.passage.heroShade() : shadeBelow(e); }
+
+    private float shadeBelow(Entity e) {
         if (decks().isEmpty() || e.type != Entity.TYPE_PLAYER && e.type != Entity.TYPE_NPC && e.type != Entity.TYPE_MONSTER || decks().on(e) != null) return 1f;
         float most = 0f;
         for (map.Decks.Deck d : decks().all()) most = Math.max(most, d.bridge.shadeAt(e.getCenterX(), e.worldY + gp.tileSize - 6));
@@ -437,6 +444,8 @@ public class RenderPipeline {
         }
         for (Entity e : gp.npc) if (e != null && !isOnBridge(e)) e.drawGroundShadowPass(g2);
         if (gp.gameState == GamePanel.titleState) return;
+        gp.exitSense.drawOnGround(g2);
+        gp.traces.drawOnGround(g2);
         for (Entity e : gp.monster) if (e != null && !isOnBridge(e)) e.drawGroundShadowPass(g2);
         for (Entity e : gp.particleList) if (e != null && !isOnBridge(e) && gp.isEntityInViewport(e, gp.tileSize)) e.drawGroundShadowPass(g2);
         gp.drawRemoteShadows(g2);
@@ -903,10 +912,12 @@ public class RenderPipeline {
         int psx = gp.player.screenX, psy = gp.player.screenY;
         int iw = agroEnemyIndicator.getWidth(), ih = agroEnemyIndicator.getHeight();
         for (Entity m : gp.monster) {
-            if (m == null || m.alertTick <= 0 || m.dying) continue;
-            float progress = m.alertTick / (float) ALERT_DURATION; // 1.0 → 0.0
+            int left = m == null || m.dying ? 0 : m.alertTick;
+            boolean wonders = left <= 0 && m instanceof data.DataDrivenMonster d && !m.dying && (left = d.wonders) > 0 && wondersIndicator != null;
+            if (left <= 0) continue;
+            float progress = left / (float) ALERT_DURATION; // 1.0 → 0.0
             // Hops up and settles, by whole art pixels and never scaled; blinks away at the end.
-            if (progress < 0.2f && m.alertTick / 3 % 2 == 0) continue;
+            if (progress < 0.2f && left / 3 % 2 == 0) continue;
             float in = Math.min(1f, (1f - progress) / 0.25f);
             int hop = (int) Math.round(Math.sin(in * Math.PI) * 6 - (1 - in) * 4) * Math.max(1, (int) Math.round(gp.scale));
             int drawW = iw, drawH = ih;
@@ -915,7 +926,7 @@ public class RenderPipeline {
             int drawX = sx + (gp.tileSize - drawW) / 2;
             int drawY = sy - drawH - 6 - hop;
             g2.setAlpha(1f);
-            g2.drawImage(agroEnemyIndicator, drawX, drawY, drawW, drawH);
+            g2.drawImage(wonders ? wondersIndicator : agroEnemyIndicator, drawX, drawY, drawW, drawH);
             g2.setAlpha(1f);
         }
     }
