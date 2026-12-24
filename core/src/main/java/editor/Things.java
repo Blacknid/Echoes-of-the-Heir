@@ -39,7 +39,7 @@ final class Things {
     /** What the Secrets tool places. A chest that waits for a signal is a type of its own here. */
     static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge",
         "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal",
-        "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal");
+        "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal", "IT_SunSpot");
     /** Those that each place has its own picture of, see tile.SecretArt. */
     private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note", "SwordStone", "IT_CrackedFloor", "IT_ResetStone", "IT_Lamp", "IT_Crystal");
     private static final List<String> NUMBERS = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
@@ -154,7 +154,7 @@ final class Things {
     static List<EditorPanel.Item> secrets() {
         String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Target", "IT_Target"}, {"Fight area", "IT_FightArea"},
             {"Gate", "IT_Gate"}, {"Ink wall", "IT_InkWall"}, {"Hidden chest", "HiddenChest"}, {"Bridge", "IT_Bridge"},
-            {"Cracked wall", "IT_CrackedWall"}, {"Cracked floor", "IT_CrackedFloor"}, {"Current", "IT_Current"}, {"Reset stone", "IT_ResetStone"}, {"Lamp", "IT_Lamp"}, {"Crystal", "IT_Crystal"}, {"Waterfall", "IT_Waterfall"}, {"Big leaf", "IT_BigLeaf"}, {"Bouncy mushroom", "IT_Bouncer"}, {"Hanging vine", "IT_Vine"}, {"Animal", "IT_Animal"},
+            {"Cracked wall", "IT_CrackedWall"}, {"Cracked floor", "IT_CrackedFloor"}, {"Current", "IT_Current"}, {"Reset stone", "IT_ResetStone"}, {"Lamp", "IT_Lamp"}, {"Crystal", "IT_Crystal"}, {"Waterfall", "IT_Waterfall"}, {"Big leaf", "IT_BigLeaf"}, {"Bouncy mushroom", "IT_Bouncer"}, {"Hanging vine", "IT_Vine"}, {"Animal", "IT_Animal"}, {"Sun spot", "IT_SunSpot"},
             {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"},
             {"Sword in a stone", "SwordStone"} };
         List<EditorPanel.Item> out = new ArrayList<>();
@@ -384,10 +384,26 @@ final class Things {
             }
             case "IT_Vine" -> {
                 boolean berries = "true".equals(property(block, "berries"));
+                String look = tile.IT_Vine.LOOKS.contains(property(block, "look")) ? property(block, "look") : tile.IT_Vine.LOOKS.get(0);
+                List<String> names = List.of("vine", "roots", "moss beard", "stone spike", "giant blossom");
+                out.add(new Setting("Look", names.get(tile.IT_Vine.LOOKS.indexOf(look)), d -> {
+                    String v = next(tile.IT_Vine.LOOKS, look, d);
+                    String b = TmxPatcher.withProperty(block, "look", null, v.equals(tile.IT_Vine.LOOKS.get(0)) ? null : v);
+                    change.accept(tile.IT_Vine.canBear(v) ? b : TmxPatcher.withProperty(b, "berries", "bool", null));
+                    say.accept(switch (v) { case "spike" -> "Water drips from it"; case "blossom" -> "It glows, and pollen falls from it"; default -> "It sways when one walks through"; });
+                }));
                 out.add(count("Length", "length", 2, 1, tile.IT_Vine.MOST, block, change));
-                out.add(new Setting("Berries", berries ? "yes" : "no", d -> {
+                if (tile.IT_Vine.canBear(look)) out.add(new Setting("Berries", berries ? "yes" : "no", d -> {
                     change.accept(TmxPatcher.withProperty(block, "berries", "bool", berries ? null : "true"));
                     say.accept(berries ? "Only leaves" : "They give light. Picked, the hero shines for a minute");
+                }));
+            }
+            case "IT_SunSpot" -> {
+                boolean leaves = !"false".equals(property(block, "leaves"));
+                out.add(count("Tiles", "wide", tile.IT_SunSpot.USUAL, 1, tile.IT_SunSpot.MOST, block, change));
+                out.add(new Setting("Leaves", leaves ? "yes" : "no", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "leaves", "bool", leaves ? "false" : null));
+                    say.accept(leaves ? "Clear light" : "Leaves above the hole move in the wind");
                 }));
             }
             case "IT_Bouncer" -> {

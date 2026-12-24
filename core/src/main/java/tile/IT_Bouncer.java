@@ -14,8 +14,8 @@ import main.GamePanel;
  */
 public final class IT_Bouncer extends interactiveTile {
 
-    private static final int W = 24, H = 22;
-    private static final int[] FRAMES = { 1, 1, 1, 2, 2, 2, 1, 1, 0, 2 }; // after a throw, three ticks each
+    private static final int COUNT = 5;
+    private static final int[] FRAMES = { 2, 2, 3, 3, 3, 4, 1, 1, 0, 4, 4, 0, 1 }; // after a throw, three ticks each; 0 at rest, 1 and 2 pressed, 4 and 3 stretched
     private static final int[] OFF = { 0, 12, -12, 24, -24 };
 
     /** The way it throws, and how many tiles. */
@@ -137,14 +137,15 @@ public final class IT_Bouncer extends interactiveTile {
         if (frames == null) {
             Sprite all = SecretArt.anywhere("bouncer");
             if (all == null) return null;
-            frames = new Sprite[] { all.getSubimage(0, 0, W, H), all.getSubimage(W, 0, W, H), all.getSubimage(2 * W, 0, W, H) };
+            frames = new Sprite[COUNT];
+            for (int k = 0, w = all.getWidth() / COUNT; k < COUNT; k++) frames[k] = all.getSubimage(k * w, 0, w, all.getHeight());
         }
         return frames[i];
     }
 
     @Override public void onAttackHit(Entity player) { if (gp.ticks() - thrownAt > 30) thrownAt = gp.ticks() - 9; }
     @Override public void draw(GdxRenderer g2) { SecretArt.stand(g2, this, frame()); }
-    @Override public void drawGroundShadowPass(GdxRenderer g2) { SecretArt.shadow(g2, this, 18); }
+    @Override public void drawGroundShadowPass(GdxRenderer g2) { SecretArt.shadow(g2, this, 27); }
     @Override public Rect artBounds() { return SecretArt.bounds(this, art(0)); }
     @Override public Sprite portraitSprite() { return art(0); }
 }

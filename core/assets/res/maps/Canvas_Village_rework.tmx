@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="81" nextobjectid="3042">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="81" nextobjectid="3044">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
   <property name="ambience" value="village"/>
@@ -29305,6 +29305,15 @@
     <property name="variant" value="flower_blue"/>
    </properties>
    <point/>
+  </object>
+  <object id="3043" name="Cracked wall" type="IT_CrackedWall" x="352" y="2080" width="64" height="64">
+   <properties>
+    <property name="spawnId" value="from_canvas_village_rework"/>
+    <property name="targetMap" value="lush_cave"/>
+    <property name="targetCol" type="int" value="-1"/>
+    <property name="targetRow" type="int" value="-1"/>
+    <property name="behind" value="away"/>
+   </properties>
   </object>
  </objectgroup>
  <objectgroup id="4" name="Collision" visible="0">

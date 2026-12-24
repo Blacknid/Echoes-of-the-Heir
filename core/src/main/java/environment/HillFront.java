@@ -50,8 +50,8 @@ public final class HillFront {
                     case "n" -> BACK;
                     case "nw" -> BACK | LEFT;
                     case "ne" -> BACK | RIGHT;
-                    case "w", "sw", "wf", "wff", "swf", "swff", "faceL", "faceL2", "baseL", "footL" -> LEFT;
-                    case "e", "se", "ef", "eff", "sef", "seff", "faceR", "faceR2", "baseR", "footR" -> RIGHT;
+                    case "w", "sw", "wf", "wff", "swf", "swff", "faceL", "faceL2", "faceL3", "baseL", "footL" -> LEFT;
+                    case "e", "se", "ef", "eff", "sef", "seff", "faceR", "faceR2", "faceR3", "baseR", "footR" -> RIGHT;
                     case "iNW", "d1" -> NOTCH_LEFT;
                     case "iNE", "d2" -> NOTCH_RIGHT;
                     default -> 0;
@@ -64,7 +64,7 @@ public final class HillFront {
 
     /** Right after somebody was drawn. {@code bridges}: those are there already and lie over the edge, so it must not come up through them. */
     public void cover(GdxRenderer g2, Entity e, boolean bridges) {
-        boolean person = e.type == Entity.TYPE_PLAYER || e.type == Entity.TYPE_NPC || e.type == Entity.TYPE_MONSTER;
+        boolean person = !(e instanceof tile.IT_Prop) && (e.type == Entity.TYPE_PLAYER || e.type == Entity.TYPE_NPC || e.type == Entity.TYPE_MONSTER); // a tree stands where it was put, also over an edge
         if (known().isEmpty() || e == gp.player && gp.player.isHopping()) return;
         int t = gp.tileSize, px = t / ART, x0 = e.worldX + e.solidArea.x, x1 = x0 + e.solidArea.width, foot = e.worldY + e.solidArea.y + e.solidArea.height;
         int cx = (x0 + x1) / 2, cy = foot - e.solidArea.height / 2, reach = person ? t / 4 : t / 2;

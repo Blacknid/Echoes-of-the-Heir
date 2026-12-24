@@ -46,7 +46,7 @@ final class Selection {
     void onMapChanged() {
         box = null;
         layer = NO_GROUND;
-        ground = Math.max(0, editor.busiestLayer(gid -> true));
+        ground = editor.mainLayer();
         countKey = "";
         ghostsOf = null;
     }

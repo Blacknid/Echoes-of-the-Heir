@@ -75,7 +75,7 @@ final class CliffTool {
     boolean isDirty() { return !cliffs.all.equals(saved.all); }
     void wasSaved() { saved = cliffs; }
 
-    private Map<Integer, int[]> made(Cliffs of) { return of.tiles(this::firstGid, this::columns); }
+    private Map<Integer, int[]> made(Cliffs of) { return of.tiles(this::firstGid, this::columns, this::count); }
 
     private TileManager.Tileset sheet(String path) {
         for (TileManager.Tileset t : gp.tileM.getTilesets()) if (t.source().endsWith(path)) return t;
@@ -83,6 +83,7 @@ final class CliffTool {
     }
     private int firstGid(String path) { TileManager.Tileset t = sheet(path); return t == null ? 0 : t.firstGID(); }
     private int columns(String path) { TileManager.Tileset t = sheet(path); return t == null ? 1 : t.columns(); }
+    private int count(String path) { TileManager.Tileset t = sheet(path); return t == null ? 0 : t.tileCount(); }
 
     /** The kinds of rock this map has the tiles for. */
     List<EditorPanel.Item> looks() {

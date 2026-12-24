@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.ToIntFunction;
 
 import map.Cliffs.Cliff;
 import map.Cliffs.Look;
+import map.Cliffs.Sheets;
 import map.Cliffs.Stair;
 import map.Cliffs.Way;
 
@@ -211,20 +211,21 @@ public final class CliffShape {
             if (face(c - 1, r) == height && look.has("faceW")) return look.of("faceW");
             if (face(c + 1, r) == height && look.has("faceE")) return look.of("faceE");
         }
-        return k % 2 == 0 ? look.of("face" + side + "2", "face" + side, "face") : look.of("face" + side, "face");
+        return look.of("face" + side + (k % 2 == 0 ? "2" : k > 2 ? "3" : ""), "face" + side, "face"); // face3: the odd rows further down
     }
 
-    private static int pick(int[][] those, int c, int r, int first, int columns) {
-        if (those == null || first <= 0) return 0;
+    /** The tile for this cell out of those that fit, or 0. A map that does not know the newer tiles of the sheet gets the first one. */
+    private int pick(int[][] those, int c, int r, Sheets sheets) {
+        if (those == null) return 0;
         int mix = c * 73856093 ^ r * 19349663;
         mix = (mix ^ mix >>> 15) * 0x85ebca6b;
-        int[] at = those[Math.floorMod(mix ^ mix >>> 13, those.length)];
-        return first + at[1] * columns + at[0];
+        int gid = sheets.gid(look.sheet(), those[Math.floorMod(look.across().contains(those) ? c : mix ^ mix >>> 13, those.length)]);
+        return gid > 0 ? gid : sheets.gid(look.sheet(), those[0]);
     }
 
     /** Everything outside a room is rock. */
-    void darkness(Cliffs all, Map<Integer, int[]> out, ToIntFunction<String> firstGid, ToIntFunction<String> columns) {
-        int gid = pick(look.of("c"), 0, 0, firstGid.applyAsInt(look.sheet()), columns.applyAsInt(look.sheet()));
+    void darkness(Cliffs all, Map<Integer, int[]> out, Sheets sheets) {
+        int gid = pick(look.of("c"), 0, 0, sheets);
         if (gid == 0) return;
         for (int i = top.nextSetBit(0); i >= 0; i = top.nextSetBit(i + 1)) if (isInside(i % cols, i / cols) && !openTo(all, i)) out.put(i, new int[] { 0, gid });
     }
@@ -235,39 +236,41 @@ public final class CliffShape {
         return false;
     }
 
-    void tiles(Cliffs all, Map<Integer, int[]> out, ToIntFunction<String> firstGid, ToIntFunction<String> columns) {
-        int first = firstGid.applyAsInt(look.sheet());
-        if (first <= 0) return;
-        int wide = columns.applyAsInt(look.sheet());
+    void tiles(Cliffs all, Map<Integer, int[]> out, Sheets sheets) {
+        if (sheets.first().applyAsInt(look.sheet()) <= 0) return;
         BitSet onStairs = new BitSet();
         for (Stair s : cliff.stairs()) {
-            int row = edgeOf(s), its = way(s) == null ? 0 : firstGid.applyAsInt(way(s).sheet());
+            int row = edgeOf(s), its = way(s) == null ? 0 : sheets.first().applyAsInt(way(s).sheet());
             if (row < 0 || its <= 0) continue;
             Way way = way(s);
             for (int k = 0; k <= height + 1; k++) {
                 int[][] pair = way.tiles().get(k == 0 ? "top" : k == height + 1 ? "below" : k == height ? "foot" : k % 2 == 0 && way.tiles().containsKey("mid2") ? "mid2" : "mid");
-                if (pair == null || row + k >= rows) continue;
+                if (row + k >= rows) continue;
                 for (int c = s.col(); c < s.col() + s.wide(); c++) {
-                    int[] at = pair[(c - s.col()) % pair.length];
-                    put(out, (row + k) * cols + c, its + at[1] * columns.applyAsInt(way.sheet()) + at[0], false);
-                    if (k <= height) onStairs.set((row + k) * cols + c);
+                    int gid = pair == null ? 0 : sheets.gid(way.sheet(), pair[(c - s.col()) % pair.length]);
+                    if (gid > 0) put(out, (row + k) * cols + c, gid, false);
+                    if (gid > 0 || k > height) onStairs.set((row + k) * cols + c); // nothing grows in front of it
                 }
             }
         }
-        int[][] ground = look.of("c");
+        int[][] ground = look.of("c"), below = look.of("below");
         for (int r = r0; r < r1; r++) for (int c = c0; c < c1; c++) {
             int i = r * cols + c;
             if (onStairs.get(i) || cliff.room() && top.get(i) && openTo(all, i)) continue;
             if (top.get(i)) {
                 int behind = hidden(c, r);
-                if (behind > 0) put(out, i, pick(faceTile(c, r, behind), c, r, first, wide), false);
+                if (behind > 0) put(out, i, pick(faceTile(c, r, behind), c, r, sheets), false);
                 int[][] those = topTile(c, r);
                 if (those == null && look.fill() && !cliff.room()) those = ground;
-                int gid = pick(those, c, r, first, wide);
+                int gid = pick(those, c, r, sheets);
                 if (gid > 0) put(out, i, gid, those == ground);
             } else {
                 int k = face(c, r);
-                if (k > 0) put(out, i, pick(faceTile(c, r, k), c, r, first, wide), false);
+                if (k > 0) put(out, i, pick(faceTile(c, r, k), c, r, sheets), false);
+                else if (below != null && r > 0 && face(c, r - 1) == height) { // what grows in front of it, on the ground
+                    int gid = pick(below, c, r, sheets);
+                    if (gid > 0) put(out, i, gid, false);
+                }
             }
         }
     }

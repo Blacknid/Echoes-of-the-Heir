@@ -458,6 +458,9 @@ The lines at the bottom of the loading screen are in `core/assets/res/data/tips.
 The map property `particles` says what floats in the air, several with commas: `pollen`, `petals`, `spores`, `ash`, `mist`, `dust`,
 `embers`, and falling leaves: `leaves` (green), `autumn` (orange) or `blight` (dark red). In the map editor it is *Air*.
 
+`lightBeams` = `sun`, `moon`, `cave` or `lush` lets beams of light fall from above (*Beams*). Those of `lush` end before the dark rock around the cave. For one
+hole in the roof, where you want it, place a *Sun spot*, see "Puzzles and secrets".
+
 ## A map with rooms, puzzles and a story
 
 The pieces below are objects in Tiled. The Awakening Cave uses some of them; all of them are at work in the bigger version of it,
@@ -518,9 +521,9 @@ Ctrl+E opens it (with the debug keys on, Ctrl+D). F1 shows all keys; the mouse o
 - A copied puzzle (with what sends the signal and what waits for it) gets a signal of its own, unless a quest waits for exactly that one. A copied arrival spot gets a new name.
 - **Find** (F): a word finds people, monsters, items, props and tilesets. With no word it shows what was used last and the favourites (the star beside a name, or the middle button on a picture; kept in `tools/stamps/favourites.json`).
 - **Layers** (Y): eye = hide, lock = nothing changes there, square = only this one. A click on the name works on that layer. **See through** (T) makes roofs and trees near the mouse thin. None of this is saved.
-- **Path** (P): *Width* is 1 to 12 tiles as you see it on the map (also with the wheel). What a click would paint shows at the mouse. *Draw* is Free, or Line and Curve: click point after point, Enter or a second click on the last point keeps the path, Backspace or the right button takes the last point back, Esc throws it away. With Shift a line goes only level, upright or diagonal. *Do* paints or erases.
+- **Path** (P): *Width* is 1 to 12 tiles as you see it on the map (also with the wheel). What a click would paint shows at the mouse. *Draw* is Free, or Line and Curve: click point after point, Enter or a second click on the last point keeps the path, Backspace or the right button takes the last point back, Esc throws it away. With Shift a line goes only level, upright or diagonal. *Do* paints or erases. The grounds are the colours of the terrain sets in Tiled.
 - **Cliffs** (H): hills, rooms and long walls with a height; the editor finds the tile for each place and blocks the edges by itself. See "Cliffs" below.
-- **Nature** (R): choose Meadow, Forest, Shore, Cave floor or Flowers and drag a box. You see plants, trees and rocks before anything is changed: R shows another version, the wheel makes it thicker or thinner, Enter or a click keeps it, Esc throws it away. It keeps off roads, water, walls, doors and all you placed, and never closes a way. "Path" adds a small winding path, on maps that have a path ground; "Old" clears the plants that were there.
+- **Nature** (R): choose Meadow, Forest, Shore, Cave floor, Lush cave or Flower field and drag a box. You see plants, trees and rocks before anything is changed: R shows another version, the wheel makes it thicker or thinner, Enter or a click keeps it, Esc throws it away. It keeps off roads, water, walls, doors and all you placed, and never closes a way. "Path" adds a small winding path, on maps that have a path ground; "Old" clears the plants that were there. *Lush cave* leaves hardly a tile bare: most grows at walls, water and trees, and vines hang along the walls. For narrow ways draw them with Path first; it keeps off them.
 - **Treasure** (C): click an item on the ground to choose it. With *Take* = no it is only decoration: nobody can take it, there is no key shown at it and it does not sparkle (property `pickup` = false).
 - **Map** (O): *This map* sets its title, music, sounds, weather, light, air and so on; you see it at once, Ctrl+Z takes it back and Ctrl+S saves it. *Open* goes to another map. *New* makes one: an empty copy of a map with that look, so it has the same tilesets, layers and path grounds. The file is in `res/maps`, named after the map, and never replaces one that is there.
 - **Play from here** (F5, or the green arrow): the hero stands at the mouse and the game runs, with map changes that are not saved yet too. F5 again goes back, and everything is as before: health, bag, gold, quests, monsters, what was broken. Nothing is saved meanwhile. Exits work once the map is saved.
@@ -546,7 +549,7 @@ What happened is in `crash_log.txt`. If the map had edits that were not saved, t
 *Draw* says what you make, *Height* (also Shift and the wheel) how many tiles the wall is high, *Width* (the wheel) how wide the brush is. You see it at the mouse before the click.
 
 - **Hill**: paint the top. **Room**: paint the floor, the rock grows around it; *Around* is only the wall, or all rock. **Long wall**: click point after point, Enter keeps it. The right button cuts something off.
-- **Stairs**: click on a wall. Steps or vines, 2, 4 or 6 wide. They need a straight edge that is one tile wider on both sides. The caves have no tiles for them.
+- **Stairs**: click on a wall. Steps or vines, 2, 4 or 6 wide. They need a straight edge that is one tile wider on both sides. The lush cave has both, the other caves have no tiles for them.
 - A click on a cliff chooses it: the settings and the kind of rock then change this one. Painting from its edge makes it bigger. Esc lets go, and the next one is new. Painting from the middle of a hill puts a new hill on top of it.
 - *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot; vines throw it too, steps a short one. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment. This only works from the top, not from the ground beside, behind or at the foot of the hill. From a hill on a hill one lands on the lower one; if its edge is right below, past both, if that is at most 3 together. Who stands behind or beside a hill is hidden by its edge, and their shadow falls on the ground; beside a hill also on its edge, behind it the edge hides it; this also works for edges placed by hand, if `cliffs.json` knows the tiles and a wall is there.
 - Where there is no tile for a form (a ridge one tile wide), the form gets a little bigger.
@@ -565,12 +568,16 @@ The kinds of rock are in `res/data/cliffs.json`. A map can use those whose `shee
 | `nw n ne w e sw s se` | the edge of the top; `s` is the one above the wall |
 | `iNW iNE iSW iSE` | the top where only this corner is missing |
 | `d1 d2` | both corners are missing: NW and SE, or NE and SW |
-| `faceL face faceR` | the wall, repeated for the height (`faceL2 face2 faceR2`: every second row) |
+| `faceL face faceR` | the wall, repeated for the height (`faceL2 face2 faceR2`: every second row; `faceL3 face3 faceR3`: the third, fifth and so on) |
 | `footL foot footR` | its lowest row (`baseL base baseR`: the row above, if it is another one) |
 | `wf ef swf sef` | `w e sw se` with a wall beside it; with one more `f` at the end: with the foot of a wall beside it |
 | `faceW faceE` | the wall where a part that comes forward stands beside it |
+| `below` | what grows on the ground in front of the lowest row; one can walk there |
 
 `foot` is how far down the lowest row blocks, in pixels of 32. `max` is the greatest height. `shaded: true` means that the sheet has a shadow of its own. `fill: true` lays the ground `c` on the top as well. `stairs` has a `name` and the pairs of tiles `top`, `mid` (`mid2`), `foot` and `below`, and its own `sheet` if they are in another one.
+
+`across` names the places whose tiles are parts of one picture, side by side. Those are laid in their order and not by chance, so a long wall doesn't look
+like one tile again and again. `lush_wall` is a good example.
 
 ### Plants
 
@@ -620,6 +627,34 @@ Until then short stubs stay in the ground, in the colours of the leaves (a bush 
 about three times over the same place is enough, and after a good minute they stand again. Bushes and mushrooms do not. High grass that lies flat hides nobody.
 One that was hit stays empty for ten minutes. In multiplayer they drop nothing. A map holds 4000 plants, trees and crates.
 
+### Trees, rocks and other big things
+
+The tool *Sapling* (4) shows them, those of the place first. `res/data/props.json` lists the newer ones, among them all of the lush cave. A picture has some
+cells of the same size side by side, one dot of the art is 2x2 pixels: the last cell is what lies on the ground (its shadow, blades of grass), the one before it the trunk,
+and all others are parts of the crown, which move in the wind.
+
+| Field | Meaning |
+|---|---|
+| `id` | its name in the editor and on the map |
+| `picture` | the file in `res/Interactive`, without `.png` |
+| `places` | `village`, `woods`, `lake`, `cave`, `lush`: where the editor shows it first and the Nature tool takes it |
+| `sort` | what it counts as for the Nature tool: `tree`, `mushroom` and `pillar` go by *Trees*, `rock`, `wood` and `ruin` by *Rocks*, and `wall` is hung on walls |
+| `often` | how often the Nature tool takes it; without it never |
+| `tiles` | how many tiles wide a cell is |
+| `high` | how many tiles of the picture are above the lower edge of the tile it stands on |
+| `cells` | how many cells the picture has |
+| `foot` | what nobody walks through: wide, high, moved to the right, moved down, in tiles |
+| `foot2` | the other foot of an arch; one can walk between the two |
+| `sway` | how much the crown moves |
+| `leaf` | the colour of the leaves that fall from it |
+| `glow`, `glowSize`, `glowUp` | the colour of its light, how many tiles it reaches, how many tiles above the ground it is |
+| `clear` | `true`: one sees the hero through it |
+| `roof` | `true`: it reaches the roof of the cave, so its upper end leans outwards from the middle of the screen |
+| `frames` | how many cells are pictures of the same thing one after the other, for water that runs |
+
+`tiles/LUSH CAVE/Objects.png` has the same things as normal tiles, for maps made in Tiled. Those only stand there: they don't move and give no light, and the way is
+blocked only by a wall that you draw.
+
 ### Puzzles and secrets in the map editor
 
 The tool **Secrets** (Q) places all of this without Tiled. The "Signal" in the
@@ -646,7 +681,8 @@ menu is the mark: give the same number to what sends it and to what waits for it
 - `IT_Waterfall`: a box on a rock wall; the water comes down at its lower edge. With `after` that signal stops it, and with `first` = `dry` the signal lets it run. A held signal works too. With `behind` = `away` there is a way behind it, to `targetMap` and `spawnId` or `targetCol`, `targetRow`, as with a cracked wall: without a signal one walks right through the water, with one it has to be stopped first. No name is shown over it while it runs. It is heard from nine tiles away.
 - `IT_BigLeaf`: a leaf of 2x2 tiles on water. It carries the hero for 1.5 seconds, goes under and is back after 3. In a light beam it stays up. A crate that is pushed on it sinks it at once, and then floats or, a big one, is a step.
 - `IT_Bouncer`: throws whoever steps on it the way `throws` says (`right`), `far` = 2 to 4 tiles, over walls and water and up onto a hill. Monsters (no bosses, none that fly) and small crates fly too. If nobody could stand there it does nothing; the editor shows the place, red if there is no room. One mushroom can throw onto the next.
-- `IT_Vine`: hangs down `length` tiles (2, 1 to 5). With `berries` = true it gives light; who picks them gets a life back and shines for a minute. They are ripe again after three minutes, also if one leaves the map.
+- `IT_Vine`: hangs down `length` tiles (2, 1 to 5). With `berries` = true it gives light; who picks them gets a life back and shines for a minute. They are ripe again after three minutes, also if one leaves the map. `look` says what hangs there: `vine` (also without it), `roots`, `moss`, `spike` (stone) or `blossom`, which drops glowing pollen; the last two have no berries. All of them hang from the roof: the upper end is closer to the eye and moves a little more than the ground when one walks by.
+- `IT_SunSpot`: a hole in the roof. The sun falls on a patch of ground, `wide` = 1 to 9 tiles (4), with pollen and the moving shadows of leaves (`leaves` = false: without them). Where there is night it is the moon.
 - `IT_Animal` with `kind`: `salamander` (comes to who stands still, flees from blows), `golden` (feed it while you shine from a glow berry; then it follows on this map and stops at cracked walls and floors, hidden chests, painting pieces and waterfalls with a way behind them), `frog`, `moths` (they glow), `fish` (only in water).
 - Not in multiplayer: vines and waterfalls are only for the eye there, leaves carry nobody and mushrooms do nothing.
 - `IT_PaintingPiece` with `piece` = 1 to 5: five on a map make its painting whole (1 skill point and 100 coins). The journal shows it.
@@ -685,7 +721,8 @@ The game makes these itself, and uses your file as soon as it exists.
 - `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow. Without one it breaks into parts cut from its own picture.
 - `res/Interactive/gold_nugget.png`: gold on the ground.
 - `res/paintings/<map id>.png`, 96x56: the torn painting of a map. Without one, `unknown.png` is shown.
-- `res/Interactive/secrets/<look>/`: plates (`plate.png`, eight frames of 16x16: up, half, down and only the glowing sign, then the same for the heavy one), statues, bridge, rock, cracks, notes and `sword_stone.png` (four frames of 48x48: whole, broken, the crack in white, with a sword for the editor) `bridge_posts.png` (24x16: a post, 8x3 of rope and 8x5 of the front of a plank) and `statue_light.png` (96x180: what glows on `statue.png` when a beam hits a `mirror`; four looks across, and below each other the face with the cracks, then the lit side for light from the left, the right, above and the front. Without this file a look does not glow), `gravestone.png` (20x20, drawn as big as the rocks: a `Note` with the look `stone`), once for each look: `village`, `lake`, `woods` and `cave`. One pixel of these is 4 on the screen, like in the tiles. Sizes of one frame: `statue` 24x36 (looking down, left, right, up), `lamp` 20x32 (the same four, dark and then lit), `crystal` 20x32 and `reset_stone` 20x24 (dark, lit), `plate`, `floor`, `rock` and `cracks` 16x16. The beam runs 25 pixels above the lower edge of a statue, lamp or crystal, so put its face or glass there. A picture 48 or more high is taken for the older kind and drawn half as big. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
+- `res/Interactive/secrets/<look>/`: plates (`plate.png`, eight frames of 16x16: up, half, down and only the glowing sign, then the same for the heavy one), statues, bridge, rock, cracks, notes and `sword_stone.png` (four frames of 48x48: whole, broken, the crack in white, with a sword for the editor) `bridge_posts.png` (24x16: a post, 8x3 of rope and 8x5 of the front of a plank) and `statue_light.png` (96x180: what glows on `statue.png` when a beam hits a `mirror`; four looks across, and below each other the face with the cracks, then the lit side for light from the left, the right, above and the front. Without this file a look does not glow), `gravestone.png` (20x20, drawn as big as the rocks: a `Note` with the look `stone`), once for each look: `village`, `lake`, `woods`, `cave` and `lush`. One pixel of these is 4 on the screen, like in the tiles. Sizes of one frame: `statue` 24x36 (looking down, left, right, up), `lamp` 20x32 (the same four, dark and then lit), `crystal` 20x32 and `reset_stone` 20x24 (dark, lit), `plate`, `floor`, `rock` and `cracks` 16x16. The beam runs 25 pixels above the lower edge of a statue, lamp or crystal, so put its face or glass there. A picture 48 or more high is taken for the older kind and drawn half as big. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
+- `res/Interactive/secrets/`: `vine.png` and `vine_<look>.png`, `bouncer.png`, `big_leaf.png`, `waterfall.png`, `waterfall_hole.png`, `salamander.png` and `sun_spot.png`, the same for all places. One pixel is 4 on the screen here too. Keep the size of the files.
 - `res/materials/<item id>_ground.png`: a small picture of an item lying on the ground. Without one its picture in the bag is shown. Fish flap a little when they land.
 - `res/materials/<item id>_stuck.png`, 13 wide: a sword that stands in a `SwordStone`, hilt up. Its lowest 3 rows are only seen when it is pulled. Without one its picture in the bag is turned.
 - A weapon or shield needs nothing extra: its picture from the bag is turned, and it sticks in the ground or leans on something. With `"glow": "#8cdcff"` in `items.json` it gives light and sparks of that colour while it lies there (any item can have it). A weapon with a heavy head (much more to see in the upper right than in the lower left) stands on its handle.

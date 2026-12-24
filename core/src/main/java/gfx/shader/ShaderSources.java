@@ -376,12 +376,17 @@ final class ShaderSources {
     static final String BEAMS_FRAG =
         PRECISION +
         "varying vec2 v_screen;\n" +
-        "uniform vec2  u_camera;\n" +
+        "uniform vec2 u_camera;\n" +
         "uniform float u_time;\n" +
-        "uniform vec3  u_color;\n" +
-        "uniform vec4  u_shape;\n" +
+        "uniform vec3 u_color;\n" +
+        "uniform vec4 u_shape;\n" +
+        "uniform float u_coarse;\n" +
         "uniform float u_beam;\n" +
         "uniform float u_shade;\n" +
+        "uniform sampler2D u_room;\n" +
+        "uniform vec2 u_land;\n" +
+        "uniform vec4 u_spots[6];\n" +
+        "uniform vec4 u_spotColor;\n" +
         "float hash(vec2 p) {\n" +
         "    p = mod(p, 251.0);\n" +
         "    vec3 q = fract(vec3(p.xyx) * 0.1031);\n" +
@@ -400,14 +405,45 @@ final class ShaderSources {
         "    float hi = b.x * 2.0 + b.y * 3.0 - b.x * b.y * 4.0;\n" +
         "    return (lo * 4.0 + hi + 0.5) / 16.0;\n" +
         "}\n" +
+        "vec2 sunSpots(vec2 p) {\n" +
+        "    vec2 found = vec2(0.0);\n" +
+        "    for (int i = 0; i < 6; i++) {\n" +
+        "        vec4 s = u_spots[i];\n" +
+        "        if (s.z < 1.0) continue;\n" +
+        "        vec2 q = p - s.xy;\n" +
+        "        float edge = length(q / vec2(s.z, s.z * 0.62)) + (noise((p + 700.0) / 6.0) - 0.5) * 0.5;\n" +
+        "        float spot = 1.0 - smoothstep(0.62, 0.96, edge);\n" +
+        "        float leaves = noise((p + 900.0) / vec2(8.0, 6.0) + vec2(sin(u_time * 0.8) * 0.4, sin(u_time * 0.5) * 0.3));\n" +
+        "        spot *= 1.0 - s.w * 0.75 * smoothstep(0.46, 0.62, leaves);\n" +
+        "        float up = clamp(-q.y / (s.z * 2.2 + 40.0), 0.0, 1.0);\n" +
+        "        float x = q.x + q.y * u_shape.x;\n" +
+        "        float wide = s.z * mix(0.90, 0.55, up);\n" +
+        "        float front = s.z * 0.55 * sqrt(max(0.0, 1.0 - x * x / (s.z * s.z)));\n" +
+        "        float beam = 0.0;\n" +
+        "        if (q.y < front && abs(x) < wide) {\n" +
+        "            float stripes = noise(vec2((x + 300.0) / 6.0, 5.0 + u_time * 0.10)) * 0.6 + noise(vec2((x + 300.0) / 2.5, 40.0 + u_time * 0.15)) * 0.4;\n" +
+        "            beam = (0.2 + 0.8 * smoothstep(0.35, 0.7, stripes)) * (1.0 - smoothstep(0.75, 1.0, abs(x) / wide)) * (1.0 - smoothstep(0.30, 1.0, up));\n" +
+        "        }\n" +
+        "        found.x = max(found.x, min(1.0, spot * 0.8 + beam * 0.5));\n" +
+        "        vec2 grid = vec2(p.x, p.y - floor(u_time * 2.0)) + 800.0;\n" +
+        "        vec2 at = floor(grid / 15.0), here = grid - at * 15.0;\n" +
+        "        vec2 dot1 = floor(vec2(hash(at + 3.0), hash(at.yx + 17.0)) * 14.0);\n" +
+        "        float shines = step(0.4, fract(hash(at + 29.0) * 5.0 + u_time * 0.12));\n" +
+        "        if (beam + spot > 0.15 && hash(at + 41.0) < 0.6 && here.x == dot1.x && here.y == dot1.y) found.y = max(found.y, shines);\n" +
+        "    }\n" +
+        "    return found;\n" +
+        "}\n" +
         "void main() {\n" +
         "    vec2 p = floor(v_screen) + u_camera;\n" +
+        "    vec2 big = floor(p / 2.0);\n" +
+        "    if (u_coarse > 0.5) p = big;\n" +
         "    float d = dither(p);\n" +
+        "    float room = u_land.x < 1.0 ? 1.0 : smoothstep(0.35, 0.95, texture2D(u_room, (big + 0.5) / u_land).r);\n" +
         "    float across = (p.x + p.y * u_shape.x) / u_shape.y;\n" +
         "    float stripes = noise(vec2(across + u_time * u_shape.w, 7.0)) * 0.65\n" +
         "                  + noise(vec2(across * 2.7 - u_time * u_shape.w, 31.0)) * 0.35;\n" +
         "    float patches = noise(vec2(across * 0.22, p.y / u_shape.z) + vec2(u_time * 0.02, 3.0));\n" +
-        "    float light = smoothstep(0.48, 0.85, stripes) * smoothstep(0.30, 0.85, patches);\n" +
+        "    float light = smoothstep(0.48, 0.85, stripes) * smoothstep(0.30, 0.85, patches) * room;\n" +
         "    float level = min(floor(light * 4.0 + d), 4.0) / 4.0;\n" +
         "    float dark = 0.0;\n" +
         "    if (u_shade > 0.0) {\n" +
@@ -416,7 +452,10 @@ final class ShaderSources {
         "        dark = min(floor(smoothstep(0.52, 0.74, cover) * 2.0 + d), 2.0) / 2.0;\n" +
         "    }\n" +
         "    float beam = level * u_beam, shade = dark * u_shade * (1.0 - level);\n" +
-        "    gl_FragColor = beam >= shade ? vec4(u_color, beam) : vec4(0.05, 0.10, 0.22, shade);\n" +
+        "    vec2 sun = sunSpots(big) * room;\n" +
+        "    float spot = sun.y > 0.5 ? 0.9 : min(floor(sun.x * 5.0 + dither(big)), 5.0) / 5.0 * u_spotColor.a;\n" +
+        "    if (spot > beam && spot > shade) gl_FragColor = vec4(u_spotColor.rgb, spot);\n" +
+        "    else gl_FragColor = beam >= shade ? vec4(u_color, beam) : vec4(0.05, 0.10, 0.22, shade);\n" +
         "}\n";
 
     /** Additively combine the blurred bloom over the scene already on screen (drawn with additive blend). */

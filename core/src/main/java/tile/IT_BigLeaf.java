@@ -14,7 +14,7 @@ import main.GamePanel;
 public final class IT_BigLeaf extends interactiveTile {
 
     public static final int BEARS = 90, UNDER = 180;              // ticks
-    private static final int W = 32, H = 26;
+    private static final int W = 32, H = 28;
 
     private int load, under;                                      // ticks the hero stands on it; ticks until it is back
     private boolean lit, had;

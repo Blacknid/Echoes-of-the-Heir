@@ -22,7 +22,7 @@ public final class IT_Animal extends interactiveTile {
 
     public static final List<String> KINDS = List.of("salamander", "golden", "frog", "moths", "fish");
     private static final Color GOLD = new Color(255, 214, 110), TEAL = new Color(130, 240, 220), DEEP = new Color(18, 62, 74), KOI = new Color(240, 132, 62), PALE = new Color(255, 226, 196);
-    private static final int W = 15, H = 8;
+    private static final int W = 26, H = 14;
     private static Sprite[] skins;
 
     public final String kind;
@@ -295,7 +295,8 @@ public final class IT_Animal extends interactiveTile {
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {
         if (is("fish") || is("moths") || gone > 0 || !gp.isEntityInViewport(this, gp.tileSize) || wet(Math.round(x), Math.round(y) - 4)) return;
-        entity.GroundShadow.oval(g2, snap(x) - gp.viewLeft(), snap(y) - px() - gp.viewTop(), is("frog") ? 8 : 13, 0, px(), 1f);
+        if (is("frog")) entity.GroundShadow.oval(g2, snap(x) - gp.viewLeft(), snap(y) - px() - gp.viewTop(), 8, 0, px(), 1f);
+        else entity.GroundShadow.oval(g2, snap(x) + px() - gp.viewLeft(), snap(y) - 4 * px() - gp.viewTop(), 18, 0, px(), 1f); // it is seen from above, flat on the ground
     }
 
     public void addLight(environment.Lightning l) {
@@ -307,7 +308,7 @@ public final class IT_Animal extends interactiveTile {
     @Override
     public Rect artBounds() {
         int ts = gp.tileSize;
-        return is("golden") || is("salamander") ? new Rect(Math.round(x) - ts / 2, Math.round(y) - ts * 3 / 4, ts, ts * 3 / 4) : new Rect(worldX, worldY, ts, ts);
+        return crawls() ? new Rect(Math.round(x) - W * px() / 2, Math.round(y) - H * px(), W * px(), H * px()) : new Rect(worldX, worldY, ts, ts);
     }
 
     @Override public Sprite portraitSprite() { return switch (kind) { case "frog" -> Critter.icon(true); case "moths" -> Critter.icon(false); default -> skin(is("golden") ? 1 : 0, 0); }; }

@@ -183,7 +183,7 @@ final class EditorPanel {
             }
         }
         List<Item> trees = new ArrayList<>();
-        for (String v : IT_Prop.variantNames()) {
+        for (String v : IT_Prop.variantNames(here)) { // those of this place first
             trees.add("default".equals(v) ? new Item("Tree", "IT_Prop", null, v, false)
                                           : new Item(v, "IT_Prop", "variant", v, false));
         }
@@ -1027,7 +1027,7 @@ final class EditorPanel {
                 yield t == null ? null : t.image;
             }
             case "NPC_Generic", "Monster", "Chest", "Item", "Door", "Board" -> portrait(it);
-            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal", "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
+            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal", "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal", "IT_SunSpot", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
             case "IT_GrassPatch" -> IT_GrassPatch.spriteFor(it.value());
             case "IT_Grass" -> Plants.icon("blades");
             default -> ResourceCache.loadImageIfPresent(Breakable.KINDS.get(it.value()).spritePath());

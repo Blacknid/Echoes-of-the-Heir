@@ -29,9 +29,14 @@ public class IT_Prop extends interactiveTile {
 
     // sizeInTiles is how many tiles tall/wide this variant draws at. cellCount is how many equal
     // slices the sheet is cut into (must match how the PNG was actually laid out).
-    private record Variant(String sheetPath, int cellCount, int sizeInTiles, float swayPixels,
+    // high is how many tiles of the picture are above the lower edge of the tile it stands on.
+    private record Variant(String sheetPath, int cellCount, int sizeInTiles, float high, float swayPixels,
                             float hitboxWidth, float hitboxHeight,
                             float hitboxOffsetX, float hitboxOffsetY) {
+        Variant(String sheetPath, int cellCount, int sizeInTiles, float swayPixels,
+                float hitboxWidth, float hitboxHeight, float hitboxOffsetX, float hitboxOffsetY) {
+            this(sheetPath, cellCount, sizeInTiles, sizeInTiles, swayPixels, hitboxWidth, hitboxHeight, hitboxOffsetX, hitboxOffsetY);
+        }
         // Convenience: default size of 4 tiles, hitbox centered/bottom-anchored (offset 0,0).
         Variant(String sheetPath, int cellCount, int sizeInTiles, float swayPixels,
                 float hitboxWidth, float hitboxHeight) {
@@ -44,6 +49,8 @@ public class IT_Prop extends interactiveTile {
     private static final Map<String, Variant> VARIANTS = new HashMap<>();
     /** Which place each rock is from. */
     private static final Map<String, String> ROCKS = new HashMap<>();
+    /** Those of the file, in its order. */
+    private static final Map<String, More> MORE = new java.util.LinkedHashMap<>();
     static {
         VARIANTS.put(DEFAULT_VARIANT, new Variant(
                 "/res/Interactive/Tree.png",
@@ -68,11 +75,6 @@ public class IT_Prop extends interactiveTile {
         VARIANTS.put("Glow2", new Variant(
                 "/res/Interactive/Glow2_Tree.png",
                 4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
-        VARIANTS.put("Blossom", new Variant("/res/Interactive/Blossom_Tree.png", 4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
-        VARIANTS.put("Roots", new Variant("/res/Interactive/Root_pillar.png", 2, 5, 0f, 1.6f, 0.6f, 0f, -0.75f));
-        rock("Moss rock", "Moss_rock", "lush", 4, 2.5f, 1.2f, -0.25f);
-        rock("Moss stone", "Moss_stone", "lush", 3, 1.8f, 0.9f, -0.3f);
-        rock("Moss pillar", "Moss_pillar", "lush", 3, 1.1f, 0.6f, -0.3f);
         rock("Rock", "Rock", "village", 4, 2.4f, 1.2f, -0.3f);
         rock("Small rock", "Small_rock", "village", 2, 1.25f, 0.6f, -0.15f);
         rock("Pale rock", "Pale_rock", "woods", 3, 1.9f, 1f, -0.15f);
@@ -81,6 +83,51 @@ public class IT_Prop extends interactiveTile {
         rock("Lake rock", "Lake_rock", "lake", 3, 1.8f, 0.9f, -0.3f);
         rock("Spike rock", "Spike_rock", "cave", 4, 1.75f, 0.8f, -0.2f);
         rock("Dark rock", "Dark_rock", "cave", 3, 1.2f, 0.6f, -0.15f);
+        readFile();
+    }
+
+    /**
+     * What only the things of {@code res/data/props.json} know about themselves.
+     *
+     * @param sort  for the Nature tool: tree, mushroom and pillar are its trees, rock, wood and ruin its rocks, wall hangs on walls
+     * @param often how often the Nature tool takes it, 0 = never
+     * @param glow  the colour of its light or null, how many tiles it reaches and how many above the ground it is
+     * @param clear one sees the hero through it
+     * @param roof  it reaches the roof of the cave, so its upper end leans like all that is far above the ground, see {@link Overhead}
+     * @param foot2 the other foot of an arch, like {@code foot}, or null: between the two one can walk
+     * @param frames how many cells before the last one are pictures of the same thing one after the other
+     */
+    private record More(java.util.List<String> places, String sort, int often, Color leaf, Color glow, float glowSize, float glowUp, boolean clear, boolean roof, float[] foot2, int frames) { }
+
+    private static void readFile() {
+        try (java.io.InputStream in = ResourceCache.openClasspathStream("/res/data/props.json")) {
+            for (com.badlogic.gdx.utils.JsonValue p = new com.badlogic.gdx.utils.JsonReader().parse(in).get("props").child; p != null; p = p.next) {
+                String id = p.getString("id"), leaf = p.getString("leaf", null), glow = p.getString("glow", null), sort = p.getString("sort", "tree");
+                int tiles = p.getInt("tiles", 4);
+                float[] foot = p.get("foot") == null ? new float[4] : java.util.Arrays.copyOf(p.get("foot").asFloatArray(), 4); // wide, high, right, down
+                VARIANTS.put(id, new Variant("/res/Interactive/" + p.getString("picture") + ".png", p.getInt("cells", 2), tiles, p.getFloat("high", tiles),
+                    p.getFloat("sway", 0f), foot[0], foot[1], foot[2], foot[3]));
+                java.util.List<String> places = new java.util.ArrayList<>();
+                if (p.get("places") != null) for (com.badlogic.gdx.utils.JsonValue v : p.get("places")) places.add(v.asString());
+                MORE.put(id, new More(places, sort, p.getInt("often", 0), leaf == null ? null : Color.decode(leaf), glow == null ? null : Color.decode(glow),
+                    p.getFloat("glowSize", 2.5f), p.getFloat("glowUp", 1f), p.getBoolean("clear", false), p.getBoolean("roof", false),
+                    p.get("foot2") == null ? null : java.util.Arrays.copyOf(p.get("foot2").asFloatArray(), 4), Math.max(1, p.getInt("frames", 1))));
+                if (sort.equals("rock")) for (String place : places) ROCKS.put(id, place);
+            }
+        } catch (Exception e) {
+            System.out.println("[IT_Prop] cannot read props.json: " + e);
+        }
+    }
+
+    /** What the Nature tool may plant of these sorts in this place; what it takes more often is in it more than once. */
+    public static java.util.List<String> grownIn(String place, String... sorts) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        MORE.forEach((id, m) -> { if (m.places.contains(place) && java.util.List.of(sorts).contains(m.sort)) for (int i = 0; i < m.often; i++) out.add(id); });
+        return out;
+    }
+
+    public static boolean isFrom(String id, String place) {
+        return MORE.containsKey(id) ? MORE.get(id).places.contains(place) : place.equals(ROCKS.get(id));
     }
 
     private static void rock(String id, String picture, String place, int tiles, float width, float height, float up) {
@@ -90,7 +137,8 @@ public class IT_Prop extends interactiveTile {
 
     /** The rocks of a place, sorted. */
     public static java.util.List<String> rocksOf(String place) {
-        return ROCKS.keySet().stream().filter(id -> ROCKS.get(id).equals(place)).sorted().toList();
+        java.util.List<String> known = grownIn(place, "rock");
+        return known.isEmpty() ? ROCKS.keySet().stream().filter(id -> ROCKS.get(id).equals(place)).sorted().toList() : known;
     }
 
     /** What nobody can walk through, seen from the corner of the tile it stands on, in world pixels. */
@@ -101,17 +149,20 @@ public class IT_Prop extends interactiveTile {
             gp.tileSize - h + Math.round(gp.tileSize * v.hitboxOffsetY()), w, h);
     }
 
-    /** Every variant name usable as the Tiled "variant" property, sorted. */
-    public static java.util.List<String> variantNames() {
-        java.util.List<String> names = new java.util.ArrayList<>(VARIANTS.keySet());
-        java.util.Collections.sort(names);
+    /** Every variant name usable as the Tiled "variant" property: those of this place first, in the order of the file, then the others sorted. */
+    public static java.util.List<String> variantNames(String place) {
+        java.util.List<String> names = new java.util.ArrayList<>(MORE.keySet()), others = new java.util.ArrayList<>(VARIANTS.keySet());
+        names.removeIf(id -> !isFrom(id, place));
+        java.util.Collections.sort(others);
+        for (String id : others) if (!MORE.containsKey(id) && isFrom(id, place)) names.add(id);
+        for (String id : others) if (!names.contains(id)) names.add(id);
         return names;
     }
 
     private static PropAssets assetsFor(GamePanel gp, String id) {
         Variant v = VARIANTS.get(id);
         return ASSET_CACHE.computeIfAbsent(id,
-            key -> new PropAssets(v.sheetPath(), v.cellCount(), gp.tileSize * v.sizeInTiles()));
+            key -> new PropAssets(v.sheetPath(), v.cellCount(), gp.tileSize * v.sizeInTiles(), MORE.containsKey(id) ? MORE.get(id).frames : 1));
     }
 
     /** Draw a still, whole picture of a variant fitted into a size x size box (map editor palette). */
@@ -134,10 +185,10 @@ public class IT_Prop extends interactiveTile {
 
     /** The colour of the leaves the wind takes from it, or null if it has none. */
     public Color leafColor() {
+        if (more != null) return more.leaf;
         if (ROCKS.containsKey(variantId)) return null;
         return switch (variantId) {
-            case "Statue", "Roots" -> null;
-            case "Blossom" -> BLOSSOM;
+            case "Statue" -> null;
             case "Yellow" -> YELLOW_LEAF;
             case "Pin" -> PINE_LEAF;
             case "Glow", "Glow2" -> GLOW_LEAF;
@@ -146,7 +197,7 @@ public class IT_Prop extends interactiveTile {
     }
 
     private static final Color GREEN_LEAF = new Color(104, 152, 66), YELLOW_LEAF = new Color(226, 178, 70),
-            PINE_LEAF = new Color(62, 108, 74), GLOW_LEAF = new Color(120, 190, 190), BLOSSOM = new Color(244, 154, 180);
+            PINE_LEAF = new Color(62, 108, 74), GLOW_LEAF = new Color(120, 190, 190);
 
     /** Everything this prop is made of, standing still, from back to front. */
     public void eachPiece(Piece out) {
@@ -170,8 +221,14 @@ public class IT_Prop extends interactiveTile {
 
     @Override
     public gfx.geom.Rect artBounds() {
-        int size = gp.tileSize * variant.sizeInTiles();
-        return new gfx.geom.Rect(anchorX(size) + size / 8, anchorY(size) + size / 16, size * 3 / 4, size * 15 / 16);
+        return artOf(gp, variantId, worldX, worldY);
+    }
+
+    /** About what its picture covers when it stands on the tile at (x, y), in world pixels. */
+    public static gfx.geom.Rect artOf(GamePanel gp, String id, int x, int y) {
+        Variant v = VARIANTS.get(id);
+        int size = gp.tileSize * v.sizeInTiles(), up = Math.round(gp.tileSize * v.high());
+        return new gfx.geom.Rect(x - (size - gp.tileSize) / 2 + size / 8, y + gp.tileSize - up + up / 16, size * 3 / 4, up * 15 / 16);
     }
 
     private static void drawFitted(GdxRenderer g2, Sprite s, float x, float y, float k) {
@@ -188,7 +245,9 @@ public class IT_Prop extends interactiveTile {
         final Sprite trunk;          // null if the sheet has no trunk cell (fewer than 2 cells)
         final Sprite shadow;         // null if the sheet has no shadow cell (empty sheet)
 
-        PropAssets(String path, int cellCount, int drawSize) {
+        Sprite[] frames = { };       // when it moves by itself: all its pictures; the trunk is the first of them
+
+        PropAssets(String path, int cellCount, int drawSize, int moves) {
             Sprite sheet = ResourceCache.loadImageIfPresent(path);
             if (sheet == null) {
                 canopyLayers = new Sprite[0];
@@ -204,10 +263,15 @@ public class IT_Prop extends interactiveTile {
             int drawH = snap(cellH * drawSize / cellW);
 
             int shadowIdx = n - 1;
-            int trunkIdx = n - 2; // -1 (absent) if the sheet is shadow-only
+            int trunkIdx = n - 1 - moves; // -1 (absent) if the sheet is shadow-only
 
             shadow = scaledCell(sheet, shadowIdx, cellW, cellH, drawSize, drawH);
             trunk = (trunkIdx >= 0) ? scaledCell(sheet, trunkIdx, cellW, cellH, drawSize, drawH) : null;
+
+            if (moves > 1) {
+                frames = new Sprite[moves];
+                for (int i = 0; i < moves; i++) frames[i] = i == 0 ? trunk : scaledCell(sheet, trunkIdx + i, cellW, cellH, drawSize, drawH);
+            }
 
             int canopyCount = Math.max(0, trunkIdx); // cells [0, trunkIdx)
             if (canopyCount == 1) {
@@ -254,6 +318,34 @@ public class IT_Prop extends interactiveTile {
             }
         }
 
+        private boolean[][] filled;
+
+        /** Which squares of the picture, this many screen pixels wide, are covered by more than the half. */
+        boolean[][] filled(int cell) {
+            if (filled != null) return filled;
+            if (shadow == null) return filled = new boolean[1][1];
+            boolean[][] out = new boolean[Math.max(1, shadow.getWidth() / cell)][Math.max(1, shadow.getHeight() / cell)];
+            java.util.List<Sprite> parts = new java.util.ArrayList<>(java.util.Arrays.asList(canopyLayers));
+            if (trunk != null) parts.add(trunk);
+            Sprite.beginPixelBatch();
+            try {
+                for (Sprite s : parts) if (s != null) {
+                    float k = s.nativeWidth() / (float) s.getWidth();
+                    for (int c = 0; c < out.length; c++) for (int r = 0; r < out[0].length; r++) {
+                        int n = 0;
+                        for (int i = 0; i < 9; i++) {
+                            int px = (int) ((c + (i % 3 + 0.5f) / 3f) * cell * k), py = (int) ((r + (i / 3 + 0.5f) / 3f) * cell * k);
+                            if (px < s.nativeWidth() && py < s.nativeHeight() && s.getRGB(px, py) >>> 24 > 128) n++;
+                        }
+                        out[c][r] |= n > 4;
+                    }
+                }
+            } finally {
+                Sprite.endPixelBatch();
+            }
+            return filled = out;
+        }
+
         /** 0 or 1: which parity of native y rows the art-pixel row boundaries fall on. */
         private static int detectRowPhase(Sprite cell, int cellW, int cellH) {
             int[] votes = new int[2];
@@ -288,6 +380,8 @@ public class IT_Prop extends interactiveTile {
     private final PropAssets assets;
     private final Variant variant;
     private final String variantId;
+    private final More more;       // null for the older ones
+    private float seen = 1f;       // less while the hero is behind it
 
     private static final int MAX_FRUITS_PER_TREE = 4;
     private static final int MIN_FRUITS_PER_TREE = 3;
@@ -317,7 +411,9 @@ public class IT_Prop extends interactiveTile {
                 ? DEFAULT_VARIANT : variantIdArg;
         variantId = id;
         variant = VARIANTS.get(id);
+        more = MORE.get(id);
         assets = assetsFor(gp, id);
+        if (variant.hitboxWidth() <= 0) collision = false;
 
         int hitboxW = Math.round(gp.tileSize * variant.hitboxWidth());
         int hitboxH = Math.round(gp.tileSize * variant.hitboxHeight());
@@ -359,10 +455,79 @@ public class IT_Prop extends interactiveTile {
         return (float) (phaseSeed + seconds * swaySpeedPerSecond);
     }
 
+    @Override
+    public void update() {
+        super.update();
+        if (more == null) return;
+        if (more.foot2 != null && other == null) placeOther();
+        if (!more.clear) return;
+        float to = hidesHero() ? 0.45f : 1f;
+        seen = Math.abs(to - seen) < 0.02f ? to : seen + (to - seen) * 0.13f;
+    }
+
+    private Foot other;
+
+    private void placeOther() {
+        for (int i = 0; i < gp.iTile.length; i++) if (gp.iTile[i] == null) {
+            gp.iTile[i] = other = new Foot(gp, worldX / gp.tileSize, worldY / gp.tileSize, this);
+            return;
+        }
+    }
+
+    /** The other foot of an arch. One does not see it, for it is in the picture of the first, but it stands in the way like that one. */
+    private static final class Foot extends interactiveTile {
+        private final IT_Prop first;
+
+        Foot(GamePanel gp, int col, int row, IT_Prop first) {
+            super(gp, col, row);
+            this.first = first;
+            worldX = first.worldX;
+            worldY = first.worldY;
+            float[] f = first.more.foot2;
+            int w = Math.round(gp.tileSize * f[0]), h = Math.round(gp.tileSize * f[1]);
+            solidArea.setBounds((gp.tileSize - w) / 2 + Math.round(gp.tileSize * f[2]), gp.tileSize - h + Math.round(gp.tileSize * f[3]), w, h);
+            solidAreaDefaultX = solidArea.x;
+            solidAreaDefaultY = solidArea.y;
+            collision = true;
+        }
+
+        @Override public void update() {
+            if (gp.ticks() % 20 != 0) return;
+            int mine = -1;
+            for (int i = 0; i < gp.iTile.length; i++) {
+                if (gp.iTile[i] == first) return;
+                if (gp.iTile[i] == this) mine = i;
+            }
+            if (mine >= 0) gp.iTile[mine] = null;                  // somebody took the arch away
+        }
+
+        @Override public void draw(GdxRenderer g2) { }
+        @Override public boolean isRooted() { return true; }
+        @Override public boolean isCorrectItem(Entity entity) { return false; }
+    }
+
+    private boolean hidesHero() {
+        gfx.geom.Rect feet = gp.player.ground();
+        if (feet.y + feet.height >= worldY + solidArea.y + solidArea.height + depthSortYOffset) return false;
+        int size = gp.tileSize * variant.sizeInTiles(), cell = gp.tileSize / 4, hidden = 0, x0 = anchorX(size), y0 = anchorY(size);
+        boolean[][] full = assets.filled(cell);
+        for (int a = 0; a < 3; a++) for (int b = 0; b < 4; b++) {   // twelve spots of the hero, from the hood to the knees
+            int c = Math.floorDiv(gp.player.worldX + gp.tileSize / 4 + a * gp.tileSize / 4 - x0, cell), r = Math.floorDiv(gp.player.worldY + b * gp.tileSize / 4 - y0, cell);
+            if (c >= 0 && r >= 0 && c < full.length && r < full[0].length && full[c][r]) hidden++;
+        }
+        return hidden >= 6;
+    }
+
+    public void addLight(environment.Lightning l) {
+        if (more == null || more.glow == null || !gp.isEntityInViewport(this, Math.round(gp.tileSize * (more.glowSize + 1)))) return;
+        l.addLight(worldX + gp.tileSize / 2, worldY + gp.tileSize - Math.round(gp.tileSize * more.glowUp), Math.round(gp.tileSize * more.glowSize), more.glow,
+            0.30f + 0.05f * (float) Math.sin(gp.ticks() / 37.0 + phaseSeed));
+    }
+
     private static final long SWAY_EPOCH_NANOS = System.nanoTime();
 
     private int anchorX(int drawSize) { return worldX - (drawSize - gp.tileSize) / 2; }
-    private int anchorY(int drawSize) { return worldY - (drawSize - gp.tileSize); }
+    private int anchorY(int drawSize) { return worldY + gp.tileSize - Math.round(gp.tileSize * variant.high()); }
     private int screenX(int drawSize) { return anchorX(drawSize) - gp.getCamWorldX() + gp.player.screenX; }
     private int screenY(int drawSize) { return anchorY(drawSize) - gp.getCamWorldY() + gp.player.screenY; }
 
@@ -453,9 +618,15 @@ public class IT_Prop extends interactiveTile {
 
         int screenX = screenX(drawSize);
         int screenY = screenY(drawSize);
+        float was = g2.getAlpha();
+        if (gp.gameState == GamePanel.playState && !gp.mapEditor.isActive()) g2.setAlpha(was * seen);
 
         if (assets.trunk != null) {
-            g2.drawImage(assets.trunk, screenX, screenY, assets.trunk.getWidth(), assets.trunk.getHeight());
+            if (more != null && more.roof) drawLeaning(g2, screenX, screenY);
+            else {
+                Sprite now = assets.frames.length == 0 ? assets.trunk : assets.frames[Math.floorMod(gp.ticks() / 9 + worldX / gp.tileSize, assets.frames.length)];
+                g2.drawImage(now, screenX, screenY, now.getWidth(), now.getHeight());
+            }
         }
 
         if (assets.canopyBands != null) {
@@ -468,6 +639,19 @@ public class IT_Prop extends interactiveTile {
                     g2.drawImage(layer, screenX + canopySwayOffset(i), screenY, layer.getWidth(), layer.getHeight());
                 }
             });
+        }
+        g2.setAlpha(was);
+    }
+
+    /** In strips of four art pixels: the higher, the further it leans away from the middle of the screen. */
+    private void drawLeaning(GdxRenderer g2, int x, int y) {
+        Sprite s = assets.trunk;
+        int rows = s.nativeHeight(), strip = 8;
+        float k = s.getHeight() / (float) rows;
+        int foot = worldY + solidArea.y + solidArea.height - gp.getCamWorldY() + gp.player.screenY - y;
+        for (int r = 0; r < rows; r += strip) {
+            int n = Math.min(strip, rows - r), up = Math.max(0, foot - Math.round((r + n) * k));
+            g2.drawImageRows(s, r, n, x + Overhead.aside(gp, worldX + gp.tileSize / 2, up), y + r * k, s.getWidth(), n * k, null, 1f);
         }
     }
 

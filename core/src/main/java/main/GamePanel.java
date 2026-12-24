@@ -1121,6 +1121,8 @@ public class GamePanel {
             if (t instanceof tile.IT_GrassPatch plant) plant.addLight(eManager.lightning);
             else if (t instanceof tile.IT_Target target) target.addLight(eManager.lightning);
             else if (t instanceof tile.IT_Vine vine) vine.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_Prop prop) prop.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_SunSpot sun) sun.addLight(eManager.lightning);
             else if (t instanceof tile.IT_Waterfall falls) falls.addLight(eManager.lightning);
             else if (t instanceof tile.IT_Animal animal) animal.addLight(eManager.lightning);
         }

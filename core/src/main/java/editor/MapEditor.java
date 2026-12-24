@@ -1297,7 +1297,7 @@ public final class MapEditor {
      * for details. Never the ground itself if it can be helped, as see-through tiles cut holes in it.
      */
     private int decorationLayer(String tilesetName) {
-        int ground = Math.max(0, busiestLayer(gid -> true)), n = gp.tileM.layerNames.size();
+        int ground = mainLayer(), n = gp.tileM.layerNames.size();
         String stem = tilesetName.toLowerCase().replaceFirst("s$", "");
         List<String> wanted = new ArrayList<>(List.of("detail", "object", "nature"));
         if (stem.length() > 2) wanted.add(0, stem);
@@ -1308,9 +1308,15 @@ public final class MapEditor {
     }
 
     /** The layer holding the most of these tiles, or -1 if none has any. */
-    int busiestLayer(IntPredicate wanted) {
+    int busiestLayer(IntPredicate wanted) { return busiestLayer(wanted, false); }
+
+    /** The layer of the ground: the one with the most tiles. Not one of the Cliffs tool, whose dark rock around a room can cover more than its floor. */
+    int mainLayer() { return Math.max(0, busiestLayer(gid -> true, true)); }
+
+    private int busiestLayer(IntPredicate wanted, boolean noCliffs) {
         int best = -1, bestCount = 0;
         for (int l = 0; l < gp.tileM.mapLayers.size(); l++) {
+            if (noCliffs && List.of(map.Cliffs.UNDER, map.Cliffs.OVER).contains(gp.tileM.layerNames.get(l))) continue;
             int count = 0;
             for (int[] column : gp.tileM.mapLayers.get(l)) {
                 for (int gid : column) if (gid != 0 && wanted.test(gid)) count++;
@@ -1822,7 +1828,7 @@ public final class MapEditor {
             case "Board" -> "Wish board";
             case "IT_GrassPatch", "IT_Grass" -> tile.Plants.of("IT_Grass".equals(selected.type) ? "blades" : selected.value).name();
             case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal",
-                 "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal" ->
+                 "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal", "IT_SunSpot" ->
                 Things.secrets().stream().filter(i -> i.type().equals(selected.type)).findFirst().orElseThrow().label();
             default -> Things.readable(selected.value);
         };
@@ -2266,7 +2272,7 @@ public final class MapEditor {
 
     /** Where it goes: the layer it already lies on, but never the main ground, which would get holes at its edges. */
     int findPathLayer(Terrain.Ground g) {
-        int l = busiestLayer(g.points()::containsKey), ground = Math.max(0, busiestLayer(gid -> true)), n = gp.tileM.layerNames.size();
+        int l = busiestLayer(g.points()::containsKey), ground = mainLayer(), n = gp.tileM.layerNames.size();
         if (l >= 0 && l != ground) return l;
         for (String word : new String[] { "path", "dirt", "mud", "spot", "detail" }) {
             for (l = ground + 1; l < n; l++) if (gp.tileM.layerNames.get(l).toLowerCase().contains(word)) return l;

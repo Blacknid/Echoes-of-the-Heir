@@ -4,10 +4,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 
 import com.badlogic.gdx.utils.JsonReader;
@@ -38,8 +41,9 @@ public final class Cliffs {
      * @param foot   so many of 32 pixels of the lowest tile are rock
      * @param fill   the top is covered with this rock's own ground; otherwise one sees what lies there
      * @param shaded its tiles have a shadow at the foot already
+     * @param across places whose tiles go on in the next one to the right, by the array in {@code tiles}; the tiles of all others are mixed
      */
-    public record Look(String id, String name, String sheet, int foot, boolean fill, boolean shaded, int max, Map<String, int[][]> tiles, List<Way> ways) {
+    public record Look(String id, String name, String sheet, int foot, boolean fill, boolean shaded, int max, Map<String, int[][]> tiles, List<Way> ways, Set<int[][]> across) {
         int[][] of(String... wanted) {
             for (String w : wanted) if (tiles.containsKey(w)) return tiles.get(w);
             return null;
@@ -68,13 +72,24 @@ public final class Cliffs {
                 }
                 Map<String, int[][]> tiles = new HashMap<>();
                 for (JsonValue v = l.get("tiles").child; v != null; v = v.next) tiles.put(v.name, places(v.asString()));
+                Set<int[][]> across = Collections.newSetFromMap(new IdentityHashMap<>());
+                for (String place : l.getString("across", "").split("\\s+")) if (tiles.containsKey(place)) across.add(tiles.get(place));
                 out.add(new Look(l.getString("id"), l.getString("name"), sheet, l.getInt("foot", 16), l.getBoolean("fill", false), l.getBoolean("shaded", false),
-                    Math.min(HIGHEST, l.getInt("max", HIGHEST)), tiles, List.copyOf(ways)));
+                    Math.min(HIGHEST, l.getInt("max", HIGHEST)), tiles, List.copyOf(ways), across));
             }
         } catch (Exception e) {
             System.out.println("[Cliffs] cannot read /res/data/cliffs.json: " + e);
         }
         return looks = List.copyOf(out);
+    }
+
+    /** Whether this tile is only what grows at the foot of a wall ({@code below}): the ground in that cell is as free as any. */
+    public static boolean isGrowth(String source, int index, int columns) {
+        for (Look l : looks()) {
+            int[][] below = source.endsWith(l.sheet) ? l.of("below") : null;
+            if (below != null) for (int[] at : below) if (at[1] * columns + at[0] == index) return true;
+        }
+        return false;
     }
 
     private static int[][] places(String text) {
@@ -250,12 +265,25 @@ public final class Cliffs {
     /**
      * The tiles of all cliffs: for each cell {under, over}; key = row * cols + col.
      * @param firstGid of a sheet in this map, or 0 if the map does not have it
+     * @param count    so many tiles of it the map knows; the sheet may have got more since
      */
-    public Map<Integer, int[]> tiles(ToIntFunction<String> firstGid, ToIntFunction<String> columns) {
+    public Map<Integer, int[]> tiles(ToIntFunction<String> firstGid, ToIntFunction<String> columns, ToIntFunction<String> count) {
         Map<Integer, int[]> out = new LinkedHashMap<>();
-        for (Cliff c : all) if (c.room && c.dark) shape(c).darkness(this, out, firstGid, columns);
-        for (Cliff c : all) shape(c).tiles(this, out, firstGid, columns);
+        Sheets sheets = new Sheets(firstGid, columns, count);
+        for (Cliff c : all) if (c.room && c.dark) shape(c).darkness(this, out, sheets);
+        for (Cliff c : all) shape(c).tiles(this, out, sheets);
         return out;
+    }
+
+    public Map<Integer, int[]> tiles(ToIntFunction<String> firstGid, ToIntFunction<String> columns) { return tiles(firstGid, columns, s -> Integer.MAX_VALUE); }
+
+    /** What a map knows of the sheets. */
+    record Sheets(ToIntFunction<String> first, ToIntFunction<String> columns, ToIntFunction<String> count) {
+        /** The number of a tile in this map, or 0. */
+        int gid(String sheet, int[] at) {
+            int from = first.applyAsInt(sheet), id = at[1] * columns.applyAsInt(sheet) + at[0];
+            return from <= 0 || id >= count.applyAsInt(sheet) ? 0 : from + id;
+        }
     }
 
     // ── The file ─────────────────────────────────────────────────────────────

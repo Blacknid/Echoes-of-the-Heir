@@ -34,7 +34,7 @@ final class Nature {
     /** What can grow. {@code home}: the place whose plants are taken where the map's own place has none of a sort. */
     enum Look {
         MEADOW("Meadow", "tuft", "village", 1, 1), FOREST("Forest", "woods_plant", "woods", 3, 1), SHORE("Shore", "reeds", "lake", 1, 1),
-        CAVE("Cave floor", "glow_fern", "cave", 0, 2), LUSH("Lush cave", "blossom_bush", "lush", 1, 1), FLOWERS("Flower field", "flower_red", "village", 0, 0);
+        CAVE("Cave floor", "glow_fern", "cave", 0, 2), LUSH("Lush cave", "blossom_bush", "lush", 2, 1), FLOWERS("Flower field", "flower_red", "village", 0, 0);
 
         final String title, icon, home;
         final int trees, rocks; // to begin with
@@ -52,8 +52,10 @@ final class Nature {
     private static final byte NOTHING = 0, OPEN = 1, ROAD = 2, WATER = 3, TAKEN = 4;
     private static final int FAR = 99;
 
-    /** Something that is about to grow. */
-    private record Grown(EditorPanel.Item item, int x, int y, boolean free, Entity live) { }
+    /** Something that is about to grow. {@code more}: what else is written into the map for it, as name, type, value, or null. */
+    private record Grown(EditorPanel.Item item, int x, int y, boolean free, Entity live, String[][] more) {
+        Grown(EditorPanel.Item item, int x, int y, boolean free, Entity live) { this(item, x, y, free, live, null); }
+    }
 
     private final GamePanel gp;
     private final MapEditor editor;
@@ -198,12 +200,17 @@ final class Nature {
         for (int[] t : tiles) editor.change(e, roadLayer, t[0], t[1], t[2]);
         int left = 0;
         for (Grown g : plants) {
-            String block = editor.blockAt(g.item, g.x, g.y, g.free);
+            String block = with(editor.blockAt(g.item, g.x, g.y, g.free), g.more);
             if (!editor.place(e, new MapEditor.Placed(block, g.item.type(), g.item.value()), g.live)) left++;
         }
         editor.finish(e);
         int n = plants.size() - left;
         editor.say(left > 0 ? "This map is full: " + left + " did not fit" : "Kept " + n + (n == 1 ? " thing" : " things") + ". Ctrl+Z takes it back");
+    }
+
+    private static String with(String block, String[][] more) {
+        if (more != null) for (String[] m : more) block = TmxPatcher.withProperty(block, m[0], m[1], m[2]);
+        return block;
     }
 
     // ── Preview ──────────────────────────────────────────────────────────────
@@ -231,7 +238,7 @@ final class Nature {
     // Everything below is for the box and some tiles around it: [c][r] counts from (c0, r0).
     private int c0, r0, w, h;
     private byte[][] land;
-    private boolean[][] free, keep, seen;   // a plant may be here; nothing solid here; must stay in sight
+    private boolean[][] free, keep, seen, rock; // a plant may be here; nothing solid here; must stay in sight; nobody can walk here
     private int[][] toRoad, toWater, toWall;
     private final Map<Integer, Boolean> plain = new HashMap<>();
 
@@ -261,11 +268,13 @@ final class Nature {
         free = new boolean[w][h];
         keep = new boolean[w][h];
         seen = new boolean[w][h];
+        rock = new boolean[w][h];
         boolean[][] wall = new boolean[w][h];
         Rect cell = new Rect();
         for (int c = 0; c < w; c++) for (int r = 0; r < h; r++) {
             cell.setBounds((c + c0) * ts + 14, (r + r0) * ts + 14, ts - 28, ts - 28);
-            wall[c][r] = land[c][r] == TAKEN || gp.cChecker.hitsWall(cell);
+            rock[c][r] = gp.cChecker.hitsWall(cell);
+            wall[c][r] = land[c][r] == TAKEN || rock[c][r];
             free[c][r] = land[c][r] == OPEN && !wall[c][r];
         }
         toRoad = far((c, r) -> land[c][r] == ROAD);
@@ -279,6 +288,7 @@ final class Nature {
         TileManager.Tileset set = tilesetOf(gid);
         String sheet = set == null ? "" : set.name().toLowerCase();
         boolean on = isOnTop(layer);
+        if (set != null && layer.startsWith("cliffs") && map.Cliffs.isGrowth(set.source(), gid - set.firstGID(), set.columns())) return below;
         if (sheet.contains("stair")) return ROAD;
         if (layer.startsWith("water") && !layer.contains("ground")) return below == NOTHING ? WATER : below;
         if (layer.contains("wall") && !layer.contains("shadow")) return TAKEN;
@@ -409,6 +419,7 @@ final class Nature {
                 standing.add(e.artBounds());
                 continue;
             }
+            if (e instanceof tile.IT_BigLeaf || e instanceof tile.IT_Waterfall) mark(seen, e.artBounds(), 0, true); // no lily pads on it
             boolean crate = e instanceof tile.Breakable;
             mark(free, body, 2, false);
             mark(keep, body, crate ? ts / 2 : ts, true);
@@ -527,9 +538,16 @@ final class Nature {
         boolean noPath = path && pathGround() != null && !lay();
         readWays();
         String here = SecretArt.placeOf(gp);
-        plantTrees(here);
-        plantRocks(here);
-        plantRest(here, far((c, r) -> foot[c][r]));
+        if (look == Look.LUSH) {
+            plantBig(here);
+            overgrow(here, far((c, r) -> foot[c][r]));
+            hang();
+            climb(here);
+        } else {
+            plantTrees(here);
+            plantRocks(here);
+            plantRest(here, far((c, r) -> foot[c][r]));
+        }
         grown.sort(Comparator.comparingInt(g -> g.live.worldY + g.live.depthSortYOffset));
         if (grown.isEmpty() && road.isEmpty()) editor.say("Nothing can grow here. It needs open ground");
         else if (noPath) editor.say("No room for a path here");
@@ -540,7 +558,7 @@ final class Nature {
         int ts = gp.tileSize;
         Set<Entity> gone = new HashSet<>();
         for (MapEditor.Placed p : editor.objects) {
-            if (p.live == null || !Set.of("IT_GrassPatch", "IT_Grass", "IT_Prop").contains(p.type) || "Statue".equals(p.value)) continue;
+            if (p.live == null || !Set.of("IT_GrassPatch", "IT_Grass", "IT_Prop").contains(p.type) && !(look == Look.LUSH && "IT_Vine".equals(p.type)) || "Statue".equals(p.value)) continue;
             if (!box.contains(Math.floorDiv(p.live.worldX + ts / 2, ts), Math.floorDiv(p.live.worldY + ts / 2, ts))) continue;
             old.add(p);
             gone.add(p.live);
@@ -580,7 +598,7 @@ final class Nature {
         return switch (place) {
             case "woods" -> List.of("Pin", "default");
             case "cave" -> List.of("Glow", "Glow2");
-            case "lush" -> List.of("Blossom", "Glow2", "Roots");
+            case "lush" -> IT_Prop.grownIn(place, "tree", "mushroom", "pillar");
             case "lake" -> List.of("default", "Pin");
             default -> List.of("default", "Yellow", "default", "Fruit");
         };
@@ -628,37 +646,39 @@ final class Nature {
      * @param deep   or so many tiles one behind the other
      * @param covers how much of the picture may lie over roads and walls, in tenths
      */
-    private void put(String kind, int c, int r, float wide, float deep, int covers) {
+    private boolean put(String kind, int c, int r, float wide, float deep, int covers) { return put(kind, c, r, wide, deep, covers, false); }
+
+    /** @param walls whether its picture may lie over walls as much as it wants */
+    private boolean put(String kind, int c, int r, float wide, float deep, int covers, boolean walls) {
         int ts = gp.tileSize, x = (c + c0) * ts, y = (r + r0) * ts;
-        if (grown.size() >= room) return;
+        if (grown.size() >= room) return false;
         Rect solid = IT_Prop.footOf(gp, kind);
         solid.x += x;
         solid.y += y;
         int left = Math.floorDiv(solid.x, ts) - c0, right = Math.floorDiv(solid.x + solid.width - 1, ts) - c0;
         int top = Math.floorDiv(solid.y, ts) - r0, bottom = Math.floorDiv(solid.y + solid.height - 1, ts) - r0;
-        if (left < 0 || top < 0 || right >= w || bottom >= h) return;
-        for (int a = left; a <= right; a++) for (int b = top; b <= bottom; b++) if (!free[a][b] || keep[a][b] || !inBox(a, b)) return;
-        if (gp.cChecker.hitsWall(solid)) return;
-        int size = IT_Prop.worldSize(gp, kind);
-        Rect art = new Rect(x - (size - ts) / 2 + size / 8, y - (size - ts) + size / 16, size * 3 / 4, size * 15 / 16);
+        if (left < 0 || top < 0 || right >= w || bottom >= h) return false;
+        for (int a = left; a <= right; a++) for (int b = top; b <= bottom; b++) if (!free[a][b] || keep[a][b] || !inBox(a, b)) return false;
+        if (gp.cChecker.hitsWall(solid)) return false;
+        Rect art = IT_Prop.artOf(gp, kind, x, y);
         for (Rect s : standing) {
             int dx = Math.abs(s.x + s.width / 2 - art.x - art.width / 2), dy = Math.abs(s.y + s.height - art.y - art.height);
-            if (dx < (s.width + art.width) / 2 * wide && dy < deep * ts) return;
+            if (dx < (s.width + art.width) / 2 * wide && dy < deep * ts) return false;
         }
         int bad = 0, all = 0;
         for (int a = Math.floorDiv(art.x, ts) - c0; a <= Math.floorDiv(art.x + art.width - 1, ts) - c0; a++) {
             for (int b = Math.floorDiv(art.y, ts) - r0; b <= Math.floorDiv(art.y + art.height - 1, ts) - r0; b++) {
                 all++;
                 if (a < 0 || b < 0 || a >= w || b >= h) continue;
-                if (seen[a][b]) return;
-                if (land[a][b] == ROAD || land[a][b] == TAKEN) bad++;
+                if (seen[a][b]) return false;
+                if (land[a][b] == ROAD || land[a][b] == TAKEN && !walls) bad++;
             }
         }
-        if (bad * 10 > all * covers || !leavesWays(solid)) return;
+        if (bad * 10 > all * covers || !leavesWays(solid)) return false;
         boolean tree = "default".equals(kind);
         EditorPanel.Item item = new EditorPanel.Item(tree ? "Tree" : kind, "IT_Prop", tree ? null : "variant", kind, false);
         Entity live = editor.build("InteractiveTiles", editor.blockAt(item, x, y, false));
-        if (live == null) return;
+        if (live == null) return false;
         stand(solid);
         standing.add(art);
         grown.add(new Grown(item, x, y, false, live));
@@ -666,6 +686,150 @@ final class Nature {
             free[a][b] = false;
             foot[a][b] = true;
         }
+        return true;
+    }
+
+    // A cave that nature has taken over completely
+
+    /** Trees, giant mushrooms, wood and rocks: most of them by the walls, so that the middle stays open. */
+    private void plantBig(String here) {
+        List<String> high = treesOf(here), low = IT_Prop.grownIn(here, "rock", "wood", "ruin");
+        int manyHigh = trees.get(look), manyLow = rocks.get(look);
+        String last = "";
+        for (int[] at : shuffled(1)) {
+            int c = at[0], r = at[1], mc = c + c0, mr = r + r0, wall = toWall[c][r];
+            if (toRoad[c][r] < 2) continue;
+            float group = 0.4f + 1.3f * rise(hills(mc, mr, 6f, 2), 0.35f, 0.75f), much = 0.6f + 0.4f * dense();
+            float tree = high.isEmpty() ? 0 : manyHigh * (wall <= 2 ? 0.11f : wall <= 4 ? 0.055f : 0.022f) * group * much;
+            float rock = low.isEmpty() ? 0 : manyLow * (wall <= 2 ? 0.055f : 0.022f) * much;
+            float dice = roll(mc, mr, 4);
+            if (dice >= tree + rock) continue;
+            List<String> kinds = dice < tree ? high : low;
+            String kind = kinds.get((int) (roll(mc, mr, 7) * kinds.size()));
+            if (kind.equals(last)) kind = kinds.get((int) (roll(mc, mr, 8) * kinds.size()));
+            if (put(kind, c, r, dice < tree ? 0.62f : 0.8f, dice < tree ? 1.7f : 1.2f, 3, true)) last = kind;
+        }
+    }
+
+    /** How high a plant is, in art pixels. */
+    private static int highOf(Kind k) {
+        gfx.Sprite s = Plants.icon(k.id());
+        return s == null ? 16 : s.getHeight() / 2;
+    }
+
+    /** Hardly anything stays bare: carpets by the ways, ferns behind them, the highest at walls, trees and water. */
+    private void overgrow(String here, int[][] toFoot) {
+        List<Kind> low = new ArrayList<>(), middle = new ArrayList<>(), high = new ArrayList<>(), glow = new ArrayList<>(), reeds = new ArrayList<>(), pads = new ArrayList<>();
+        String place = Plants.all().values().stream().anyMatch(k -> k.growsIn(here)) && here.equals(look.home) ? here : look.home;
+        for (Kind k : Plants.all().values()) {
+            if (!k.growsIn(place) || NOT_HERE.contains(k.id())) continue;
+            int tall = highOf(k);
+            if (k.nature() == Plants.Nature.LILY) pads.add(k);
+            else if (k.id().contains("reed")) reeds.add(k);
+            else if (k.nature() == Plants.Nature.GLOW) glow.add(k);
+            else if (k.blocks()) high.add(k);
+            else if (k.nature() != Plants.Nature.LEAVES) (tall <= 20 ? low : middle).add(k);
+        }
+        if (low.isEmpty()) low = middle;
+        if (low.isEmpty()) return;
+        float dense = dense(), full = 1f - (float) Math.exp(-2.3f * dense);
+        boolean[][] broad = new boolean[w][h];                     // where a wide one stands
+        List<Wanted> wanted = new ArrayList<>();
+        for (int[] at : shuffled(20)) {
+            int c = at[0], r = at[1], mc = c + c0, mr = r + r0, road = toRoad[c][r], beside = Math.min(toFoot[c][r], Math.min(toWall[c][r], toWater[c][r]));
+            if (roll(mc, mr, 21) > (road <= 1 ? full * 0.8f : full)) continue;
+            if (toWater[c][r] <= 2 && !reeds.isEmpty() && roll(mc, mr, 26) < 0.5f * rise(hills(mc, mr, 3.5f, 25), 0.2f, 0.6f)) {
+                wanted.add(new Wanted(reeds.get((int) (roll(mc, mr, 27) * reeds.size())), c, r));
+                continue;
+            }
+            float dice = roll(mc, mr, 56), up = road <= 1 ? 0 : beside <= 1 ? 0.32f : beside == 2 ? 0.2f : 0.07f, mid = road <= 1 ? 0 : road == 2 ? 0.2f : beside <= 1 ? 0.66f : beside == 2 ? 0.52f : 0.32f;
+            Kind k = null;
+            if (!glow.isEmpty() && road > 1 && roll(mc, mr, 57) < 0.16f * rise(hills(mc, mr, 4f, 55), 0.35f, 0.7f)) k = ofPatch(glow, mc, mr, 5f, 58);
+            else if (dice < up && !high.isEmpty() && !keep[c][r]) k = ofPatch(high, mc, mr, 5f, 22);
+            else if (dice < up + mid && !middle.isEmpty()) k = ofPatch(middle, mc, mr, 4f, 30);
+            if (k != null && highOf(k) > 26) {                     // two wide ones side by side would only be a heap
+                for (int a = Math.max(0, c - 1); a <= Math.min(w - 1, c + 1) && k != null; a++) if (broad[a][r]) k = null;
+                if (k != null) broad[c][r] = true;
+            }
+            Kind small = ofPatch(low, mc, mr, 3f, 62);
+            wanted.add(new Wanted(k == null ? small : k, c, r, k != null && k.blocks() ? middle.isEmpty() ? small : ofPatch(middle, mc, mr, 4f, 30) : null));
+        }
+        if (!pads.isEmpty()) for (int c = 0; c < w; c++) for (int r = 0; r < h; r++) {
+            if (!inBox(c, r) || land[c][r] != WATER || seen[c][r] || r > 0 && seen[c][r - 1] || gp.tileM.currentMapCols <= c + c0) continue;
+            int mc = c + c0, mr = r + r0;
+            Kind k = ofPatch(pads, mc, mr, 3f, 64);
+            boolean wide = true;                                    // the shore is far enough for two leaves
+            for (int[] d : new int[][] { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) wide &= c + d[0] >= 0 && r + d[1] >= 0 && c + d[0] < w && r + d[1] < h && land[c + d[0]][r + d[1]] == WATER;
+            if (roll(mc, mr, 28) < (0.1f + 0.65f * rise(hills(mc, mr, 3f, 29), 0.3f, 0.65f)) * dense && (wide || Plants.icon(k.id()) != null && Plants.icon(k.id()).getWidth() <= 36)) wanted.add(new Wanted(k, c, r));
+        }
+        thinOut(wanted);
+    }
+
+    private void thinOut(List<Wanted> wanted) {
+        int left = Math.max(0, room - grown.size());
+        if (wanted.size() > left) { // they are in the order of the dice, so it gets thinner everywhere
+            editor.say("A map holds " + gp.iTile.length + " at most, so this is thinner");
+            wanted = wanted.subList(0, left);
+        }
+        for (Wanted p : wanted) if (!sow(p.kind, p.c, p.r) && p.instead != null) sow(p.instead, p.c, p.r);
+    }
+
+    /** Vines, roots and moss from the roof, over the ground by the walls and the trees. */
+    private void hang() {
+        int ts = gp.tileSize;
+        List<int[]> there = new ArrayList<>();
+        for (interactiveTile t : gp.iTile) if (t instanceof tile.IT_Vine) there.add(new int[] { t.worldX / ts, (t.worldY + t.solidArea.height) / ts });
+        for (int[] at : shuffled(90)) {
+            if (grown.size() >= room) return;
+            int c = at[0], r = at[1], mc = c + c0, mr = r + r0, wall = toWall[c][r];
+            if (toRoad[c][r] < 1 || roll(mc, mr, 91) > 0.4f * dense()) continue;
+            float which = roll(mc, mr, 92);
+            String look = which < 0.36f ? "vine" : which < 0.58f ? "roots" : which < 0.82f ? "moss" : which < 0.91f ? "spike" : "blossom";
+            int len = look.equals("spike") ? 1 + (int) (roll(mc, mr, 93) * 2) : look.equals("blossom") ? 2 + (int) (roll(mc, mr, 93) * 2) : 2 + (int) (roll(mc, mr, 93) * 4);
+            len = Math.min(len, mr - 1);
+            if (len < 1) continue;
+            boolean lost = r - len < 0 || rock[c][r - len]; // its upper end is before the dark above the wall
+            boolean road = r - len >= 0 && toRoad[c][r - len] < 1;
+            if (roll(mc, mr, 97) > (lost ? 0.8f : road ? 0f : wall <= 2 ? 0.16f : 0.07f)) continue;
+            boolean ok = true;
+            for (int[] v : there) ok &= Math.abs(v[0] - mc) >= 3 || Math.abs(v[1] - mr) >= 4;
+            for (int a = c - 1; a <= c + 1 && ok; a++) for (int b = r - len; b <= r; b++) if (a >= 0 && b >= 0 && a < w && b < h && seen[a][b]) ok = false;
+            if (!ok) continue;
+            boolean berries = look.equals("vine") && roll(mc, mr, 94) < 0.45f;
+            String[][] more = { { "length", "int", String.valueOf(len) }, { "look", null, look.equals("vine") ? null : look }, { "berries", "bool", berries ? "true" : null } };
+            EditorPanel.Item item = new EditorPanel.Item("Hanging vine", "IT_Vine", null, "", false);
+            Entity live = editor.build("InteractiveTiles", with(editor.blockAt(item, mc * ts, (mr - len) * ts, false), more));
+            if (live == null) continue;
+            there.add(new int[] { mc, mr });
+            grown.add(new Grown(item, mc * ts, (mr - len) * ts, false, live, more));
+        }
+    }
+
+    /** Ivy, roots and springs on the walls one sees the face of. */
+    private void climb(String here) {
+        List<String> kinds = IT_Prop.grownIn(here, "wall");
+        if (kinds.isEmpty()) return;
+        int ts = gp.tileSize;
+        List<int[]> there = new ArrayList<>();
+        for (int c = 1; c < w - 1; c++) for (int r = 3; r < h - 1; r++) {
+            if (!inBox(c, r + 1) || !isFace(c - 1, r) || !isFace(c, r) || !isFace(c + 1, r)) continue;
+            int mc = c + c0, mr = r + r0;
+            if (roll(mc, mr, 95) > 0.30f * dense() || seen[c][r + 1] || seen[c][r] || grown.size() >= room) continue;
+            boolean ok = true;
+            for (int[] v : there) ok &= Math.abs(v[0] - c) >= 4 || Math.abs(v[1] - r) >= 3;
+            if (!ok) continue;
+            String kind = kinds.get((int) (roll(mc, mr, 96) * kinds.size()));
+            EditorPanel.Item item = new EditorPanel.Item(kind, "IT_Prop", "variant", kind, false);
+            Entity live = editor.build("InteractiveTiles", editor.blockAt(item, mc * ts, mr * ts, false));
+            if (live == null) continue;
+            there.add(new int[] { c, r });
+            grown.add(new Grown(item, mc * ts, mr * ts, false, live));
+        }
+    }
+
+    /** The lowest part of a wall, with ground in front of it and two more rows of rock above. */
+    private boolean isFace(int c, int r) {
+        return toWall[c][r] == 0 && toWall[c][r - 1] == 0 && toWall[c][r - 2] == 0 && toWall[c][r + 1] > 0 && land[c][r] == TAKEN && land[c][r + 1] != WATER;
     }
 
     // Plants
@@ -717,7 +881,10 @@ final class Nature {
         return new float[] { Math.min(1, best * 1.6f), which };
     }
 
-    private record Wanted(Kind kind, int c, int r) { }
+    /** @param instead what grows there if a big one would close a way */
+    private record Wanted(Kind kind, int c, int r, Kind instead) {
+        Wanted(Kind kind, int c, int r) { this(kind, c, r, null); }
+    }
 
     private void plantRest(String here, int[][] toFoot) {
         List<Kind> soft = sort(SOFT, here), tall = sort(TALL, here), flowers = sort(FLOWER, here), bushes = sort(BUSH, here), odd = sort(ODD, here);
@@ -763,17 +930,12 @@ final class Nature {
             float grass = (cave ? 0.09f : field ? 0.13f : forest ? 0.2f : 0.22f) * dense * cozy * thin * (0.25f + 1.5f * rise(hills(mc, mr, 4.5f, 60), 0.2f, 0.8f));
             if (!soft.isEmpty() && roll(mc, mr, 61) < Math.min(0.85f, grass)) wanted.add(new Wanted(ofPatch(soft, mc, mr, 6f, 62), c, r));
         }
-        int left = Math.max(0, room - grown.size());
-        if (wanted.size() > left) { // they are in the order of the dice, so it gets thinner everywhere
-            editor.say("A map holds " + gp.iTile.length + " at most, so this is thinner");
-            wanted = wanted.subList(0, left);
-        }
-        for (Wanted p : wanted) sow(p.kind, p.c, p.r);
+        thinOut(wanted);
     }
 
-    private void sow(Kind k, int c, int r) {
+    private boolean sow(Kind k, int c, int r) {
         int ts = gp.tileSize, x = (c + c0) * ts, y = (r + r0) * ts;
-        boolean loose = k.nature() != Plants.Nature.TALL;
+        boolean loose = k.nature() != Plants.Nature.TALL && k.nature() != Plants.Nature.LILY;
         if (loose) { // off the grid by whole art pixels, but not half on a road or over the water
             int dot = 4, reach = ts * 5 / 16 / dot;
             int toX = Math.max(0, x + Math.round((roll(c + c0, r + r0, 70) * 2 - 1) * reach) * dot);
@@ -785,15 +947,16 @@ final class Nature {
         }
         EditorPanel.Item item = new EditorPanel.Item(k.name(), "IT_GrassPatch", "variant", k.id(), loose);
         Entity live = editor.build("InteractiveTiles", editor.blockAt(item, x, y, loose));
-        if (live == null) return;
+        if (live == null) return false;
         if (k.blocks()) {
             Rect solid = bodyOf(live);
-            if (gp.cChecker.hitsWall(solid) || !onOpenGround(solid, true) || !leavesWays(solid)) return;
+            if (gp.cChecker.hitsWall(solid) || !onOpenGround(solid, true) || !leavesWays(solid)) return false;
             Rect around = new Rect(solid.x - 8, solid.y - 8, solid.width + 16, solid.height + 16);
-            for (Grown g : grown) if (g.live.collision && bodyOf(g.live).intersects(around)) return;
+            for (Grown g : grown) if (g.live.collision && bodyOf(g.live).intersects(around)) return false;
             stand(solid);
         }
         grown.add(new Grown(item, x, y, loose, live));
+        return true;
     }
 
     private boolean onOpenGround(Rect at, boolean solid) {

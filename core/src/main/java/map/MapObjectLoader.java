@@ -1350,7 +1350,8 @@ public class MapObjectLoader {
                 falls.row = getIntProperty(obj, "targetRow", -1);
                 return falls;
             }
-            case "IT_Vine" -> { return new tile.IT_Vine(gp, col, row, getIntProperty(obj, "length", 2), getBoolProperty(obj, "berries", false)); }
+            case "IT_Vine" -> { return new tile.IT_Vine(gp, col, row, getIntProperty(obj, "length", 2), getBoolProperty(obj, "berries", false), getStringProperty(obj, "look", "")); }
+            case "IT_SunSpot" -> { return new tile.IT_SunSpot(gp, col, row, getIntProperty(obj, "wide", tile.IT_SunSpot.USUAL), getBoolProperty(obj, "leaves", true)); }
             case "IT_BigLeaf" -> { return new tile.IT_BigLeaf(gp, col, row); }
             case "IT_Bouncer" -> { return new tile.IT_Bouncer(gp, col, row, parseDirection(getStringProperty(obj, "throws", "right")), getIntProperty(obj, "far", 3)); }
             case "IT_Animal" -> { return new tile.IT_Animal(gp, col, row, getStringProperty(obj, "kind", "salamander")); }

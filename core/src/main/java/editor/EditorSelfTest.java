@@ -384,7 +384,7 @@ public final class EditorSelfTest {
                 boolean rock = s.isTop(x, r) ? !s.isInside(x, r) && (r > 0 || !room) : s.face(x, r) > 0;
                 int[] t = tiles.get(r * cols + x);
                 if (rock && (t == null || t[1] < 1000)) hole = true;
-                if (!room && !s.isTop(x, r) && s.face(x, r) == 0 && t != null && c.stairs().isEmpty()) hole = true;
+                if (!room && !s.isTop(x, r) && s.face(x, r) == 0 && t != null && c.stairs().isEmpty() && !map.Cliffs.isGrowth(look.sheet(), t[1] - 1000, 60)) hole = true;
             }
             check(file, what + ": every form has a tile", !odd);
             check(file, what + ": no hole", !hole);
