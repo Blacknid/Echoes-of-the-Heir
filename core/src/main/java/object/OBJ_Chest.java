@@ -76,6 +76,9 @@ public class OBJ_Chest extends Entity {
 
     private String mark() { return "chest" + worldX / gp.tileSize + "_" + worldY / gp.tileSize; }
 
+    /** Its signal does not count any more. */
+    public void unsolved() { if (!after.isEmpty() && !opened) since = -1; }
+
     public void tickHidden() {
         boolean before = gp.eHandler.isMarked(mark());
         if (opened && !before) gp.eHandler.mark(mark());
@@ -107,7 +110,7 @@ public class OBJ_Chest extends Entity {
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {
         if (isHidden() || !after.isEmpty() && since < COMES && !gp.mapEditor.isActive()) return;
-        entity.GroundShadow.box(g2, worldX - gp.viewLeft() + 10, worldY - gp.viewTop() + gp.tileSize - 6, 22, 2);
+        entity.GroundShadow.box(g2, worldX - gp.viewLeft() + 10, worldY - gp.viewTop() + gp.tileSize - 6, 44, 2);
     }
 
     /** A beam of light, and the chest comes down in it. */
@@ -135,14 +138,14 @@ public class OBJ_Chest extends Entity {
     public void interact() {
         if (opening) return; // another press must not begin it anew, nor ask for the key again
         if (opened) {
-            gp.ui.addMessage("The chest is empty.", Color.GRAY);
+            gp.ui.news.no("The chest is empty.");
             return;
         }
 
         boolean room = loot == null || gp.player.freeSlots() > 0
             || loot.stackable && gp.player.searchItemInInventory(loot.name) != 999;
         if (!room) { // before a key is used up for nothing
-            gp.ui.addMessage("Your bag is full. Make some room first.", new Color(255, 100, 100));
+            gp.ui.news.no("Your bag is full. Make some room first.");
             return;
         }
 
@@ -166,8 +169,9 @@ public class OBJ_Chest extends Entity {
 
     /** Called after the opening animation finishes to give loot. */
     private void giveContents() {
+        int amount = loot == null ? 0 : Math.max(1, loot.amount);
         if (loot != null && !gp.player.canObtainItem(loot)) { // it keeps it until there is room
-            gp.ui.addMessage("You found " + loot.name + ", but your inventory is full!", new Color(255, 100, 100));
+            gp.ui.news.no("Your bag is full: no room for the " + loot.name + ".");
             down1 = openFrames != null ? openFrames[0] : image;
             return;
         }
@@ -175,11 +179,11 @@ public class OBJ_Chest extends Entity {
         down1 = image1;
 
         if (loot == null) {
-            gp.ui.addMessage("The chest is empty.", Color.GRAY);
+            gp.ui.news.no("The chest is empty.");
             return;
         }
 
-        gp.ui.addMessage("You obtained " + loot.name + "!", new Color(255, 230, 100));
+        gp.ui.news.got(loot, amount);
         loot = null;
     }
 

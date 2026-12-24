@@ -66,6 +66,8 @@ final class EditorPanel {
     private final Map<Tool, List<Item>> items = new EnumMap<>(Tool.class);
     // Never empty once asked for. The tools that scatter things may have several, and take a random one each time.
     private final Map<Tool, List<Item>> chosen = new EnumMap<>(Tool.class);
+    private int settingsPage;            // of the chosen thing, if it has more rows than fit
+    private String settingsOf = "";
     private final Map<Tool, Item> upcoming = new EnumMap<>(Tool.class);
     private final Random random = new Random();
     private final Map<Item, Sprite> portraits = new HashMap<>();
@@ -557,7 +559,7 @@ final class EditorPanel {
         }
         y += editor.tool.placesObjects() ? 47 : rowsUsed * 15 + 1;
 
-        if (editor.tool.placesSingles() || editor.tool == Tool.HAND) y = drawSelected(x, y);
+        if (editor.tool.placesSingles() || editor.tool == Tool.HAND) y = drawSelected(x, y, bottom);
 
         if (editor.tool == Tool.SELECT) drawSelection(g2, x, y + 1, bottom);
         else if (editor.tool == Tool.NATURE) drawNature(x, y + 4);
@@ -598,7 +600,7 @@ final class EditorPanel {
 
     /** The same with a big picture: a thing before it is chosen. */
     private void show(GdxRenderer g2, Item it, int y) {
-        String size = measure(it);
+        String size = "Monster".equals(it.type()) && data.MonsterFactory.isQuestOnly(it.value()) ? "Only for its quest" : measure(it);
         tip = () -> {
             int pic = 72, w = Math.max(pic + 10, Math.max(ui.textWidth(it.label()), ui.textWidth(size)) + 12), h = pic + 32;
             int x = ui.w - WIDTH - 9 - w, top = clamp(y - h / 2 + 13, 4, ui.h - h - 4);
@@ -755,11 +757,19 @@ final class EditorPanel {
     }
 
     /** The chosen person, chest or exit and what can be changed about it. Returns where the rest of the menu goes on. */
-    private int drawSelected(int x, int y) {
+    private int drawSelected(int x, int y, int bottom) {
         String name = editor.selectedName();
         if (name == null) return y + 2;
         List<MapEditor.Setting> rows = editor.selectedSettings();
         boolean spot = editor.canMakeSpot();
+        int room = Math.max(3, (bottom - y - 16 - (spot ? 17 : 0)) / 15);
+        if (!name.equals(settingsOf)) settingsPage = 0;
+        settingsOf = name;
+        if (rows.size() > room) {                                  // more than fit: in pages, the last row turns them
+            int each = room - 1, pages = (rows.size() + each - 1) / each, page = settingsPage = Math.min(settingsPage, pages - 1);
+            rows = new ArrayList<>(rows.subList(page * each, Math.min(rows.size(), (page + 1) * each)));
+            rows.add(new MapEditor.Setting("More", (page + 1) + " of " + pages, d -> settingsPage = Math.floorMod(page + d, pages)));
+        }
         int h = 14 + rows.size() * 15 + (spot ? 17 : 0);
         ui.rect(x - 3, y, INNER + 6, h, PixelUi.PANEL_LO);
         int ry = y + 13;
@@ -1017,7 +1027,7 @@ final class EditorPanel {
                 yield t == null ? null : t.image;
             }
             case "NPC_Generic", "Monster", "Chest", "Item", "Door", "Board" -> portrait(it);
-            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
+            case "IT_Gate", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal", "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone" -> portrait(it);
             case "IT_GrassPatch" -> IT_GrassPatch.spriteFor(it.value());
             case "IT_Grass" -> Plants.icon("blades");
             default -> ResourceCache.loadImageIfPresent(Breakable.KINDS.get(it.value()).spritePath());
@@ -1027,6 +1037,15 @@ final class EditorPanel {
         while (k > 0.25f && Math.max(s.getWidth(), s.getHeight()) * k > room + border * 2) k /= 2f;
         int w = Math.round(s.getWidth() * k), h = Math.round(s.getHeight() * k);
         g2.drawImage(s, x + (box - w) / 2, y + (box - h) / 2, w, h);
+    }
+
+    /** The picture of a monster that will come there, in the world. */
+    void drawMonster(GdxRenderer g2, String id, int x, int y) {
+        Sprite s = portrait(new Item(Things.readable(id), "Monster", null, id, false));
+        if (s == null || s.isHeadless()) return;
+        g2.setAlpha(0.8f);
+        g2.drawImage(s, x - s.getWidth(), y - s.getHeight() * 2 + 8, s.getWidth() * 2, s.getHeight() * 2);
+        g2.setAlpha(1f);
     }
 
     /** What this person, monster or item looks like in the game. */

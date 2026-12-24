@@ -435,15 +435,11 @@ public class TouchControlsOverlay {
     }
 
     private void toggleInventory() {
-        if (gp.gameState == GamePanel.characterState) {
-            gp.gameState = GamePanel.playState;
-        } else if (gp.gameState == GamePanel.playState) {
-            gp.gameState = GamePanel.characterState;
-        }
+        gp.keyH.openScreen(gp.gameState == GamePanel.characterState ? main.KeyHandler.Screen.NONE : main.KeyHandler.Screen.BAG);
     }
 
     private void openSkillTree() {
-        gp.gameState = GamePanel.skillTreeState;
+        gp.keyH.openScreen(main.KeyHandler.Screen.SKILLS);
     }
 
     private void fireAttack() {

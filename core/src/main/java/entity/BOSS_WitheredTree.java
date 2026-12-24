@@ -23,7 +23,7 @@ import main.GamePanel;
  *   - Whirlwind Fury: rapid spinning multi-hit combo (Phase 3 only)
  */
 public class BOSS_WitheredTree extends Entity {
-    { dyingBlinkTicks = 55; dyingFadeTicks = 25; holdsGround = true; }
+    { dyingBlinkTicks = 104; dyingFadeTicks = 34; holdsGround = true; }
 
     // Phase thresholds (fraction of maxLife remaining)
     private static final float PHASE_2_THRESHOLD = 0.66f;
@@ -148,15 +148,15 @@ public class BOSS_WitheredTree extends Entity {
     private static final Color PHASE_GREEN  = new Color(50, 180, 50);
     private static final Color PHASE_YELLOW = new Color(220, 180, 30);
     private static final Color PHASE_RED    = new Color(220, 50, 30);
-    private static final Color LEAF_PARTICLE = new Color(90, 130, 50);
+    private static final Color[] LEAVES_OF = {new Color(138, 120, 104), new Color(172, 184, 74), new Color(150, 40, 68)}; // bare wood, green, blight
     private static final Color PHASE2_SPARK = new Color(120, 180, 50);
     private static final Color PHASE3_SPARK = new Color(180, 40, 40);
     private static final Color DANGER = new Color(255, 96, 84), DUST = new Color(206, 172, 118), DUST_DARK = new Color(132, 96, 62);
     private static final Color ROOT_DARK = new Color(38, 24, 18), ROOT_LIGHT = new Color(142, 98, 58);
     private static final Color ROOT_COLOR   = new Color(98, 64, 38);
     private static final Color ROOT_TIP     = new Color(50, 120, 30);
-    private static final Color WHIRL_TRAIL  = new Color(100, 160, 60, 150);
-    private static final Color THORN_COLOR  = new Color(180, 220, 60, 200);
+    private static final Color WHIRL_TRAIL  = new Color(214, 104, 116, 150), WHIRL_RING = new Color(214, 84, 96);
+    private static final Color THORN_COLOR  = new Color(255, 150, 160, 220);
 
     public BOSS_WitheredTree(GamePanel gp) {
         super(gp);
@@ -230,7 +230,45 @@ public class BOSS_WitheredTree extends Entity {
         this.defense = defense + currentPhase;
         fullLight = lightRadius;
         lightRadius = Math.min(2, fullLight);
+        lightRise = gp.tileSize / 2;
     }
+
+    // ── Its place: the light and the leaves in the air go with its form ──────
+
+    private static final String[] AIR = {"leaves", "autumn", "blight"};
+    private static final Color[] SHADE = {null, new Color(104, 58, 8), new Color(112, 6, 34)};
+    private static final float[] DARKER = {0f, 0.14f, 0.30f};
+    private final Color[] lights = new Color[3];
+    private float light = -1f, lightGoal;                             // of the map; -1: day and night come and go there
+
+    /** From monsters.json: its light in each form, separated by commas. */
+    public void setLights(String colors) {
+        String[] all = colors == null ? new String[0] : colors.split(",");
+        for (int i = 0; i < lights.length && all.length > 0; i++) {
+            try { lights[i] = Color.decode(all[Math.min(i, all.length - 1)].trim()); }
+            catch (NumberFormatException e) { lights[i] = lightColor; }
+        }
+        if (lights[currentPhase] != null) lightColor = lights[currentPhase];
+    }
+
+    private void changePlace(int form) {
+        if (lights[form] != null) lightColor = lights[form];
+        if (main.Headless.isEnabled()) return;
+        gp.mapObjectLoader.lookChanges();
+        gp.ambientParticles.also(AIR[form]);
+        if (light < 0f) light = gp.eManager.pinnedFilterAlpha;
+        if (light < 0f) return;
+        lightGoal = Math.min(0.7f, light + DARKER[form]);
+        if (SHADE[form] != null) gp.eManager.lightning.setNightColor(SHADE[form]);
+    }
+
+    private void placeGoesOn() {
+        if (light < 0f) return;
+        float now = gp.eManager.pinnedFilterAlpha;
+        if (now >= 0f && now < lightGoal) gp.eManager.pinnedFilterAlpha = Math.min(lightGoal, now + 0.004f);
+    }
+
+    private Color leaf() { return LEAVES_OF[currentPhase]; }
 
     private int walkSpeed() { return PHASE_SPEED[currentPhase] + (enraged ? 1 : 0); }
 
@@ -261,6 +299,8 @@ public class BOSS_WitheredTree extends Entity {
         whirlwindActive = false;
         thornRingActive = false;
         speed = 0;
+        direction = DIR_DOWN;                 // so that you see it, wherever you stand
+        gp.playSE(SFX.TREE_WAKES, 0.8f, 1.25f);
         invincible = true; // brief invulnerability during transition
         invincibleCounter = 0;
 
@@ -294,6 +334,8 @@ public class BOSS_WitheredTree extends Entity {
         // At midpoint, actually switch phase
         if (phaseTransitionTimer == PHASE_TRANSITION_DURATION / 2) {
             transitionToPhase(pendingPhase);
+            changePlace(pendingPhase);
+            gp.playSE(SFX.TREE_SPLITS, 1f, 1f);
 
             // Second wave of particles
             Color c = (pendingPhase == 2) ? PHASE3_SPARK : PHASE2_SPARK;
@@ -404,13 +446,14 @@ public class BOSS_WitheredTree extends Entity {
             hpBarOn = true;
             phaseNameTimer = 80;
             gp.screenShake.shakeLight();
-            gp.playSE(SFX.HIT_HEAVY, 1.2f, 0.75f);
+            gp.playSE(SFX.TREE_WAKES, 1f, 1f);
+            changePlace(currentPhase);
             // Leaf burst to announce presence
             for (int i = 0; i < 12; i++) {
                 Particle p = gp.particlePool.get();
                 int dx = rng.nextInt(5) - 2;
                 int dy = -(rng.nextInt(3) + 1);
-                p.setWithPosition(this, this, LEAF_PARTICLE, 5, 2, 25, dx, dy, Particle.STYLE_DEFAULT);
+                p.setWithPosition(this, this, leaf(), 5, 2, 25, dx, dy, Particle.STYLE_DEFAULT);
                 gp.particleList.add(p);
             }
             return;
@@ -604,7 +647,7 @@ public class BOSS_WitheredTree extends Entity {
             // Walking leaf particles
             if (isMoving && rng.nextInt(8) == 0) {
                 Particle p = gp.particlePool.get();
-                p.setWithPosition(this, this, LEAF_PARTICLE, 3, 1, 15,
+                p.setWithPosition(this, this, leaf(), 3, 1, 15,
                         rng.nextInt(3) - 1, -1, Particle.STYLE_DEFAULT);
                 gp.particleList.add(p);
             }
@@ -623,6 +666,7 @@ public class BOSS_WitheredTree extends Entity {
         }
         if (hitFlashCounter > 0) hitFlashCounter--;
         moves.tick(bossAttacking || phaseTransitioning || introTimer > 0);
+        placeGoesOn();
     }
 
     @Override
@@ -661,7 +705,7 @@ public class BOSS_WitheredTree extends Entity {
     private boolean playerWithin(double distance) { return distanceToPlayer() <= distance; }
 
     private boolean strike(int extra) {
-        if (gp.player.invincible || spent > 0) return false;
+        if (gp.player.invincible || spent > 0 || gp.eHandler.secrets.apart(this, gp.player)) return false;
         gp.player.hurtBy(this, attack + extra);
         return true;
     }
@@ -751,7 +795,7 @@ public class BOSS_WitheredTree extends Entity {
                 int spd = rng.nextInt(3) + 2;
                 int dx = (int)(Math.cos(angle) * spd);
                 int dy = (int)(Math.sin(angle) * spd);
-                Color debrisColor = rng.nextBoolean() ? ROOT_COLOR : LEAF_PARTICLE;
+                Color debrisColor = rng.nextBoolean() ? ROOT_COLOR : leaf();
                 p.setWithPosition(this, this, debrisColor, rng.nextInt(4) + 3, 3, 22, dx, dy, Particle.STYLE_HIT);
                 gp.particleList.add(p);
             }
@@ -1011,7 +1055,7 @@ public class BOSS_WitheredTree extends Entity {
 
         for (int i = 0; i < 4 + 2 * dirs.length; i++) {
             Particle p = gp.particlePool.get();
-            p.setWithPosition(this, this, LEAF_PARTICLE, 4, 2, 16, rng.nextInt(5) - 2, rng.nextInt(5) - 2, Particle.STYLE_DEFAULT);
+            p.setWithPosition(this, this, leaf(), 4, 2, 16, rng.nextInt(5) - 2, rng.nextInt(5) - 2, Particle.STYLE_DEFAULT);
             gp.particleList.add(p);
         }
     }
@@ -1057,7 +1101,7 @@ public class BOSS_WitheredTree extends Entity {
 
 
     @Override
-    public Color getParticleColor() { return LEAF_PARTICLE; }
+    public Color getParticleColor() { return leaf(); }
     @Override
     public int getParticleSize()    { return 5; }
     @Override
@@ -1164,7 +1208,7 @@ public class BOSS_WitheredTree extends Entity {
             if (whirlwindTimer < 0) {
                 GroundMarks.area(g2, cx, cy, r, 1f + whirlwindTimer / (float) WHIRLWIND_WINDUP, px, DANGER);
             } else {
-                GroundMarks.ring(g2, cx, cy, r, 2, 0, px, LEAF_PARTICLE);
+                GroundMarks.ring(g2, cx, cy, r, 2, 0, px, WHIRL_RING);
                 for (int i = 0; i < 4; i++) GroundMarks.ring(g2, cx, cy, r - 6 - (whirlwindTimer + i * 9) % 36, 1, 3, px, WHIRL_TRAIL);
             }
         }
@@ -1176,31 +1220,34 @@ public class BOSS_WitheredTree extends Entity {
     }
 
     private int deathDrawn = -1;
+    private static final int SPLITS = 52;                             // when the trunk falls apart, see the DIE row of its last sheet
 
     private void drawDeathSequence(GdxRenderer g2, int drawX, int drawY, int drawSize) {
         int px = Math.max(1, (int) Math.round(gp.scale));
         // Shivers, by whole pixels, while it falls apart.
-        if (dyingCounter < 45) {
-            int by = dyingCounter < 25 ? 2 : 1;
+        if (dyingCounter < SPLITS) {
+            int by = dyingCounter > SPLITS / 2 ? 2 : 1;
             drawX += (dyingCounter / 2 % 2 == 0 ? by : -by) * px;
         }
         boolean steps = dyingCounter != deathDrawn;
         deathDrawn = dyingCounter;
         if (steps && dyingCounter % 3 == 0 && dyingCounter < dyingBlinkTicks) {
-            for (int i = 0; i < (dyingCounter < 30 ? 1 : 4); i++) {
+            for (int i = 0; i < (dyingCounter < SPLITS || dyingCounter > SPLITS + 20 ? 1 : 4); i++) {
                 Particle p = gp.particlePool.get();
-                Color c = dyingCounter >= 30 && rng.nextInt(3) == 0 ? PHASE3_SPARK : rng.nextBoolean() ? LEAF_PARTICLE : ROOT_COLOR;
+                Color c = dyingCounter >= SPLITS && rng.nextInt(3) == 0 ? PHASE3_SPARK : rng.nextBoolean() ? leaf() : ROOT_COLOR;
                 p.setWithPosition(this, this, c, rng.nextInt(4) + 3, 3, 24, rng.nextInt(7) - 3, rng.nextInt(5) - 3, Particle.STYLE_HIT);
                 gp.particleList.add(p);
             }
         }
-        if (steps && dyingCounter == 30) gp.screenShake.shakeHeavy();
-        if (steps && dyingCounter == 42) gp.screenShake.shakeMedium();
+        if (steps && dyingCounter == SPLITS - 32) gp.playSE(SFX.TREE_FALLS, 1f, 1f);
+        if (steps && dyingCounter == SPLITS) gp.screenShake.shakeHeavy();
+        if (steps && dyingCounter == SPLITS + 13) gp.screenShake.shakeMedium();
 
         dyingAnimation(g2);
 
         Sprite picture = resolveCurrentSprite();
         if (picture != null) g2.drawImage(picture, drawX, drawY, drawSize, drawSize);
+        flashOfLastBlow(g2, picture, drawX, drawY, drawSize);
         changeAlpha(g2, 1f);
     }
 
@@ -1224,7 +1271,7 @@ public class BOSS_WitheredTree extends Entity {
 
     @Override
     protected Sprite resolveCurrentSprite() {
-        if (dying) return MonsterSheet.at(forms[2].row(Act.DIE, direction), dyingCounter, dyingBlinkTicks);
+        if (dying) return MonsterSheet.at(forms[2].row(Act.DIE, dyingCounter * 4 < dyingBlinkTicks ? direction : DIR_DOWN), dyingCounter, dyingBlinkTicks);
         if (phaseTransitioning) return MonsterSheet.at(look.row(Act.DIE, direction), PHASE_TRANSITION_DURATION - phaseTransitionTimer, PHASE_TRANSITION_DURATION);
         if (!introPlayed) return look.row(Act.WAIT, direction)[0];
         if (introTimer > 0) return MonsterSheet.at(look.row(Act.WAIT, direction), INTRO_DURATION - introTimer, INTRO_DURATION);

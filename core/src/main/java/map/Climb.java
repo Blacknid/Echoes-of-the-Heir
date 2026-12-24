@@ -17,6 +17,7 @@ public final class Climb {
 
     private final GamePanel gp;
     private final Map<Integer, int[]> tiles = new HashMap<>(); // of the map: {STEPS or VINES, from, to}, in parts of a hundred of the tile
+    private final java.util.Set<Integer> feet = new java.util.HashSet<>(), below = new java.util.HashSet<>(); // the lowest ones; leaves on the ground before them
     private Object of;
 
     public Climb(GamePanel gp) { this.gp = gp; }
@@ -26,17 +27,31 @@ public final class Climb {
         if (sheets == of) return tiles;
         of = sheets;
         tiles.clear();
+        feet.clear();
+        below.clear();
         for (Cliffs.Look look : Cliffs.looks()) for (Cliffs.Way way : look.ways()) for (TileManager.Tileset s : gp.tileM.getTilesets()) {
             if (!s.source().endsWith(way.sheet())) continue;
             int kind = way.name().equalsIgnoreCase("vines") ? VINES : STEPS;
             way.tiles().forEach((place, those) -> {
+                if (place.equals("below")) for (int[] at : those) below.add(s.firstGID() + at[1] * s.columns() + at[0]);
                 if (place.equals("below")) return;
+                if (place.equals("foot")) for (int[] at : those) feet.add(s.firstGID() + at[1] * s.columns() + at[0]);
                 int[] is = { kind, place.equals("top") ? 45 : 0, place.equals("foot") ? 60 : 100 };
                 for (int[] at : those) tiles.put(s.firstGID() + at[1] * s.columns() + at[0], is);
             });
         }
         return tiles;
     }
+
+    /** STEPS, VINES or NONE: what this tile is. */
+    public int kindOf(int gid) {
+        int[] is = tiles().get(gid);
+        return is == null ? NONE : is[0];
+    }
+    /** Its lowest tile. */
+    public boolean isFoot(int gid) { return !tiles().isEmpty() && feet.contains(gid); }
+    /** Leaves that lie on the ground before it. */
+    public boolean kindBelow(int gid) { return gid != 0 && !tiles().isEmpty() && below.contains(gid); }
 
     /** STEPS or VINES if they are at this place of the world, else NONE. */
     public int at(int x, int y) {

@@ -58,9 +58,45 @@ public class BossMonster extends Entity {
         this.solidAreaDefaultY = innerMonster.solidAreaDefaultY;
         this.hurtPolygon = innerMonster.hurtPolygon;
         this.walkFrames = innerMonster.walkFrames;
+        this.spriteScale = innerMonster.spriteScale;
+        this.lightSource = innerMonster.lightSource;
+        this.lightRadius = innerMonster.lightRadius;
+        this.lightColor = innerMonster.lightColor;
+        this.lightRise = innerMonster.lightRise;
+        this.hitSound = innerMonster.hitSound;
+        this.frontalArmor = innerMonster.frontalArmor;
+        this.monsterId = innerMonster.monsterId;
+        this.worldX = innerMonster.worldX;
+        this.worldY = innerMonster.worldY;
         this.projectile = innerMonster.projectile;
         this.hpBarOn = true;
     }
+
+    // ── It looks like the one inside, which also knows what it is doing ──────
+
+    @Override
+    public void update() {
+        super.update();
+        innerMonster.life = life;
+        if (innerMonster instanceof data.DataDrivenMonster m) m.animate();
+    }
+
+    @Override
+    protected gfx.Sprite resolveCurrentSprite() {
+        innerMonster.direction = direction;
+        innerMonster.dying = dying;
+        innerMonster.dyingCounter = dyingCounter * innerMonster.dyingBlinkTicks / Math.max(1, dyingBlinkTicks);
+        return innerMonster.resolveCurrentSprite();
+    }
+
+    @Override protected float poseScale() { return innerMonster.poseScale(); }
+    @Override protected int poseX() { return innerMonster.poseX(); }
+    @Override protected int poseY() { return innerMonster.poseY(); }
+    @Override protected boolean playsDeath() { return innerMonster.playsDeath(); }
+    @Override protected GroundShadow.Feet standsAt() { return innerMonster.standsAt(); }
+    @Override public boolean hurtsByTouch() { return innerMonster.hurtsByTouch(); }
+    @Override public boolean strikesSoon(int ticks) { return innerMonster.strikesSoon(ticks); }
+    @Override public void wasDodged() { innerMonster.wasDodged(); }
 
     @Override
     public void setAction() {
@@ -73,8 +109,16 @@ public class BossMonster extends Entity {
         innerMonster.speed = this.speed;
         innerMonster.life = this.life;
 
-        innerMonster.setAction();
+        int at = java.util.Arrays.asList(gp.monster).indexOf(this); // while it thinks it stands there itself, or it would be in its own way
+        if (at >= 0) gp.monster[at] = innerMonster;
+        try {
+            innerMonster.setAction();
+        } finally {
+            if (at >= 0) gp.monster[at] = this;
+        }
 
+        this.worldX = innerMonster.worldX;                          // it walks and leaps by itself
+        this.worldY = innerMonster.worldY;
         this.direction = innerMonster.direction;
         this.onPath = innerMonster.onPath;
         this.fleeing = innerMonster.fleeing;

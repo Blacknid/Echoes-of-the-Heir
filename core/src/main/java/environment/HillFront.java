@@ -15,7 +15,7 @@ import tile.TileManager;
 
 /**
  * Who stands behind or beside a hill is hidden by its edge: those pixels of it are drawn over them once more, with everything that lies
- * on them. Their shadow falls on the ground and on that edge. The edges are known by their tiles ({@code cliffs.json}), also where they were placed by hand.
+ * on them. Beside a hill their shadow falls on the ground and on that edge; behind it the edge hides the shadow too. The edges are known by their tiles ({@code cliffs.json}), also where they were placed by hand.
  */
 public final class HillFront {
 
@@ -105,7 +105,7 @@ public final class HillFront {
                         while (n < b && !isOnPlanks(x + n * px, y + r[0] * px)) n++;
                         if (a < n && gp.tileM.drawAgain(g2, col, row, layer, a, r[0], n - a)) {
                             light.add(bright, col, row, r[0], a, n);
-                            drawn.add(new int[] { x + a * px - gp.viewLeft(), y + r[0] * px - gp.viewTop(), (n - a) * px, px });
+                            if (!back) drawn.add(new int[] { x + a * px - gp.viewLeft(), y + r[0] * px - gp.viewTop(), (n - a) * px, px });
                         }
                         a = n + 1;
                     }
@@ -114,6 +114,109 @@ public final class HillFront {
         }
         light.draw(g2, bright);
         if (!drawn.isEmpty()) entity.GroundShadow.again(g2, e, drawn);
+    }
+
+    /**
+     * Draw what somebody holds or swings: it does not go through a hill they stand behind or beside, however far it reaches.
+     *
+     * @param e who, or null for the hero's shadow
+     * @param x,foot the middle and the lower end of their feet
+     * @param reach how far it goes at most
+     */
+    public void behind(GdxRenderer g2, Entity e, int x, int foot, int reach, Runnable draw) {
+        List<int[]> holes = known().isEmpty() ? List.of() : holes(e, x, foot, reach);
+        if (holes.isEmpty()) {
+            draw.run();
+            return;
+        }
+        float alpha = g2.getAlpha();
+        g2.beginCut();
+        draw.run();
+        g2.endCut(holes);
+        g2.setAlpha(alpha);
+    }
+
+    /** On the screen: where a hill is in front of them. */
+    private List<int[]> holes(Entity e, int x, int foot, int reach) {
+        int t = gp.tileSize, px = t / ART;
+        Cliffs.Cliff on = gp.cliffs == null || gp.cliffs.isEmpty() ? null : gp.cliffs.upOn(x, foot - t / 8, t);
+        int up = on == null ? 0 : gp.cliffs.total(on);
+        List<int[]> out = new ArrayList<>();
+        if (e != null) {
+            if (e == gp.player && gp.player.isHopping() || gp.climb.of(e) != map.Climb.NONE) return out;
+            if (!gp.eHandler.secrets.decks.isEmpty() && (gp.eHandler.secrets.decks.on(e) != null || gp.eHandler.secrets.decks.isClimbing(e))) return out;
+        }
+        int c0 = Math.floorDiv(x - reach, t), c1 = Math.floorDiv(x + reach, t), r0 = Math.floorDiv(foot - reach, t), r1 = Math.floorDiv(foot + reach, t);
+        for (int col = c0; col <= c1; col++) {
+            int last = Integer.MIN_VALUE;
+            for (int row = r0; row <= r1; row++) {
+                if (row > last) {
+                    if (!rises(col, row, up)) continue;
+                    last = row;
+                    while (rises(col, last + 1, up)) last++;
+                }
+                int layer = layerAt(col, last), end = last * t + (layer < 0 ? ART : known.get(gp.tileM.mapLayers.get(layer)[col][last])[1]) * px;
+                if (foot > end) row = last;               // they are before this one
+                else add(out, col, row);
+            }
+        }
+        if (up > 0 || gp.eHandler.secrets.heights.at(x, foot - t / 8) > 0) return out;
+        // Hills made from single tiles: nobody knows their top, so it goes from an edge that looks towards them to the next one.
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (int col = c0; col <= c1; col++) for (int row = r0; row <= r1; row++) {
+            int layer = layerAt(col, row);
+            if (layer < 0 || cliffAt(col, row) != null) continue;
+            int is = known.get(gp.tileM.mapLayers.get(layer)[col][row])[0], middle = col * t + t / 2;
+            if ((is & BACK) != 0 && foot <= row * t + t / 2) {
+                boolean front = false;
+                for (int r = row; r <= r1; r++) {
+                    boolean rock = layerAt(col, r) >= 0;
+                    if (front && !rock) break;
+                    front |= rock && !is(col, r, BACK);
+                    if (seen.add((long) r << 32 | col)) add(out, col, r);
+                }
+            }
+            boolean left = (is & LEFT) != 0 && x < middle, right = (is & RIGHT) != 0 && x > middle;
+            if ((left || right) && isBehind(col, row, foot)) for (int c = col; c >= c0 && c <= c1; c += left ? 1 : -1) {
+                if (seen.add((long) row << 32 | c)) add(out, c, row);
+                if (c != col && is(c, row, left ? RIGHT : LEFT)) break;
+            }
+        }
+        return out;
+    }
+
+    /** The edge or the wall of a hill. */
+    public boolean isRock(int col, int row) { return !known().isEmpty() && layerAt(col, row) >= 0; }
+
+    /** Whoever goes this way over this rock leaves a hill (1), comes to one (-1), or neither can be told (0). */
+    public int crosses(int col, int row, int way) {
+        if (way == Entity.DIR_DOWN) return is(col, row, BACK) ? -1 : is(col, row, NOTCH_LEFT | NOTCH_RIGHT) ? 0 : 1;
+        if (way == Entity.DIR_UP) return is(col, row, BACK | NOTCH_LEFT | NOTCH_RIGHT) ? 1 : -1;
+        boolean left = is(col, row, LEFT | NOTCH_LEFT), right = is(col, row, RIGHT | NOTCH_RIGHT);
+        return left == right ? 0 : left == (way == Entity.DIR_LEFT) ? 1 : -1;
+    }
+
+    /** What is seen of a hill on this tile. */
+    private void add(List<int[]> out, int col, int row) {
+        int t = gp.tileSize, px = t / ART, sx = col * t - gp.viewLeft(), sy = row * t - gp.viewTop(), layer = layerAt(col, row);
+        if (layer < 0) out.add(new int[] { sx, sy, t, t });
+        else for (int[] r : runs(gp.tileM.mapLayers.get(layer)[col][row])) out.add(new int[] { sx + r[1] * px, sy + r[0] * px, (r[2] - r[1]) * px, px });
+    }
+
+    private Cliffs.Cliff cliffAt(int col, int row) {
+        Cliffs.Cliff c = gp.cliffs == null || gp.cliffs.isEmpty() ? null : gp.cliffs.under(col, row);
+        return c == null || c.room() ? null : c;
+    }
+
+    /** Part of a hill of the Cliffs tool that rises above this height. */
+    private boolean rises(int col, int row, int up) {
+        Cliffs.Cliff c = cliffAt(col, row);
+        return c != null && gp.cliffs.total(c) > up;
+    }
+
+    private boolean is(int col, int row, int what) {
+        int layer = layerAt(col, row);
+        return layer >= 0 && (known.get(gp.tileM.mapLayers.get(layer)[col][row])[0] & what) != 0;
     }
 
     private boolean isOnPlanks(int x, int y) {

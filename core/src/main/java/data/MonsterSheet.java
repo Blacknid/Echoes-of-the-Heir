@@ -155,18 +155,21 @@ public final class MonsterSheet {
     }
 
     private static Sprite recoloured(Sprite sheet, int bottom, int version) {
-        Map<Integer, Integer> to = new HashMap<>();
+        Map<Integer, Integer> to = new HashMap<>();                 // as the pixels are stored: red, green, blue, alpha
         for (int x = 0; x < sheet.getWidth(); x += SWATCH) {
             int old = sheet.getRGB(x, bottom), now = sheet.getRGB(x, bottom + version * SWATCH);
-            if (old >>> 24 > 0 && now >>> 24 > 0) to.put(old, now);
+            if (old >>> 24 > 0 && now >>> 24 > 0) to.put(old << 8 | old >>> 24, now << 8 | now >>> 24);
         }
-        Pixmap out = new Pixmap(sheet.getWidth(), bottom, Pixmap.Format.RGBA8888);
-        out.setBlending(Pixmap.Blending.None);
-        for (int y = 0; y < bottom; y++) for (int x = 0; x < sheet.getWidth(); x++) {
-            int argb = sheet.getRGB(x, y);
-            if (argb >>> 24 == 0) continue;
-            argb = to.getOrDefault(argb, argb);
-            out.drawPixel(x, y, argb << 8 | argb >>> 24);
+        Pixmap out = sheet.copyOfPixels(bottom);
+        java.nio.IntBuffer pixels = out.getPixels().duplicate().order(java.nio.ByteOrder.BIG_ENDIAN).asIntBuffer();
+        for (int i = 0, n = pixels.limit(), last = 0, turned = 0; i < n; i++) {
+            int rgba = pixels.get(i);
+            if ((rgba & 255) == 0) continue;
+            if (rgba != last) {                                     // there are long runs of the same colour
+                last = rgba;
+                turned = to.getOrDefault(rgba, rgba);
+            }
+            if (turned != rgba) pixels.put(i, turned);
         }
         Texture texture = gfx.GdxTextureUtil.managedFromPixmap(out);
         texture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
@@ -178,9 +181,9 @@ public final class MonsterSheet {
      * @param low only what is near the ground counts, not the branches above it
      */
     private static GroundShadow.Feet standing(Sprite sheet, int top, int n, boolean low) {
-        int bottom = -1, left = n, right = -1;
+        int bottom = -1, left = n, right = -1, enough = Math.max(3, n / 16);
         boolean[][] on = new boolean[n][n];
-        for (int y = 0; y < n; y++) for (int x = 0, k = 0; x < n; x++) if (on[x][y] = sheet.getRGB(x, top + y) >>> 24 > 127) if (++k == 3) bottom = y;
+        for (int y = 0; y < n; y++) for (int x = 0, k = 0; x < n; x++) if (on[x][y] = sheet.getRGB(x, top + y) >>> 24 > 127) if (++k == enough) bottom = y;
         for (int x = 0; x < n; x++) {
             int all = 0, near = 0;
             for (int y = 0; y <= bottom; y++) if (on[x][y]) {
@@ -193,6 +196,8 @@ public final class MonsterSheet {
         }
         return right < 0 ? new GroundShadow.Feet(0.5f, 1f, 0f) : new GroundShadow.Feet((left + right + 1) / 2f / n, (bottom + 1f) / n, (right + 1f - left) / n * 0.92f);
     }
+
+    int versions() { return versions; }
 
     /** Null if there are no pixels to look at. */
     GroundShadow.Feet feet(int direction) { return feet[Math.floorMod(direction, 4)]; }

@@ -121,6 +121,7 @@ public class KeyHandler implements InputProcessor {
             }
             handleTitleState(code);
         }
+        else if (screenKeys()) return;
         else if (gp.gameState == GamePanel.playState) {
             handlePlayState(code);
         }
@@ -138,8 +139,8 @@ public class KeyHandler implements InputProcessor {
             handleDialogueState(code);
         }
         // JOURNAL STATE
-        else if (gp.gameState == GamePanel.journalState) {
-            handleJournalState(code);
+        else if (gp.gameState == GamePanel.journalState || gp.gameState == GamePanel.questState) {
+            handleBookState();
         }
         // CHARACTER STATE
         else if (gp.gameState == GamePanel.characterState) {
@@ -893,11 +894,6 @@ public class KeyHandler implements InputProcessor {
             System.out.println("[DBG] H pressed but debugModeEnabled=false (Ctrl+D to enable debug mode first)");
         }
 
-        if (gp.questManager != null && gp.questManager.isLogOpen()) {
-            if (code == Input.Keys.UP)   gp.questManager.scrollLog(-1);
-            if (code == Input.Keys.DOWN) gp.questManager.scrollLog(1);
-        }
-
         // Gameplay actions (movement, dash, attack, skills, screen toggles) are polled every
         // frame from update() instead of here, so gamepad-only presses (which don't go through
         // KeyHandler.keyDown) aren't missed. Still called once here too so keyboard input feels
@@ -919,24 +915,13 @@ public class KeyHandler implements InputProcessor {
         if (gp.debugMenuOpen) return;
         if (gp.windPainter != null && gp.windPainter.isActive()) return;
 
-        boolean mapPressed = gp.actions.consumePressed(InputBindings.MINIMAP); // reading it uses the press up
-        if (mapPressed && gp.minimap != null && !isOverlayOpen()) {
-            gp.minimap.toggleWorldMap();
-            if (gp.minimap.isWorldMapOpen()) {
-                // Prevent movement carry-over when entering map mode
-                upPressed = false;
-                downPressed = false;
-                leftPressed = false;
-                rightPressed = false;
-            }
-            return;
-        }
+        if (screenKeys()) return;
 
         // Close map first if it's open
         if (gp.minimap != null && gp.minimap.isWorldMapOpen()) {
-            if (mapPressed || gp.actions.consumePressed(InputBindings.OPTIONS)) {
-                gp.minimap.toggleWorldMap();
-                gp.actions.clearAllPending(); // what was pressed over the map must not happen now
+            if (gp.actions.consumePressed(InputBindings.OPTIONS)) {
+                openScreen(Screen.NONE);
+                return;
             }
             int dx = (gp.actions.isDown(InputBindings.MOVE_RIGHT) ? 1 : 0) - (gp.actions.isDown(InputBindings.MOVE_LEFT) ? 1 : 0);
             int dy = (gp.actions.isDown(InputBindings.MOVE_DOWN) ? 1 : 0) - (gp.actions.isDown(InputBindings.MOVE_UP) ? 1 : 0);
@@ -960,9 +945,6 @@ public class KeyHandler implements InputProcessor {
         if (gp.actions.consumePressed(InputBindings.PAUSE))            { gp.gameState = GamePanel.pauseState; gp.actions.clearAllPending(); }
         if (gp.games.range.isOn() && gp.actions.consumePressed(InputBindings.OPTIONS)) { gp.games.range.cancel("Enough for today? Come back when you like."); gp.actions.clearAllPending(); }
         if (gp.actions.consumePressed(InputBindings.OPTIONS))          { gp.gameState = GamePanel.optionsState; gp.actions.clearAllPending(); }
-        if (gp.actions.consumePressed(InputBindings.CHARACTER_SCREEN) && !isOverlayOpen()) { gp.gameState = GamePanel.characterState; gp.ui.selectionVisible = false; gp.actions.clearAllPending(); }
-        if (gp.actions.consumePressed(InputBindings.SKILL_TREE) && !isOverlayOpen())       { gp.gameState = GamePanel.skillTreeState; gp.actions.clearAllPending(); }
-        if (gp.actions.consumePressed(InputBindings.JOURNAL) && !isOverlayOpen())          { gp.gameState = GamePanel.journalState; gp.actions.clearAllPending(); gp.keyHints.did("journal"); }
         // enterPressed drives melee swing (Player.java) AND dialogue/interact (EventHandler.java)
         //, ATTACK (ENTER/left-click/Square) and INTERACT (ENTER/Cross) both feed it so keyboard's
         // historical "ENTER does both" behavior is preserved, while a controller gets separate
@@ -989,14 +971,6 @@ public class KeyHandler implements InputProcessor {
             dashPressed = true;
         }
 
-        if (gp.actions.consumePressed(InputBindings.QUEST_LOG) && gp.questManager != null) {
-            if (gp.questManager.isLogOpen()) {
-                gp.questManager.toggleLog(); // always allow closing
-            } else if (!isOverlayOpen()) {
-                gp.questManager.toggleLog();
-            }
-        }
-
         if (gp.actions.consumePressed(InputBindings.TELEPORT) && gp.teleportation) { handleTeleport(); }
         if (gp.actions.consumePressed(InputBindings.SKILL_SHOCKWAVE))  { shockwavePressed = true; }
         if (gp.actions.consumePressed(InputBindings.SKILL_VOID_SNARE)) { voidSnarePressed = true; }
@@ -1004,9 +978,64 @@ public class KeyHandler implements InputProcessor {
         if (gp.actions.consumePressed(InputBindings.SKILL_OVERDRIVE))  { overdrivePressed = true; }
     }
 
+    // ── The five screens over the game: never two at once ────────────────────
+
+    public enum Screen { NONE, BAG, SKILLS, JOURNAL, QUESTS, MAP }
+    private static final Screen[] SCREENS = Screen.values();
+    private static final String[] SCREEN_KEYS = { null, InputBindings.CHARACTER_SCREEN, InputBindings.SKILL_TREE, InputBindings.JOURNAL, InputBindings.QUEST_LOG, InputBindings.MINIMAP };
+
+    /** Which of them is open; null in a talk, a shop, a menu... where none can be. */
+    public Screen screen() {
+        return switch (gp.gameState) {
+            case GamePanel.playState      -> gp.minimap != null && gp.minimap.isWorldMapOpen() ? Screen.MAP : Screen.NONE;
+            case GamePanel.characterState -> Screen.BAG;
+            case GamePanel.skillTreeState -> Screen.SKILLS;
+            case GamePanel.journalState   -> Screen.JOURNAL;
+            case GamePanel.questState     -> Screen.QUESTS;
+            default -> null;
+        };
+    }
+
+    /** The key of one of them: opens it instead of the one that is open, or closes it. Returns true if one was pressed. */
+    private boolean screenKeys() {
+        Screen now = screen();
+        if (now == null || gp.debugMenuOpen || gp.mapEditor.isActive() || gp.windPainter != null && gp.windPainter.isActive()) return false;
+        Screen next = null;
+        for (int i = 1; i < SCREENS.length; i++) if (gp.actions.consumePressed(SCREEN_KEYS[i])) next = SCREENS[i];
+        if (next == null || ctrlDown()) return false;
+        openScreen(next == now ? Screen.NONE : next);
+        return true;
+    }
+
+    /** Closes what is open. Nothing that was pressed before happens in what comes now. */
+    public void openScreen(Screen next) {
+        Screen now = screen();
+        if (now == null || now == next || next == Screen.MAP && gp.minimap == null || next == Screen.QUESTS && gp.questManager == null) return;
+        gp.mouseH.leavesScreen();
+        gp.ui.bookLetGo();
+        if (now == Screen.MAP) gp.minimap.toggleWorldMap();
+        gp.gameState = switch (next) {
+            case BAG     -> GamePanel.characterState;
+            case SKILLS  -> GamePanel.skillTreeState;
+            case JOURNAL -> GamePanel.journalState;
+            case QUESTS  -> GamePanel.questState;
+            default      -> GamePanel.playState;
+        };
+        switch (next) {
+            case BAG     -> gp.ui.selectionVisible = false;
+            case JOURNAL -> { gp.ui.bookOpened(); gp.keyHints.did("journal"); }
+            case QUESTS  -> gp.ui.bookOpened();
+            case MAP     -> gp.minimap.toggleWorldMap();
+            default      -> { }
+        }
+        upPressed = downPressed = leftPressed = rightPressed = false; // those still held are read again in the game
+        enterPressed = dashPressed = shotKeyPressed = false;
+        gp.actions.clearAllPending();
+        gp.playSE(SFX.MENU_SELECT);
+    }
+
     boolean isOverlayOpen() {
          return gp.debugMenuOpen ||
-             (gp.questManager != null && gp.questManager.isLogOpen()) ||
                (gp.minimap != null && gp.minimap.isWorldMapOpen());
     }
 
@@ -1031,26 +1060,15 @@ public class KeyHandler implements InputProcessor {
         }
     }
 
-    private void handleJournalState(int code) {
-        // Consuming JOURNAL/MENU_CANCEL here (not just checking the raw key) drains their
-        // pending-press flags, otherwise the close keypress leaves one pending, and the next
-        // playState poll in pollGameplayActions() would immediately re-open the screen it was
-        // just closed from.
-        if (gp.actions.consumePressed(InputBindings.JOURNAL) || gp.actions.consumePressed(InputBindings.MENU_CANCEL)) {
-            gp.gameState = GamePanel.playState;
+    /** The journal or the quests. */
+    private void handleBookState() {
+        if (gp.actions.consumePressed(InputBindings.MENU_CANCEL)) {
+            openScreen(Screen.NONE);
             return;
         }
-        if (gp.actions.consumePressed(InputBindings.MENU_UP)) {
-            gp.ui.journalSelectedIndex--;
-            if (gp.ui.journalSelectedIndex < 0) gp.ui.journalSelectedIndex = 0;
-        }
-        if (gp.actions.consumePressed(InputBindings.MENU_DOWN)) {
-            if (gp.memoryJournal != null) {
-                int max = gp.ui.journalSize() - 1;
-                gp.ui.journalSelectedIndex++;
-                if (gp.ui.journalSelectedIndex > max) gp.ui.journalSelectedIndex = max;
-            }
-        }
+        if (gp.actions.consumePressed(InputBindings.MENU_UP))      gp.ui.bookMove(-1);
+        if (gp.actions.consumePressed(InputBindings.MENU_DOWN))    gp.ui.bookMove(1);
+        if (gp.actions.consumePressed(InputBindings.MENU_CONFIRM)) gp.ui.bookConfirm();
     }
 
     private void handleTeleport() {
@@ -1084,9 +1102,8 @@ public class KeyHandler implements InputProcessor {
         // pending-press flags, otherwise the close keypress leaves one pending, and the next
         // playState poll in pollGameplayActions() would immediately re-open the screen it was
         // just closed from.
-        if (gp.actions.consumePressed(InputBindings.MENU_CANCEL) || gp.actions.consumePressed(InputBindings.SKILL_TREE)) {
-            gp.gameState = GamePanel.playState;
-            gp.playSE(SFX.MENU_SELECT);
+        if (gp.actions.consumePressed(InputBindings.MENU_CANCEL)) {
+            openScreen(Screen.NONE);
             return;
         }
 
@@ -1118,13 +1135,14 @@ public class KeyHandler implements InputProcessor {
         // their pending-press flags, otherwise the close keypress leaves one pending, and the
         // next playState poll in pollGameplayActions() would immediately re-open the screen it
         // was just closed from.
-        if (gp.actions.consumePressed(InputBindings.CHARACTER_SCREEN)) gp.gameState = GamePanel.playState;
-
         if (gp.actions.consumePressed(InputBindings.MENU_UP)    && gp.ui.slotRow > 0) { gp.ui.slotRow--; gp.playSE(SFX.MENU_CURSOR); }
         if (gp.actions.consumePressed(InputBindings.MENU_LEFT)  && gp.ui.slotCol > 0) { gp.ui.slotCol--; gp.playSE(SFX.MENU_CURSOR); }
         if (gp.actions.consumePressed(InputBindings.MENU_DOWN)  && gp.ui.slotRow < 3) { gp.ui.slotRow++; gp.playSE(SFX.MENU_CURSOR); }
         if (gp.actions.consumePressed(InputBindings.MENU_RIGHT) && gp.ui.slotCol < 4) { gp.ui.slotCol++; gp.playSE(SFX.MENU_CURSOR); }
-        if (gp.actions.consumePressed(InputBindings.MENU_CANCEL)) gp.gameState = GamePanel.playState;
+        if (gp.actions.consumePressed(InputBindings.MENU_CANCEL)) {
+            openScreen(Screen.NONE);
+            return;
+        }
 
         if (gp.actions.consumePressed(InputBindings.MENU_CONFIRM)) gp.player.selectItem();
 
@@ -1279,7 +1297,7 @@ public class KeyHandler implements InputProcessor {
         }
         return s == GamePanel.characterState || s == GamePanel.levelUpState ||
                s == GamePanel.skillTreeState || s == GamePanel.optionsState ||
-               s == GamePanel.journalState   || s == GamePanel.gameOverState ||
+               s == GamePanel.journalState   || s == GamePanel.questState || s == GamePanel.gameOverState ||
                s == GamePanel.pauseState     || s == GamePanel.shopState ||
                s == GamePanel.minigameState  || s == GamePanel.dialogueState && hasAnswers() ||
                gp.debugMenuOpen;
@@ -1357,16 +1375,9 @@ public class KeyHandler implements InputProcessor {
                 if (menuDown) gp.ui.commandNum = (gp.ui.commandNum + 1) % (maxCmd + 1);
             }
         }
-        else if (state == GamePanel.journalState) {
-            if (menuUp) {
-                gp.ui.journalSelectedIndex--;
-                if (gp.ui.journalSelectedIndex < 0) gp.ui.journalSelectedIndex = 0;
-            }
-            if (menuDown && gp.memoryJournal != null) {
-                int max = gp.ui.journalSize() - 1;
-                gp.ui.journalSelectedIndex++;
-                if (gp.ui.journalSelectedIndex > max) gp.ui.journalSelectedIndex = max;
-            }
+        else if (state == GamePanel.journalState || state == GamePanel.questState) {
+            if (menuUp)   gp.ui.bookMove(-1);
+            if (menuDown) gp.ui.bookMove(1);
         }
         else if (state == GamePanel.gameOverState) {
             repeatMenu(gp.ui.gameOverMenu());

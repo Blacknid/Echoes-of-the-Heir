@@ -70,15 +70,16 @@ Look at `res/monster/Painted_Crab.png` as an example. From top to bottom, with f
 | 25 | colour squares, can be left out | |
 
 Frames are square, and all rows start at the left. The sheet is as wide as 8 frames. A frame of 32 pixels is as wide as a tile; a larger
-one gives more room and not larger pixels. Normal monsters have 48, bosses 96.
+one gives more room and not larger pixels. Normal monsters have 48, bosses 96 or 128. No sheet may be taller than 4096 pixels.
 
 **Colours:** row 25 starts with a line of 2x2 squares, one for each colour of the drawing. Every line below it is another version of the
-monster: the same colours in the same order, but changed. Which version a monster gets depends on where it stands.
+monster: the same colours in the same order, but changed. Which version a monster gets depends on where it stands, or see `colours`.
 
 | Field | Meaning |
 |---|---|
 | `sheet` | the picture |
 | `frames` | if you drew more or fewer: `"4,6,8,3,8,8"`, in the order above |
+| `colours` | when it takes its next version: `life` (as it loses life: the gold falls off `Gilded_Lie.png`) or `attack` (another one for each blow, like the paint of `Brushstroke.png`). Left out: it keeps the one it has |
 | `stride` | how many pixels it walks in one round of its walking frames (40). Its feet slide: make it smaller. They run: larger |
 | `hover` | for one that flies: how many art pixels above its shadow |
 | `hides` | `true`: it looks like the first waiting frame until somebody is within 3 tiles, then plays the row once and is awake |
@@ -98,21 +99,44 @@ and it can be dodged. Monsters with `aiBehavior` `melee_chase` or `pack_hunter` 
 |---|---|
 | `attackStyle` | `burst` (all around it), `breath` (straight ahead) or `lunge` (a leap) |
 | `attackWindup`, `attackActive`, `attackRest`, `attackPause` | how long it winds up, hurts, recovers, and waits before the next one |
-| `attackRange`, `attackReach`, `attackSpeed` | how near it starts, how far it hits (burst, breath), how fast it leaps |
+| `attackRange`, `attackReach`, `attackSpeed` | how near it starts, how far it hits, how fast it leaps. For a `lunge`, `attackReach` is a long blade: so far ahead of it the leap hits too (0) |
+| `attackWidth` | how wide a `breath` hits (48) |
+| `attackMarks` | `true`: while it winds up, the ground shows where it will land. Use it for everything that reaches further than its picture |
 | `attackSteady` | `true`: only a heavy blow interrupts it |
 | `attackStubborn` | `true`: hits do not hold its next attack back, and it can be interrupted only every 6 seconds. For strong ones |
+| `patience` | how many blows in a row it takes before it strikes back, and is not stopped by plain blows meanwhile (2; 3 for one with `attackStubborn`) |
 | `attackAgain` | how many more strikes follow at once, with only a short warning |
 | `attackSlows` | ticks that a hit slows the player down |
 | `attackSheet`, `attackFrames`, `attackStrikeFrame`, `attackRestFrame`, `attackScale`, `attackOffsetY` | its pictures, and the frames (from 0) where the strike and the recovery begin |
 | `hurtSheet` + `hurtFrames`, `deathSheet` + `deathFrames` | pictures for being hit and dying |
 | `poseRows` | order of the rows in those sheets, e.g. `"down,up,left,right"` |
 
+`aggroRange` (tiles) is how far it finds the player: a circle around it, half as far in high grass and a little less behind its back, and never through a wall or up and down a hill. It lets go 3 tiles further away. The hitbox view shows the circle.
+
+How a monster fights, all optional:
+
+| Field | |
+|---|---|
+| `guards` | `"all"`: between its attacks it stops blows from the front and strikes back at once; a heavy, charged, dash or spin blow breaks the guard, and from the side or behind there is none. `"half"`: stops half of the damage until it strikes |
+| `dodges` | 0 to 1, how often it jumps aside from a charged blow |
+| `circles` | `true`: goes round the player quickly. In a group the first one keeps the player busy and the others leap at their back |
+| `aimsAhead` | `true`: aims where the player is walking to. Already on for those that shoot |
+| `callsNearby` | so many tiles around it the others come too when it finds the player or is hit (5; 0 = nobody) |
+| `attackCrowded` | it strikes at once if the player stays right beside it for so many ticks |
+| `closeStyle` | a second attack for a player who stays right beside it or gets behind it. It has the same keys as the first one with `close` in place of `attack`: `closeWindup`, `closeRange`, `closeReach`, `closeMarks`... |
+| `rage` | percent of its life: below that it is quicker for good, and leaps once more |
+
+Those with an `attackStyle` keep their distance between two attacks and share the sides around the player; two at most wind up at once. If they lose the player they go where they last saw them, look around and walk home. Those that shoot change sides after two shots, and shoot at once when they can't get away. Those with `phasingCycleDuration` come back beside or behind the player. `attackStubborn` ones (bosses) do none of this, they only wait a little longer before some attacks.
+
+A plain blow throws a monster out of its attack only once in 3 seconds, a heavy one (third swing, charged, dash) as well.
+
 Any monster can have a `hitSound`, what a blow on it sounds like: `splat`, `metal`, `wood`, `ice` or `ghost`. The sounds
 are the files in `res/sound/combat`, replace them with your own `.wav` under the same name.
 
 `drop` is an item id that it leaves behind, with `dropChance` (0 to 1; always if left out). `calls` is a monster that comes to
-help once, at half of its life, and `callsCount` how many come (2). A monster with `questOnly` = `true` can stand on a map, but is
-only there while a quest wants it dead. In the map editor you always see it, and after closing the editor until the map is entered again.
+help once, at half of its life, and `callsCount` how many come (2). `lightRadius` (tiles), `lightColor` and `lightRise` are its light;
+`lightRise` lifts it up by so many pixels, for tall ones. A monster with `questOnly` = `true` can stand on a map, but is
+only there while a quest wants it dead. In the map editor you always see it, and in a test with *Play from here*.
 
 #### Weapon traits
 
@@ -251,7 +275,30 @@ So write the quest first and place the things when you like. Monsters that a que
 
 #### Bosses
 
-In `monsters.json`, `withered_tree` and `phantom` read `maxLife`, `attack`, `defense`, `exp`, `lightRadius` and `lightColor`.
+In `monsters.json`, `withered_tree` and `phantom` read `maxLife`, `attack`, `defense`, `exp`, `lightRadius` and `lightColor`
+(for the tree three colours with commas, one for each form). `"isBoss": true` slows the world down for a moment at the last blow.
+
+`gilded_lie`, `green_shade` and `brushstroke` are ordinary monsters with a large sheet, and only there for their quests. Put them on a
+map with the map editor.
+
+`gilded_lie` is wanted in the map `golden_glade`. A `BossIntroTrigger` (`bossName` = its `name`) shows any monster with `"isBoss": true`.
+`lines` is what a monster says in the fight, at so many percent of its life: `"99=First words.|50=Half is gone.|0=The last ones."`
+
+**Their pictures** are in `res/bosses`. A sheet starts with the 24 rows of every monster. Below them are the moves that only this boss
+has: four rows if a move goes to a side, one row if it goes all around.
+
+| Sheet | Frame | Rows from 25 on |
+|---|---|---|
+| `Withered_Tree_1.png` | 128 | throws leaves (4 rows), stomps (1) |
+| `Withered_Tree_2.png` | 128 | the same, then roots (1) |
+| `Withered_Tree_3.png` | 128 | the same, then whirl (1, one full turn), thorns (1) |
+| `Phantom.png` | 96 | none |
+| `Echo.png` | 96 | dash (4 rows, 6 frames), vanish (1, backwards when it comes back) |
+
+Some of the usual rows mean more here. *Dies* is the change into the next form on the first two sheets of the tree and on `Phantom.png`,
+and the death on `Withered_Tree_3.png` and `Echo.png`. *Waits* is the sleeping tree that wakes up on `Withered_Tree_1.png`, and the wail
+in front of the camera on `Phantom.png`. In every attack the fifth frame is the one that hurts. The shots are
+`res/projectiles/Leaf_Blade.png` (four rows) and `Thorn.png` (eight: down, left, right, up, then down left, down right, up left, up right).
 
 **Balance.** A hit of the player is `strength + attackValue` of the sword (a new game has strength 2), times 1 / 1.15 / 1.6 for
 the three swings, minus the monster's `defense`. A hit of a monster is `attack * 12 / (12 + armour)`, where armour is the shield's
@@ -391,6 +438,7 @@ The map property `ambience` in Tiled says what a map sounds like. Several are al
 |---|---|---|
 | `village` | a breeze, crickets at night | birds by day, an owl at night |
 | `cave` | a deep hum | drops of water |
+| `lush` | a quiet hum and a breeze | drops of water, birds far away |
 | `woods` | cold wind | an owl, cracking branches |
 | `lake` | waves | a loon, creaking wood |
 | `dungeon` | a rumble | chains, a far thud |
@@ -404,6 +452,11 @@ The sound of a step goes by the name of the layer under the feet: `...Dirt...` a
 `wood` or `water`.
 
 The lines at the bottom of the loading screen are in `core/assets/res/data/tips.json`.
+
+## The air of a place
+
+The map property `particles` says what floats in the air, several with commas: `pollen`, `petals`, `spores`, `ash`, `mist`, `dust`,
+`embers`, and falling leaves: `leaves` (green), `autumn` (orange) or `blight` (dark red). In the map editor it is *Air*.
 
 ## A map with rooms, puzzles and a story
 
@@ -424,11 +477,13 @@ Marks are raised by:
 | `SpawnZone` | `raises` | all its monsters are dead; the zone is then over for good (give it a `totalLimit`) |
 | `ThoughtTrigger` | `mark` | the thought was shown |
 | `IT_Lever` | `puzzle`, `order` | all levers with the same `puzzle` were pulled in the right `order` (1, 2, 3...; 0 = any order). The mark is the name of the puzzle |
-| `IT_Plate` | `signal`, `heavy` | all plates with the same `signal` are down at once. `heavy` = true needs a big crate or barrel |
+| `IT_Plate` | `signal`, `heavy`, `stays` | all plates with the same `signal` are down at once. `heavy` = true needs a big crate, `monsters` = true lets monsters press it too, but none that fly. `stays` = `pressed`: the signal counts only while they are pressed; a number: so many seconds longer (the editor offers 3, 5 and 10). Then only gates follow it, and nothing is saved |
 | `IT_Statue` | `signal`, `faces`, `goal` | all statues with the same `signal` look where they must (`goal`: up, down, left, right). A hit turns them |
 | `IT_Target` | `signal`, `look`, `exact` | all targets with the same `signal` were hit by an arrow. `look` = straw is a straw man, `exact` = true needs the red ring or the middle |
-| `IT_FightArea` | `signal` | all monsters that began inside this box are beaten. They do not leave it while the fight goes on |
-| `IT_CrackedWall` | `signal` | it was broken |
+| `IT_FightArea` | `signal`, `monster`, `count`, `waves` | all its monsters are beaten: those that stood in the box from the beginning, and `count` (3) of `monster` that crawl out of ink when the player walks in, `waves` (1) times. They do not leave it while the fight goes on |
+| `IT_CrackedWall` | `signal`, `sends` | it was broken. With `sends` = `beaten`: the monsters that came out of it are beaten |
+| `IT_Crystal` | `signal`, `stays` | a beam of light is on it, on all with the same `signal`. `stays` as for plates |
+| `IT_CrackedFloor` | `signal` | it was broken. One with `gives` = `feet` has no signal |
 | `Note` | `signal` (in the editor: Read sends) | it was read |
 
 These wait for a mark in their property `after` (without it they are there from the beginning):
@@ -493,7 +548,7 @@ What happened is in `crash_log.txt`. If the map had edits that were not saved, t
 - **Hill**: paint the top. **Room**: paint the floor, the rock grows around it; *Around* is only the wall, or all rock. **Long wall**: click point after point, Enter keeps it. The right button cuts something off.
 - **Stairs**: click on a wall. Steps or vines, 2, 4 or 6 wide. They need a straight edge that is one tile wider on both sides. The caves have no tiles for them.
 - A click on a cliff chooses it: the settings and the kind of rock then change this one. Painting from its edge makes it bigger. Esc lets go, and the next one is new. Painting from the middle of a hill puts a new hill on top of it.
-- *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment. This only works from the top, not from the ground beside, behind or at the foot of the hill. From a hill on a hill one lands on the lower one; if its edge is right below, past both, if that is at most 3 together. Who stands behind or beside a hill is hidden by its edge, and their shadow falls on the ground and on that edge; this also works for edges placed by hand, if `cliffs.json` knows the tiles and a wall is there.
+- *Edges* makes the line uneven, always in the same way for the same cliff. *Shadow* is the one at the foot; vines throw it too, steps a short one. With *Jump* the hero can jump down in front, to the left and to the right, if the wall is at most 3 high and there is room: walk against the edge for a moment. This only works from the top, not from the ground beside, behind or at the foot of the hill. From a hill on a hill one lands on the lower one; if its edge is right below, past both, if that is at most 3 together. Who stands behind or beside a hill is hidden by its edge, and their shadow falls on the ground; beside a hill also on its edge, behind it the edge hides it; this also works for edges placed by hand, if `cliffs.json` knows the tiles and a wall is there.
 - Where there is no tile for a form (a ridge one tile wide), the form gets a little bigger.
 
 The tiles are in two layers of their own, `Cliffs_under` and `Cliffs`; your other walls are never changed, and a tile of a cliff that you change by hand stays as you made it. What the editor knows about the cliffs is in `res/maps/<map>.cliffs`, beside the map: keep the two together. Without that file the cliffs stay on the map as normal tiles, but the tool cannot change them and nobody can jump off them.
@@ -539,7 +594,7 @@ People are drawn before or behind a plant by where the lowest dots of its pictur
 | Field | Meaning |
 |---|---|
 | `id`, `name` | its picture and what maps call it; the name in the editor |
-| `places` | `village`, `woods`, `lake`, `cave`: where the editor and the Nature tool offer it |
+| `places` | `village`, `woods`, `lake`, `cave`, `lush`: where the editor and the Nature tool offer it |
 | `kind` | `soft`, `flower`, `mushroom`, `bush` (nobody walks through, and only a strong blow strips it), `tall` (monsters see you later in it), `glow` (lights up when somebody is near), `seeds` (the wind takes them; the last look is the bare one), `puff` (dust), `leaves` (a pile of leaves on the ground), `lily` (lily pads, only on water) |
 | `looks` | how many pictures are side by side; each plant on the map takes one |
 | `leaves`, `heads` | rows with single leaves below the whole plant, and how many of them are heads; 0 is usual |
@@ -570,12 +625,35 @@ One that was hit stays empty for ten minutes. In multiplayer they drop nothing. 
 The tool **Secrets** (Q) places all of this without Tiled. The "Signal" in the
 menu is the mark: give the same number to what sends it and to what waits for it, and a dotted line shows the pair.
 
+- A new piece gets a signal that nothing on the map uses yet, and the next ones near it get the same. *Solved: yes* in the menu means that your running game remembers this signal; click it to forget it. In a test with *Play from here* everything is unsolved at first.
+- Nobody can hit, use or take something that is up on a hill while they stand below, or the other way round. Stairs, ladders and vines belong to both; arrows still fly down.
 - What is solved stays solved. Levers and statues of an unsolved puzzle go back when the player comes to the map again, and broken crates near an unsolved plate are there again.
-- `IT_CrackedWall`: breaks from a spin or a dash attack. It looks like the wall tiles beside it, or like a rock with `look` = `rock`. Paint the floor first, then put the wall on it. What blocks the way under it no longer counts when it is broken.
+- *Crates and hills*: hold a crate, barrel or vase against the edge of a hill of the Cliffs tool and it falls down in front, to the left or to the right, under the same rules as the hero's jump (*Jump* on, at most 3 high). A vase breaks, a barrel rolls on, a big crate crushes small monsters and hurts strong ones. It stays up if there is no room below.
+- *Crates and water*: hold it against the shore. A big crate sinks and is a step, one tile big, for everybody and for the next crate. Small crates and barrels float, vases are gone. Where the water is only drawn, without a WaterZone, this works too.
+- `IT_Current`: a box over water; what floats in it drifts the way `flows` says (`down`, `left`, `right`, `up`) and comes ashore where there is room.
+- *Light*: `IT_Lamp` sends a beam the way it `faces` (right), always or, with `after`, once that signal has come. An `IT_Statue` with `mirror` = true sends a beam on the way it looks and is no part of a statue puzzle; each blow turns it a quarter. While it turns its beam is gone, and then the light runs on from statue to statue, about two tiles a tick. So a crystal with `stays` = `pressed` goes out for a moment and its gate can shut. A beam keeps the height of its lamp or mirror: from a hill it goes over the lower ground and everything on it to a hill of the same height, and never down to a mirror or crystal below. Walls, higher hills, and shut gates, crates and other solid things on its own height stop it; people, monsters and water don't. It ends after 40 tiles. Lamps, statues and crystals must stand in one row or column. The editor shows the beams as if all lamps were burning.
+- `IT_ResetStone`: used with the action key, it puts all crates that started within 12 tiles back, also broken and sunken ones. What was solved stays solved. Put one near every puzzle that can go wrong.
+- Sunken crates and broken floors are remembered in the save.
+- `IT_CrackedWall`: each hit lets the crack grow, the fourth breaks it; a spin, a dash attack, a `heavy` thrown sword or a big crate that falls on it breaks it at once. A big crate pushed against it counts as a hit. With `breaksFrom` = `strong` normal hits do nothing. It looks like the wall tiles beside it, or like a rock with `look` = `rock`. The game paints the crack and the hole itself, in the colours of the wall and never over the grass, so they need no pictures.
+  - `behind` says what is there when it is broken. Without it: the floor. Paint that first, then put the wall on it; what blocks the way under it no longer counts. `hole`: a dark hole stays, nobody can walk in. `away`: the hero walks in and comes out on the map `targetMap`, at the spot `spawnId` or at `targetCol`, `targetRow`, as with an exit. It may be the same map. Put an exit or a second cracked wall there for the way back. Such a wall glows a little in the dark. This does not work in multiplayer.
+  - `monster` and `count` (2, at most 5): they crawl out of ink at its foot when it breaks, once.
+- `IT_FightArea`: `count` = how many of `monster` come in each of the `waves`. Without a `monster` it counts only those you put there; if there are none, nothing happens. When the player leaves for a moment or dies, it begins anew.
+- `IT_CrackedFloor`: a box of 1x1 to 4x4 tiles. Four hits break it; a spin, a dash attack, a `heavy` thrown sword, the hero who jumps down on it from a hill or a big crate that falls on it breaks it at once. It stays broken. With `breaksFrom` = `strong` normal hits do nothing. `look`: `slabs` or `ground` (the cracks go over the tiles that are there); without it slabs, and in caves the ground.
+  - `gives` = `feet`: every tile falls about 0.7 seconds after somebody stepped on it and is back after 5 seconds. Who keeps walking gets across. Nothing of it is saved.
+  - `below` = `away`: one falls through it to the map `targetMap`, at the spot `spawnId` or at `targetCol`, `targetRow`; it may be the same map. Without it there is only a pit: the rim of a broken one stops the hero, and who falls into a crumbling one loses one life, never the last, and stands on firm ground again.
+  - Monsters fall in and count as beaten, but no bosses and none that fly. They walk around an open pit; when they chase the hero they step on a crumbling floor. A big crate or barrel fills the pit of a broken one, and one can walk over it; everything else that is pushed in is gone until somebody uses the reset stone.
+  - Not in multiplayer: there it is only a floor.
+- `IT_Waterfall`: a box on a rock wall; the water comes down at its lower edge. With `after` that signal stops it, and with `first` = `dry` the signal lets it run. A held signal works too. With `behind` = `away` there is a way behind it, to `targetMap` and `spawnId` or `targetCol`, `targetRow`, as with a cracked wall: without a signal one walks right through the water, with one it has to be stopped first. No name is shown over it while it runs. It is heard from nine tiles away.
+- `IT_BigLeaf`: a leaf of 2x2 tiles on water. It carries the hero for 1.5 seconds, goes under and is back after 3. In a light beam it stays up. A crate that is pushed on it sinks it at once, and then floats or, a big one, is a step.
+- `IT_Bouncer`: throws whoever steps on it the way `throws` says (`right`), `far` = 2 to 4 tiles, over walls and water and up onto a hill. Monsters (no bosses, none that fly) and small crates fly too. If nobody could stand there it does nothing; the editor shows the place, red if there is no room. One mushroom can throw onto the next.
+- `IT_Vine`: hangs down `length` tiles (2, 1 to 5). With `berries` = true it gives light; who picks them gets a life back and shines for a minute. They are ripe again after three minutes, also if one leaves the map.
+- `IT_Animal` with `kind`: `salamander` (comes to who stands still, flees from blows), `golden` (feed it while you shine from a glow berry; then it follows on this map and stops at cracked walls and floors, hidden chests, painting pieces and waterfalls with a way behind them), `frog`, `moths` (they glow), `fish` (only in water).
+- Not in multiplayer: vines and waterfalls are only for the eye there, leaves carry nobody and mushrooms do nothing.
 - `IT_PaintingPiece` with `piece` = 1 to 5: five on a map make its painting whole (1 skill point and 100 coins). The journal shows it.
 - `Note` with `text` and `look` (`paper`, `sign`, `stone`): a `|` in the text begins a new page.
 - `SwordStone`: a sword in an old stone. `needs` is the level that pulls it out (12), `sword` any item of type `sword` (`heirs_oath`), `style` the look. It says how close the player is, looks looser with every third level, and stays empty for good.
-- A thrown sword pulls levers, turns statues, breaks pots and crates and cuts grass, so a lever behind water can be a puzzle. It bounces off walls and what blocks the way, and comes down in the ground about a tile away; never in water or in a wall. Cracked walls fall only to a `heavy` one, crates with `needs` not at all.
+- A thrown sword pulls levers, turns statues, breaks pots and crates and cuts grass, so a lever behind water can be a puzzle. It bounces off walls and what blocks the way, and comes down in the ground about a tile away; never in water or in a wall. For a cracked wall it is one hit, a `heavy` one breaks it; crates with `needs` do not mind it at all.
+- Crates, statues, chests, trees, plates and plants go by the feet of the hero; walls, hills, water and gates by the waist. Crates press plants down as well.
 - Crates cannot be pushed in multiplayer, so do not put a plate in the only way on.
 
 ### Teaching a key
@@ -590,7 +668,7 @@ be seen (4), `over` = true lets it float above the player. `after` and `until` a
 - `Breakable` kinds: `small_` or `big_` with `crate_dark`, `crate_light`, `barrel_dark`, `barrel_light`, `blue_vase` or `brown_vase`. The player pushes them by walking (not with `needs`, and not in multiplayer). They stand in their old place when the map is entered again.
 - The map property `drips` = true lets drops fall on the `WaterZone`s.
 - A `MemoryGate` with `requiredFragment` opens with that one memory. Who has been behind it before may always pass.
-- An NPC on a map can have `afterQuest` and `untilQuest`: the person is only there after the first quest and until the second is done.
+- An NPC on a map can have `afterQuest` and `untilQuest`: the person is only there after the first quest and until the second is done. `after` and `until` do the same with marks (`until` can name several with `|`, any of them ends it). Nobody comes or goes while the player can see the spot. The same person can stand on a map several times, each time with other marks: so somebody walks ahead.
 - `solidArea` and `hurtArea` (`x`, `y`, `width`, `height`, for tiles of 64) for monsters and NPCs: where they stand, which nobody can walk into, and where they can be hit. Without `hurtArea` a box around the middle of `solidArea` is used. Press H in the game to see both (pink line and filled).
 - `nuggetChance` (0 to 1) for monsters: how often one leaves a gold nugget, worth 100 coins, besides its coins. Bosses always leave one.
 - `standsOnProp: true` for an NPC who stands on a table or a carpet: the shadow is drawn on that, not hidden below it.
@@ -604,10 +682,10 @@ be seen (4), `over` = true lets it float above the player. `after` and `until` a
 The game makes these itself, and uses your file as soon as it exists.
 
 - `res/memories/<fragment id>.png`, 96x56: the painting of a memory. Without one, `unfinished.png` is shown.
-- `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow.
+- `<picture>_pieces.png` next to the picture of a crate, barrel or vase: what it breaks into. Square cells in a row, up to 16x16 each, without a shadow. Without one it breaks into parts cut from its own picture.
 - `res/Interactive/gold_nugget.png`: gold on the ground.
 - `res/paintings/<map id>.png`, 96x56: the torn painting of a map. Without one, `unknown.png` is shown.
-- `res/Interactive/secrets/<look>/`: plates, statues, bridge, rock, cracks, notes and `sword_stone.png` (four frames of 48x48: whole, broken, the crack in white, with a sword for the editor) `bridge_posts.png` (24x16: a post, 8x3 of rope and 8x5 of the front of a plank) and `gravestone.png` (20x20, drawn as big as the rocks: a `Note` with the look `stone`), once for each look: `village`, `lake`, `woods` and `cave`. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
+- `res/Interactive/secrets/<look>/`: plates (`plate.png`, eight frames of 16x16: up, half, down and only the glowing sign, then the same for the heavy one), statues, bridge, rock, cracks, notes and `sword_stone.png` (four frames of 48x48: whole, broken, the crack in white, with a sword for the editor) `bridge_posts.png` (24x16: a post, 8x3 of rope and 8x5 of the front of a plank) and `statue_light.png` (96x180: what glows on `statue.png` when a beam hits a `mirror`; four looks across, and below each other the face with the cracks, then the lit side for light from the left, the right, above and the front. Without this file a look does not glow), `gravestone.png` (20x20, drawn as big as the rocks: a `Note` with the look `stone`), once for each look: `village`, `lake`, `woods` and `cave`. One pixel of these is 4 on the screen, like in the tiles. Sizes of one frame: `statue` 24x36 (looking down, left, right, up), `lamp` 20x32 (the same four, dark and then lit), `crystal` 20x32 and `reset_stone` 20x24 (dark, lit), `plate`, `floor`, `rock` and `cracks` 16x16. The beam runs 25 pixels above the lower edge of a statue, lamp or crystal, so put its face or glass there. A picture 48 or more high is taken for the older kind and drawn half as big. Keep the size of the files. The map decides the look; the property `style` (in the editor: Style) changes it for one thing. What a look does not have is taken from `village`. `piece.png` is the same everywhere.
 - `res/materials/<item id>_ground.png`: a small picture of an item lying on the ground. Without one its picture in the bag is shown. Fish flap a little when they land.
 - `res/materials/<item id>_stuck.png`, 13 wide: a sword that stands in a `SwordStone`, hilt up. Its lowest 3 rows are only seen when it is pulled. Without one its picture in the bag is turned.
 - A weapon or shield needs nothing extra: its picture from the bag is turned, and it sticks in the ground or leans on something. With `"glow": "#8cdcff"` in `items.json` it gives light and sparks of that colour while it lies there (any item can have it). A weapon with a heavy head (much more to see in the upper right than in the lower left) stands on its handle.

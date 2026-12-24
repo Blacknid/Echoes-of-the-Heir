@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="90" height="70" tilewidth="32" tileheight="32" infinite="0" nextlayerid="18" nextobjectid="126">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="90" height="70" tilewidth="32" tileheight="32" infinite="0" nextlayerid="18" nextobjectid="128">
  <properties>
   <property name="actTitle" value="Beholder's Cave"/>
   <property name="ambience" value="cave"/>
@@ -4828,6 +4828,20 @@
     <property name="spawnId" value="coming_from_cave"/>
     <property name="targetMap" value="beholders_arena"/>
    </properties>
+  </object>
+  <object id="126" name="Arrival spot" type="SpawnPoint" x="896" y="1536">
+   <properties>
+    <property name="id" value="from_canvas_village_rework"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="127" name="Arrival spot" type="SpawnPoint" x="960" y="1600">
+   <properties>
+    <property name="id" value="from_canvas_village_rework_2"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
+   </properties>
+   <point/>
   </object>
  </objectgroup>
 </map>

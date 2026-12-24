@@ -38,9 +38,10 @@ final class Things {
     private static final List<String> PLAIN_ITEMS = List.of("Key", "Potion", "Coins");
     /** What the Secrets tool places. A chest that waits for a signal is a type of its own here. */
     static final Set<String> SECRETS = Set.of("IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge",
-        "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone");
+        "IT_CrackedWall", "IT_FightArea", "IT_PaintingPiece", "HiddenChest", "Note", "SwordStone", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal",
+        "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal");
     /** Those that each place has its own picture of, see tile.SecretArt. */
-    private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note", "SwordStone");
+    private static final Set<String> STYLED = Set.of("IT_Plate", "IT_Statue", "IT_Bridge", "IT_CrackedWall", "Note", "SwordStone", "IT_CrackedFloor", "IT_ResetStone", "IT_Lamp", "IT_Crystal");
     private static final List<String> NUMBERS = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9");
 
     private static final List<String> BOSSES = List.of("withered_tree", "phantom");
@@ -153,7 +154,8 @@ final class Things {
     static List<EditorPanel.Item> secrets() {
         String[][] all = { {"Floor plate", "IT_Plate"}, {"Lever", "IT_Lever"}, {"Turning statue", "IT_Statue"}, {"Target", "IT_Target"}, {"Fight area", "IT_FightArea"},
             {"Gate", "IT_Gate"}, {"Ink wall", "IT_InkWall"}, {"Hidden chest", "HiddenChest"}, {"Bridge", "IT_Bridge"},
-            {"Cracked wall", "IT_CrackedWall"}, {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"},
+            {"Cracked wall", "IT_CrackedWall"}, {"Cracked floor", "IT_CrackedFloor"}, {"Current", "IT_Current"}, {"Reset stone", "IT_ResetStone"}, {"Lamp", "IT_Lamp"}, {"Crystal", "IT_Crystal"}, {"Waterfall", "IT_Waterfall"}, {"Big leaf", "IT_BigLeaf"}, {"Bouncy mushroom", "IT_Bouncer"}, {"Hanging vine", "IT_Vine"}, {"Animal", "IT_Animal"},
+            {"Painting piece", "IT_PaintingPiece"}, {"Note", "Note"},
             {"Sword in a stone", "SwordStone"} };
         List<EditorPanel.Item> out = new ArrayList<>();
         for (String[] a : all) out.add(new EditorPanel.Item(a[0], a[1], null, "", false));
@@ -166,11 +168,19 @@ final class Things {
     static String signalKey(String type) {
         return switch (type) {
             case "IT_Lever" -> "puzzle";
-            case "IT_Plate", "IT_Statue", "IT_Target", "IT_FightArea", "IT_CrackedWall" -> "signal";
-            case "IT_Gate", "IT_InkWall", "IT_Bridge", "HiddenChest" -> "after";
+            case "IT_Plate", "IT_Statue", "IT_Target", "IT_FightArea", "IT_CrackedWall", "IT_CrackedFloor", "IT_Crystal" -> "signal";
+            case "IT_Gate", "IT_InkWall", "IT_Bridge", "IT_Lamp", "IT_Waterfall", "HiddenChest" -> "after";
             default -> null;
         };
     }
+
+    /** A cracked floor that falls under the feet sends nothing. */
+    static boolean crumbles(String type, String block) { return "IT_CrackedFloor".equals(type) && "feet".equals(property(block, "gives")); }
+
+    static boolean isMirror(String type, String block) { return "IT_Statue".equals(type) && "true".equals(property(block, "mirror")); }
+
+    /** Only a box on the map: a place with something going on in it. */
+    static boolean isArea(String type) { return "IT_FightArea".equals(type) || "IT_Current".equals(type); }
 
     static boolean sendsSignal(String type) { return signalKey(type) != null && !"after".equals(signalKey(type)); }
 
@@ -191,8 +201,9 @@ final class Things {
         List<String> all = new ArrayList<>(NUMBERS);
         for (String s : signals) if (!all.contains(s)) all.add(s);
         for (String s : main.QuestManager.signalsFor(gp.mapManager.currentMapId)) if (!all.contains(s)) all.add(s);
-        if ("IT_CrackedWall".equals(type) || "IT_Bridge".equals(type)) all.add(0, ""); // the others are nothing without one
-        return new Setting("Signal", now.isEmpty() ? "none" : now, d -> {
+        if ("IT_CrackedWall".equals(type) || "IT_CrackedFloor".equals(type) || "IT_Lamp".equals(type) || "IT_Waterfall".equals(type) || "IT_Bridge".equals(type)) all.add(0, ""); // the others are nothing without one
+        String label = !"IT_Waterfall".equals(type) ? "Signal" : "dry".equals(property(block, "first")) ? "Runs" : "Stops";
+        return new Setting(label, now.isEmpty() ? label.equals("Signal") ? "none" : "never" : label.equals("Signal") ? now : "with " + now, d -> {
             String v = next(all, now, d);
             change.accept(TmxPatcher.withProperty(block, signalKey(type), null, v.isEmpty() ? null : v));
         });
@@ -251,6 +262,10 @@ final class Things {
     // ── Ways between maps ────────────────────────────────────────────────────
 
     static boolean isWay(String type) { return "Door".equals(type) || "MapTransition".equals(type); }
+
+    /** Also a cracked wall or floor with something behind it. */
+    static boolean isWay(String type, String block) { return isWay(type) || ("IT_CrackedWall".equals(type) || "IT_Waterfall".equals(type)) && "away".equals(property(block, "behind"))
+        || "IT_CrackedFloor".equals(type) && "away".equals(property(block, "below")); }
 
     static String destination(String type, String block) { return property(block, "Door".equals(type) ? "destination" : "targetMap"); }
 
@@ -312,7 +327,12 @@ final class Things {
     /** The rows for one thing; {@code change} gets its new {@code <object>} element, {@code say} a message. */
     List<Setting> settings(String type, String block, Entity live, Consumer<String> change, Consumer<String> say) {
         List<Setting> out = new ArrayList<>();
-        if (signalKey(type) != null) out.add(signalRow(type, block, change));
+        if (signalKey(type) != null && !isMirror(type, block) && !crumbles(type, block)) out.add(signalRow(type, block, change));
+        String signal = signalOf(type, block);
+        if (!signal.isEmpty() && gp.eHandler.isMarked(signal)) out.add(new Setting("Solved", "yes", d -> {
+            gp.eHandler.secrets.forget(signal);
+            say.accept("Signal " + signal + " is unsolved again in your game");
+        }));
         switch (type) {
             case "IT_Lever" -> {
                 int order = orderOf(block);
@@ -328,16 +348,71 @@ final class Things {
             }
             case "IT_Plate" -> {
                 boolean heavy = "true".equals(property(block, "heavy"));
-                out.add(new Setting("Needs", heavy ? "a big crate" : "any weight", d -> change.accept(TmxPatcher.withProperty(block, "heavy", "bool", heavy ? null : "true"))));
+                int needs = heavy ? 2 : "true".equals(property(block, "monsters")) ? 1 : 0;
+                out.add(new Setting("Needs", List.of("any weight", "monsters too", "a big crate").get(needs), d -> {
+                    int v = Math.floorMod(needs + d, 3);
+                    change.accept(TmxPatcher.withProperty(TmxPatcher.withProperty(block, "heavy", "bool", v == 2 ? "true" : null), "monsters", "bool", v == 1 ? "true" : null));
+                    say.accept(v == 0 ? "The hero, crates, barrels and vases" : v == 1 ? "Also monsters, if they don't fly" : "Only a big crate is heavy enough");
+                }));
+                out.add(stays(block, change, say));
             }
             case "IT_Target" -> {
                 boolean straw = "straw".equals(property(block, "look")), exact = "true".equals(property(block, "exact"));
                 out.add(new Setting("Looks", straw ? "straw man" : "round", d -> change.accept(TmxPatcher.withProperty(block, "look", null, straw ? null : "straw"))));
                 if (!straw) out.add(new Setting("Needs", exact ? "the red ring" : "any hit", d -> change.accept(TmxPatcher.withProperty(block, "exact", "bool", exact ? null : "true"))));
             }
+            case "IT_Lamp" -> {
+                out.add(facing("Shines", "faces", "right", block, change));
+                if (signal.isEmpty()) out.add(new Setting("Burns", "always", d -> say.accept("With a signal it burns only once that is sent")));
+            }
+            case "IT_Waterfall" -> {
+                if (!signal.isEmpty()) {
+                    boolean dry = "dry".equals(property(block, "first"));
+                    out.add(new Setting("First", dry ? "dry" : "runs", d -> {
+                        change.accept(TmxPatcher.withProperty(block, "first", null, dry ? null : "dry"));
+                        say.accept(dry ? "Its signal stops it" : "It runs once its signal is sent");
+                    }));
+                }
+                boolean away = isWay(type, block);
+                out.add(new Setting("Behind", away ? "leads away" : "nothing", d -> {
+                    String b = TmxPatcher.withProperty(block, "behind", null, away ? null : "away");
+                    if (away) for (String p : new String[] { "targetMap", "targetCol", "targetRow", "spawnId" }) b = TmxPatcher.withProperty(b, p, null, null);
+                    change.accept(b);
+                    say.accept(away ? "Only water on the rock" : signal.isEmpty() ? "One walks right through the water. Choose where to" : "Open while no water falls. Choose where to");
+                }));
+                if (away) destinationRows(type, block, change, out);
+            }
+            case "IT_Vine" -> {
+                boolean berries = "true".equals(property(block, "berries"));
+                out.add(count("Length", "length", 2, 1, tile.IT_Vine.MOST, block, change));
+                out.add(new Setting("Berries", berries ? "yes" : "no", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "berries", "bool", berries ? null : "true"));
+                    say.accept(berries ? "Only leaves" : "They give light. Picked, the hero shines for a minute");
+                }));
+            }
+            case "IT_Bouncer" -> {
+                out.add(facing("Flies", "throws", "right", block, change));
+                out.add(count("Tiles", "far", 3, 2, 4, block, change));
+            }
+            case "IT_Animal" -> {
+                String kind = property(block, "kind").isEmpty() ? tile.IT_Animal.KINDS.get(0) : property(block, "kind");
+                out.add(new Setting("Kind", kind.equals("golden") ? "golden one" : kind, d -> {
+                    String v = next(tile.IT_Animal.KINDS, kind, d);
+                    change.accept(TmxPatcher.withProperty(block, "kind", null, v));
+                    say.accept(switch (v) { case "golden" -> "Fed with a glow berry it leads to secrets"; case "fish" -> "Put them in water"; case "moths" -> "They glow. Best at berries"; case "frog" -> "It hops away"; default -> "Comes to who stands still"; });
+                }));
+            }
+            case "IT_Crystal" -> out.add(stays(block, change, say));
+            case "IT_Current" -> out.add(facing("Flows", "flows", "right", block, change));
             case "IT_Statue" -> {
                 out.add(facing("Looks", "faces", "down", block, change));
-                out.add(facing("Must", "goal", "left", block, change));
+                boolean mirror = isMirror(type, block);
+                if (!mirror) out.add(facing("Must", "goal", "left", block, change));
+                out.add(new Setting("Light", mirror ? "turns it" : "stops it", d -> {
+                    String b = TmxPatcher.withProperty(block, "mirror", "bool", mirror ? null : "true");
+                    change.accept(mirror ? b : TmxPatcher.withProperty(b, "signal", null, null));
+                    say.accept(mirror ? "Choose its signal again" : "A beam goes on the way it looks. It sends no signal");
+                }));
             }
             case "IT_Bridge" -> {
                 boolean across = wider(block) >= 0;
@@ -363,9 +438,61 @@ final class Things {
                     change.accept(TmxPatcher.withProperty(block, "whenHit", null, v.isEmpty() ? null : v));
                 }));
             }
+            case "IT_CrackedFloor" -> {
+                boolean feet = crumbles(type, block), slabs = tile.IT_CrackedFloor.hasSlabs(gp, property(block, "look"), property(block, "style"));
+                out.add(new Setting("Look", slabs ? "stone slabs" : "as the ground", d -> change.accept(TmxPatcher.withProperty(block, "look", null, slabs ? "ground" : "slabs"))));
+                out.add(new Setting("Gives", feet ? "under feet" : "to blows", d -> {
+                    String b = TmxPatcher.withProperty(block, "gives", null, feet ? null : "feet");
+                    change.accept(feet ? b : TmxPatcher.withProperty(TmxPatcher.withProperty(b, "signal", null, null), "breaksFrom", null, null));
+                    say.accept(feet ? "Hits, a jump from a hill or a big crate" : "Each tile falls when stepped on");
+                }));
+                boolean away = isWay(type, block);
+                out.add(new Setting("Below", away ? "leads away" : "a hole", d -> {
+                    String b = TmxPatcher.withProperty(block, "below", null, away ? null : "away");
+                    if (away) for (String p : new String[] { "targetMap", "targetCol", "targetRow", "spawnId" }) b = TmxPatcher.withProperty(b, p, null, null);
+                    change.accept(b);
+                    say.accept(away ? feet ? "One loses a life and stands before it again" : "A pit. A big crate can fill it" : "Choose where they land");
+                }));
+                if (away) destinationRows(type, block, change, out);
+                boolean strong = "strong".equals(property(block, "breaksFrom"));
+                if (!feet) out.add(new Setting("Breaks", strong ? "strong blows" : "any hit", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "breaksFrom", null, strong ? null : "strong"));
+                    say.accept(strong ? "Four hits, or one strong blow" : "Only a spin, dash, jump or heavy sword");
+                }));
+            }
             case "IT_CrackedWall" -> {
                 boolean rock = "rock".equals(property(block, "look"));
                 out.add(new Setting("Look", rock ? "rock" : "as beside it", d -> change.accept(TmxPatcher.withProperty(block, "look", null, rock ? null : "rock"))));
+                List<String> kinds = List.of("", "hole", "away"), names = List.of("the floor", "a hole", "leads away");
+                int behind = Math.max(0, kinds.indexOf(property(block, "behind")));
+                out.add(new Setting("Behind", names.get(behind), d -> {
+                    String v = kinds.get(Math.floorMod(behind + d, 3));
+                    String b = TmxPatcher.withProperty(block, "behind", null, v.isEmpty() ? null : v);
+                    if (!v.equals("away")) for (String p : new String[] { "targetMap", "targetCol", "targetRow", "spawnId" }) b = TmxPatcher.withProperty(b, p, null, null);
+                    change.accept(b);
+                    say.accept(v.isEmpty() ? "The floor you painted is seen" : v.equals("hole") ? "A dark hole stays in the wall" : isLow(block) ? "Choose where. Best 2 tiles high" : "Choose where it leads");
+                }));
+                if (behind == 2) destinationRows("IT_CrackedWall", block, change, out);
+                boolean strong = "strong".equals(property(block, "breaksFrom"));
+                out.add(new Setting("Breaks", strong ? "strong blows" : "any hit", d -> {
+                    change.accept(TmxPatcher.withProperty(block, "breaksFrom", null, strong ? null : "strong"));
+                    say.accept(strong ? "Four hits, or one strong blow" : "Only a spin, dash or heavy sword");
+                }));
+                String who = property(block, "monster");
+                out.add(monsterRow(who, "nobody", block, change));
+                if (!who.isEmpty()) {
+                    out.add(count("Count", "count", 2, 1, 5, block, change));
+                    boolean beaten = "beaten".equals(property(block, "sends"));
+                    if (!signal.isEmpty()) out.add(new Setting("Sends", beaten ? "when beaten" : "when broken", d -> change.accept(TmxPatcher.withProperty(block, "sends", null, beaten ? null : "beaten"))));
+                }
+            }
+            case "IT_FightArea" -> {
+                String who = property(block, "monster");
+                out.add(monsterRow(who, "only yours", block, change));
+                if (!who.isEmpty()) {
+                    out.add(count("Count", "count", 3, 1, 9, block, change));
+                    out.add(count("Waves", "waves", 1, 1, 5, block, change));
+                }
             }
             case "SwordStone" -> {
                 int needs = number(block, "needs", 12);
@@ -416,6 +543,7 @@ final class Things {
                     int v = Math.max(0, Math.min(30, sees + d));
                     change.accept(TmxPatcher.withProperty(block, "aggroRange", "int", v == 0 ? null : "" + v * gp.tileSize));
                 }));
+                if (live != null && live.questOnly) out.add(new Setting("Comes", "for its quest", d -> say.accept("Only there while its quest is on, and in a test")));
             }
             case "Chest", "HiddenChest" -> {
                 List<String> items = new ArrayList<>(List.of(""));
@@ -452,14 +580,7 @@ final class Things {
             }
             case "Door", "MapTransition" -> {
                 boolean door = "Door".equals(type);
-                List<String> maps = new ArrayList<>(new TreeSet<>(gp.mapManager.mapRegistry.keySet()));
-                String map = destination(type, block), spot = property(block, "spawnId");
-                out.add(new Setting("To", map.isEmpty() ? CHOOSE : mapLabel(map), d -> change.accept(leadTo(block, door, next(maps, map, d), ""))));
-                if (!map.isEmpty()) {
-                    List<String> places = new ArrayList<>(List.of(""));
-                    places.addAll(spotsOf(map));
-                    out.add(new Setting("At", spot.isEmpty() ? START : readable(spot), d -> change.accept(leadTo(block, door, map, next(places, spot, d)))));
-                }
+                destinationRows(type, block, change, out);
                 String looks = property(block, "looksLike");
                 out.add(new Setting("Looks like", looks.isEmpty() ? "as it fits" : looks, d -> {
                     String v = next(LOOKS, looks, d);
@@ -489,6 +610,58 @@ final class Things {
             }));
         }
         return out;
+    }
+
+    /** Which map, and which spot on it. */
+    private void destinationRows(String type, String block, Consumer<String> change, List<Setting> out) {
+        boolean door = "Door".equals(type);
+        List<String> maps = new ArrayList<>(new TreeSet<>(gp.mapManager.mapRegistry.keySet()));
+        String map = destination(type, block), spot = property(block, "spawnId");
+        out.add(new Setting("To", map.isEmpty() ? CHOOSE : mapLabel(map), d -> change.accept(leadTo(block, door, next(maps, map, d), ""))));
+        if (map.isEmpty()) return;
+        List<String> places = new ArrayList<>(List.of(""));
+        places.addAll(spotsOf(map));
+        out.add(new Setting("At", spot.isEmpty() ? START : readable(spot), d -> change.accept(leadTo(block, door, map, next(places, spot, d)))));
+    }
+
+    private static Setting monsterRow(String who, String none, String block, Consumer<String> change) {
+        List<String> all = new ArrayList<>(List.of(""));
+        for (EditorPanel.Item i : monsters()) all.add(i.value());
+        return new Setting("Enemy", who.isEmpty() ? none : readable(who), d -> {
+            String v = next(all, who, d);
+            change.accept(TmxPatcher.withProperty(block, "monster", null, v.isEmpty() ? null : v));
+        });
+    }
+
+    private static Setting count(String label, String key, int usual, int least, int most, String block, Consumer<String> change) {
+        int now = number(block, key, usual);
+        return new Setting(label, "" + now, d -> change.accept(TmxPatcher.withProperty(block, key, "int", "" + Math.max(least, Math.min(most, now + d)))));
+    }
+
+    /** So many monsters come to a fight area by themselves, in all its waves. */
+    static int comingTo(String block) { return property(block, "monster").isEmpty() ? 0 : number(block, "count", 3) * number(block, "waves", 1); }
+
+    static int wavesOf(String block) { return Math.max(1, number(block, "waves", 1)); }
+
+    /** Not even two tiles high. */
+    static boolean isLow(String block) {
+        try {
+            return Double.parseDouble(TmxPatcher.parse(block).getAttribute("height")) < 60;
+        } catch (IOException | NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static final List<String> STAYS = List.of("", "pressed", "3", "5", "10");
+
+    /** How long the signal counts once it is no longer sent. */
+    private static Setting stays(String block, Consumer<String> change, Consumer<String> say) {
+        String now = property(block, "stays");
+        return new Setting("Stays", now.isEmpty() ? "for good" : now.equals("pressed") ? "only meanwhile" : now + " seconds", d -> {
+            String v = next(STAYS, now, d);
+            change.accept(TmxPatcher.withProperty(block, "stays", null, v.isEmpty() ? null : v));
+            if (!v.isEmpty()) say.accept("Only gates follow it like this; bridges, chests and ink walls need: for good");
+        });
     }
 
     private static Setting facing(String label, String key, String usual, String block, Consumer<String> change) {

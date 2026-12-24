@@ -40,6 +40,145 @@ public final class PieceArt {
         return SETS.computeIfAbsent(key + kind, k -> paint(key, picture, kind));
     }
 
+    /**
+     * A part cut out of the thing's own picture.
+     * @param turns  its angles and sizes, as from {@link #of}
+     * @param x,y    where its middle is in the picture
+     * @param weight 0 = a splinter ... 1 = the biggest
+     * @param lid    it lies on top: it is as high above the ground as the thing is tall
+     */
+    record Part(Sprite[] turns, float x, float y, float weight, boolean lid) { }
+    private record Cut(int[][] shape, float x, float y, float weight, boolean lid) { }
+    private static final Map<String, List<Part>> PARTS = new HashMap<>();
+
+    /** The parts of a crate, a barrel or a vase; null for everything else, and if there is a file with pieces for it. */
+    static List<Part> parts(String key, Sprite picture) {
+        if (picture == null || picture.isHeadless() || !key.endsWith(".png")) return null;
+        return PARTS.computeIfAbsent(key, k -> {
+            if (ResourceCache.exists(k.substring(0, k.length() - 4) + "_pieces.png")) return List.of();
+            List<Cut> cuts = new ArrayList<>();
+            int[][] all = pixels(picture);
+            Color[] c = palette(picture);
+            Random r = new Random(k.hashCode());
+            if (k.contains("crate")) crate(all, r, cuts);
+            else if (k.contains("barrel")) barrel(all, r, cuts);
+            else if (k.contains("vase")) vase(all, r, cuts);
+            if (cuts.isEmpty()) return List.of();
+            List<int[][]> shapes = new ArrayList<>();
+            for (Cut one : cuts) shapes.add(one.shape);
+            Sprite[][] turned = turn(shapes, argb(c[0]));
+            List<Part> out = new ArrayList<>();
+            for (int i = 0; i < turned.length; i++) out.add(new Part(turned[i], cuts.get(i).x, cuts.get(i).y, cuts.get(i).weight, cuts.get(i).lid));
+            return out;
+        }).isEmpty() ? null : PARTS.get(key);
+    }
+
+    private static int[][] pixels(Sprite s) {
+        int[][] out = new int[s.nativeHeight()][s.nativeWidth()];
+        Sprite.beginPixelBatch();
+        try {
+            for (int y = 0; y < out.length; y++) for (int x = 0; x < out[0].length; x++) {
+                int p = s.getRGB(x, y);
+                out[y][x] = (p >>> 24) > 200 ? p : 0;
+            }
+        } finally {
+            Sprite.endPixelBatch();
+        }
+        return out;
+    }
+
+    /** What is in this box of the picture, where {@code in} says so. */
+    private static void cut(int[][] all, List<Cut> out, int x, int y, int w, int h, float weight, boolean lid, java.util.function.BiPredicate<Integer, Integer> in) {
+        int[][] s = new int[h][w];
+        boolean any = false;
+        for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+            if (y + r >= all.length || x + c >= all[0].length || in != null && !in.test(x + c, y + r)) continue;
+            s[r][c] = all[y + r][x + c];
+            any |= s[r][c] != 0;
+        }
+        if (any) out.add(new Cut(s, x + w / 2f, y + h / 2f, weight, lid));
+    }
+
+    /** Broken off: one end is not straight. */
+    private static void board(int[][] all, Random r, List<Cut> out, int x, int y, int w, int h, float weight, boolean lid) {
+        int[] off = new int[Math.min(w, h)];
+        for (int i = 0; i < off.length; i++) off[i] = r.nextInt(3);
+        boolean last = r.nextBoolean(), tall = h > w;
+        cut(all, out, x, y, w, h, weight, lid, (px, py) -> {
+            int along = tall ? py - y : px - x, len = tall ? h : w, side = tall ? px - x : py - y;
+            return last ? along < len - off[side % off.length] : along >= off[side % off.length];
+        });
+    }
+
+    private static void crate(int[][] all, Random r, List<Cut> out) {
+        board(all, r, out, 9, 6, 15, 2, 0.8f, true);                    // the frame around the lid
+        board(all, r, out, 9, 8, 2, 11, 0.6f, true);
+        board(all, r, out, 22, 8, 2, 11, 0.6f, true);
+        for (int i = 0; i < 4; i++) board(all, r, out, 11 + i * 3, 8, 3, 9, 0.7f, true);
+        board(all, r, out, 9, 18, 15, 3, 1f, false);                    // the front
+        for (int i = 0; i < 3; i++) board(all, r, out, 11 + i * 4, 21, 4, 7, 0.75f, false);
+        cut(all, out, 9, 25, 5, 5, 0.5f, false, (x, y) -> x < 11 || y > 27);
+        cut(all, out, 19, 25, 5, 5, 0.5f, false, (x, y) -> x > 21 || y > 27);
+        for (int i = 0; i < 6; i++) cut(all, out, 11 + r.nextInt(10), 10 + r.nextInt(5), i % 2 == 0 ? 1 : 2, 3 - i % 2, 0f, i < 3, null);
+    }
+
+    private static boolean isIron(int p) { return (p & 255) > (p >> 16 & 255) + 14; }
+
+    private static void barrel(int[][] all, Random r, List<Cut> out) {
+        double a = 6.2, b = 5.6;
+        for (int i = 0; i < 2; i++) {                                   // the lid in two halves
+            int half = i;
+            int[] edge = new int[14];
+            for (int k = 0; k < 14; k++) edge[k] = 7 + r.nextInt(2);
+            cut(all, out, i == 0 ? 2 : 7, 2, 7, 11, 0.7f, true, (x, y) -> Math.hypot((x - 7.5) / a, (y - 7) / b) <= 1 && (half == 0 ? x < edge[y] : x >= edge[y]));
+        }
+        int[][] wood = new int[all.length][];
+        for (int y = 0; y < all.length; y++) wood[y] = all[y].clone();
+        for (int y = 1; y < all.length; y++) for (int x = 0; x < wood[0].length; x++) if (wood[y][x] != 0 && isIron(wood[y][x])) wood[y][x] = isIron(wood[y - 1][x]) || wood[y - 1][x] == 0 ? wood[Math.min(all.length - 1, 15)][8] : wood[y - 1][x];
+        for (int y = 0; y < all.length; y++) for (int x = 0; x < wood[0].length; x++) if (wood[y][x] != 0 && isIron(wood[y][x])) wood[y][x] = wood[7][8];
+        for (int i = 0; i < 5; i++) board(wood, r, out, 1 + i * 3, i == 0 || i == 4 ? 9 : 12, 3, 9, 0.75f, false);
+        for (int i = 0; i < 2; i++) {                                   // the rings
+            int top = 9 + i * 4, end = top + 7, drop = i;
+            cut(all, out, 0, top, 16, 7, 0.6f, false, (x, y) -> {
+                double mid = 9.5 + drop * 4 + 4 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 7.5) / 8, 2)));
+                return y < end && isIron(all[y][x]) && Math.abs(y - mid) < 2.2;
+            });
+        }
+        for (int i = 0; i < 5; i++) cut(wood, out, 4 + r.nextInt(7), 5 + r.nextInt(5), i % 2 == 0 ? 1 : 2, 3 - i % 2, 0f, i < 2, null);
+    }
+
+    private static void vase(int[][] all, Random r, List<Cut> out) {
+        int[] jag = new int[16];
+        for (int i = 0; i < 16; i++) jag[i] = 5 + r.nextInt(2);
+        cut(all, out, 3, 1, 10, 6, 0.8f, false, (x, y) -> y < jag[x] && all[y][x] != 0);
+        double from = r.nextDouble();
+        for (int i = 0; i < 5; i++) {                                   // the belly bursts from its middle
+            int part = i;
+            cut(all, out, 2, 5, 12, 11, 0.55f, false, (x, y) -> {
+                if (y < jag[x] || y > 15) return false;
+                double turn = (Math.atan2(y - 10.5, x - 7.5) / (2 * Math.PI) + 1 + from + ((x * 7 + y * 3) % 5 - 2) * 0.012) % 1;
+                return (int) (turn * 5) == part;
+            });
+        }
+        cut(all, out, 4, 14, 8, 4, 0.7f, false, (x, y) -> y > 15 || y > 14 && x % 3 != 0);
+        for (int i = 0; i < 7; i++) cut(all, out, 5 + r.nextInt(5), 8 + r.nextInt(6), 1 + i % 2, 1 + i % 3 / 2, 0f, false, null);
+        for (int i = 0; i < out.size(); i++) out.set(i, tight(out.get(i)));
+    }
+
+    /** Without empty rows and columns around it, so that it turns around its own middle. */
+    private static Cut tight(Cut c) {
+        int x0 = 99, y0 = 99, x1 = -1, y1 = -1;
+        for (int y = 0; y < c.shape.length; y++) for (int x = 0; x < c.shape[0].length; x++) if (c.shape[y][x] != 0) {
+            x0 = Math.min(x0, x);
+            y0 = Math.min(y0, y);
+            x1 = Math.max(x1, x);
+            y1 = Math.max(y1, y);
+        }
+        int[][] s = new int[y1 - y0 + 1][x1 - x0 + 1];
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) s[y - y0][x - x0] = c.shape[y][x];
+        return new Cut(s, c.x - c.shape[0].length / 2f + (x0 + x1 + 1) / 2f, c.y - c.shape.length / 2f + (y0 + y1 + 1) / 2f, c.weight, c.lid);
+    }
+
     /** Dark to light: outline, shade, middle, light, brightest; then the bluest, or null. */
     static Color[] palette(Sprite s) {
         Color[] known = PALETTES.get(s);
@@ -234,6 +373,7 @@ public final class PieceArt {
     /** The textures belong to a window that is gone: Android starts again in the same process. */
     public static void forget() {
         SETS.clear();
+        PARTS.clear();
         PALETTES.clear();
         GroundShadow.forget();
     }

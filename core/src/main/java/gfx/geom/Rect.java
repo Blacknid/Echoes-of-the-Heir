@@ -70,4 +70,16 @@ public class Rect implements Shape {
     @Override public String toString() {
         return "Rect[x=" + x + ",y=" + y + ",w=" + width + ",h=" + height + "]";
     }
+
+    /** What both have in common; empty if nothing. */
+    public Rect intersection(Rect r) {
+        int x0 = Math.max(x, r.x), y0 = Math.max(y, r.y);
+        return new Rect(x0, y0, Math.max(0, Math.min(x + width, r.x + r.width) - x0), Math.max(0, Math.min(y + height, r.y + r.height) - y0));
+    }
+
+    /** The smallest one around both. */
+    public Rect union(Rect r) {
+        int x0 = Math.min(x, r.x), y0 = Math.min(y, r.y);
+        return new Rect(x0, y0, Math.max(x + width, r.x + r.width) - x0, Math.max(y + height, r.y + r.height) - y0);
+    }
 }

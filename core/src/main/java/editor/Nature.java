@@ -34,7 +34,7 @@ final class Nature {
     /** What can grow. {@code home}: the place whose plants are taken where the map's own place has none of a sort. */
     enum Look {
         MEADOW("Meadow", "tuft", "village", 1, 1), FOREST("Forest", "woods_plant", "woods", 3, 1), SHORE("Shore", "reeds", "lake", 1, 1),
-        CAVE("Cave floor", "glow_fern", "cave", 0, 2), FLOWERS("Flower field", "flower_red", "village", 0, 0);
+        CAVE("Cave floor", "glow_fern", "cave", 0, 2), LUSH("Lush cave", "blossom_bush", "lush", 1, 1), FLOWERS("Flower field", "flower_red", "village", 0, 0);
 
         final String title, icon, home;
         final int trees, rocks; // to begin with
@@ -417,7 +417,7 @@ final class Nature {
         for (MapEditor.Placed p : editor.objects) {
             Rect at = p.isHidden() ? p.bounds() : null;
             if (at == null) continue;
-            boolean fight = "IT_FightArea".equals(p.type);
+            boolean fight = Things.isArea(p.type);
             mark(keep, at, fight ? 0 : ts * 3 / 2, true);
             if (fight) continue;
             mark(free, at, ts / 2, false);
@@ -580,6 +580,7 @@ final class Nature {
         return switch (place) {
             case "woods" -> List.of("Pin", "default");
             case "cave" -> List.of("Glow", "Glow2");
+            case "lush" -> List.of("Blossom", "Glow2", "Roots");
             case "lake" -> List.of("default", "Pin");
             default -> List.of("default", "Yellow", "default", "Fruit");
         };

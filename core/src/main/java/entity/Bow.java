@@ -148,7 +148,7 @@ public final class Bow {
 
     private void tell(String s) {
         if (told > 0) return;
-        gp.ui.addMessage(s, LAST);
+        gp.ui.news.no(s);
         told = 150;
     }
 

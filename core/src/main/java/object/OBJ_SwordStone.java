@@ -63,7 +63,7 @@ public class OBJ_SwordStone extends Entity {
             return;
         }
         if (gives() && gp.player.freeSlots() < 1) {
-            gp.ui.addMessage("Your bag is full.", new Color(255, 170, 120));
+            gp.ui.news.no("Your bag is full.");
             return;
         }
         if (gp.player.pullAt(this)) step = 0;
@@ -127,7 +127,7 @@ public class OBJ_SwordStone extends Entity {
         gp.player.direction = DIR_DOWN;
         if (step == BREAKS + 34) {
             gp.playSE(SFX.MEMORY, 0.7f, 1f);
-            gp.ui.addMessage(sword.name, GOLD, 260);
+            gp.ui.news.got(sword, 1);
         }
         if (step < TAKES) return false;
         step = 0;

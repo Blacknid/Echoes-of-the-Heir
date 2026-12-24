@@ -37,6 +37,13 @@ public class IT_InkWall extends interactiveTile {
         if (gone > SINKS / 2) collision = false;
     }
 
+    @Override public String signal() { return after; }
+    @Override public void unsolved() {
+        gone = 0;
+        ticks = 10;
+        collision = true;
+    }
+
     private static double wave(double x, double t) { return Math.sin(x * 0.55 + t) + 0.6 * Math.sin(x * 1.3 - t * 1.4) + 0.4 * Math.sin(x * 0.21 + t * 0.5); }
 
     @Override

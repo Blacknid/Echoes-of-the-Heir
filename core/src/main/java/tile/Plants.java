@@ -344,15 +344,15 @@ public final class Plants {
         if (gp.player != null) walk(gp.player);
         for (Entity e : gp.monster) if (e != null && e.alive && !e.dying && gp.isEntityInViewport(e, gp.tileSize)) walk(e);
         for (Entity e : gp.npc) if (e != null && gp.isEntityInViewport(e, gp.tileSize)) walk(e);
+        for (Entity e : gp.iTile) if (e instanceof Breakable b && b.stands() && gp.isEntityInViewport(e, gp.tileSize)) walk(e);
         return walkers;
     }
 
     private static void walk(Entity e) {
-        Rect s = e.solidArea;
         int[] was = were.get(e);
         are.put(e, new int[] { e.worldX, e.worldY });
         double vx = was == null ? 0 : e.worldX - was[0], vy = was == null ? 0 : e.worldY - was[1];
         if (Math.hypot(vx, vy) > 60) vx = vy = 0;                      // set down somewhere else
-        walkers.add(new Feet(e, new Rect(e.worldX + s.x, e.worldY + s.y, s.width, s.height), vx, vy));
+        walkers.add(new Feet(e, e.ground(), vx, vy));
     }
 }

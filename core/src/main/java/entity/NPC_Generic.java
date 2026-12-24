@@ -192,7 +192,8 @@ public class NPC_Generic extends Entity {
     }
 
     /** Somebody who is at x,y only after one quest is done and until another one is (either may be empty); see EventHandler. */
-    public record Visit(int x, int y, String afterQuest, String untilQuest) { }
+    /** Quests must be done, marks raised. untilMark can name several with |, any of them will do. */
+    public record Visit(int x, int y, String afterQuest, String untilQuest, String afterMark, String untilMark) { }
     public Visit visit;
 
     /** Lista ordonata de stari de activitate. Indexul 0 = implicit/fallback, ultima potrivire castiga. */

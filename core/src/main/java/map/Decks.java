@@ -119,12 +119,25 @@ public final class Decks {
 
     void clear() {
         if (!all.isEmpty()) version++;
-        all = List.of();
+        all = drawn = List.of();
         known.clear();
     }
 
     public boolean isEmpty() { return all.isEmpty(); }
     public List<Deck> all() { return all; }
+
+    private List<Deck> drawn = List.of();
+    /** Also those that are being laid: nobody can be on them yet. */
+    public List<Deck> drawn() { return drawn; }
+    void coming(List<Deck> laid) {
+        if (laid.isEmpty()) {
+            drawn = all;
+            return;
+        }
+        drawn = new ArrayList<>(all);
+        drawn.addAll(laid);
+    }
+    public boolean isBelow(Entity e, Deck d) { return d.bridge.isOpen() ? level(e, d) == BELOW : true; }
 
     public Deck of(IT_Bridge b) {
         for (Deck d : all) if (d.bridge == b) return d;
@@ -431,6 +444,13 @@ public final class Decks {
         p.outside[d.index] = now;
         p.x = x;
         p.y = y;
+    }
+
+    /** It has fallen off this bridge. */
+    void below(Entity e, Deck d) {
+        if (e.deckPlace == null) e.deckPlace = new Place();
+        fresh(e.deckPlace);
+        e.deckPlace.level[d.index] = BELOW;
     }
 
     /** Something that starts from somebody, like an arrow, begins where they are. */

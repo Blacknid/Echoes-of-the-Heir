@@ -33,7 +33,7 @@ public class OBJ_Heart extends Entity {
         if (entity.life < entity.maxLife) {
             entity.life += 3;
             if (entity.life > entity.maxLife) entity.life = entity.maxLife;
-            gp.ui.addMessage("+3 HP!", new gfx.Color(80, 220, 80));
+            gp.ui.news.over("hud/heart", "+3", new gfx.Color(130, 224, 110));
             gp.playSE(SFX.EQUIP);
             return true;
         }

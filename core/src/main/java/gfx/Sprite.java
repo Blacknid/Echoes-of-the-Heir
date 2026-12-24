@@ -186,6 +186,21 @@ public class Sprite {
         }
     }
 
+    /** A copy of the upper {@code height} rows of this sprite to work on; the caller disposes it. Null if there are no pixels. */
+    public com.badlogic.gdx.graphics.Pixmap copyOfPixels(int height) {
+        boolean[] owns = {false};
+        com.badlogic.gdx.graphics.Pixmap from = acquirePixmap(owns);
+        if (from == null) return null;
+        try {
+            com.badlogic.gdx.graphics.Pixmap out = new com.badlogic.gdx.graphics.Pixmap(rw, height, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+            out.setBlending(com.badlogic.gdx.graphics.Pixmap.Blending.None);
+            out.drawPixmap(from, 0, 0, rx, ry, rw, height);
+            return out;
+        } finally {
+            if (owns[0]) from.dispose();
+        }
+    }
+
     /**
      * Crop a sub-rectangle of this sprite, scale it to (dw,dh), and place it bottom-aligned and
  * horizontally centered into a transparent cell of (cellW,cellH), the GPU-native replacement

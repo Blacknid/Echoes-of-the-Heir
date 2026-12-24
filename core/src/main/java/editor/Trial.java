@@ -36,6 +36,7 @@ final class Trial {
             return false;
         }
         before = new Snapshot(gp);
+        gp.eHandler.secrets.forgetAll();
         ending = false;
         gp.player.worldX = at[0];
         gp.player.worldY = at[1];

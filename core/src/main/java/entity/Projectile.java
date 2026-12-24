@@ -16,6 +16,7 @@ public class Projectile extends Entity implements Poolable {
     private Entity shooter;                                      // who it flies back to, once the player has struck it
     private int aside;                                           // -1 or 1: while it flies up or down, as fast to the left or right
     private float rest;
+    private float drift, driftRest;                              // sideways for each pixel ahead, for one that was aimed
     private static final float SLANT = 0.7071f;
 
     public Projectile(GamePanel gp){
@@ -30,7 +31,7 @@ public class Projectile extends Entity implements Poolable {
         if (!alive || isPlayers()) return false;
         int dx = gp.player.getCenterX() - getCenterX(), dy = gp.player.getCenterY() - getCenterY();
         boolean upright = direction == DIR_UP || direction == DIR_DOWN;
-        float ahead = (upright ? dy : dx) * (direction == DIR_UP || direction == DIR_LEFT ? -1 : 1), beside = upright ? dx : dy;
+        float ahead = (upright ? dy : dx) * (direction == DIR_UP || direction == DIR_LEFT ? -1 : 1), beside = (upright ? dx : dy) - drift * Math.max(0, ahead);
         if (aside != 0) {
             float down = ahead, right = beside * aside;
             ahead = (down + right) * SLANT;
@@ -48,6 +49,7 @@ public class Projectile extends Entity implements Poolable {
         this.user = user;
         aside = 0;
         rest = 0f;
+        drift = driftRest = 0f;
         shooter = null;
         this.life = this.maxLife;
         deckPlace = null;
@@ -56,6 +58,9 @@ public class Projectile extends Entity implements Poolable {
 
     /** One that has just been sent up or down flies at an angle: also to the left (-1) or to the right (1), no faster than before. */
     public void slant(int aside) { this.aside = Integer.signum(aside); }
+
+    /** It flies a little to the right or down as well: so much for each pixel ahead, less than 0 to the left or up. */
+    public void drift(float aside) { drift = aside; }
 
     @Override
     protected Sprite resolveCurrentSprite() {
@@ -69,6 +74,7 @@ public class Projectile extends Entity implements Poolable {
     /** The way it came, faster, and it is the player's now. */
     void sendBack() {
         shooter = user;
+        drift = 0f;
         user = gp.player;
         direction = switch (direction) {
             case DIR_UP    -> DIR_DOWN;
@@ -158,6 +164,13 @@ public class Projectile extends Entity implements Poolable {
             step = (int) rest;
             rest -= step;
             worldX += aside * step;
+        }
+        if (drift != 0f) {
+            driftRest += drift * step;
+            int by = Math.round(driftRest);
+            driftRest -= by;
+            if (direction == DIR_UP || direction == DIR_DOWN) worldX += by;
+            else worldY += by;
         }
         switch(direction) {
             case DIR_UP:    worldY -= step; break;

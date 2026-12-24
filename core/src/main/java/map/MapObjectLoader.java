@@ -466,7 +466,7 @@ public class MapObjectLoader {
                                     System.out.println("MapObjectLoader WARNING: monster[] full, skipping " + type);
                                     continue;
                                 }
-                                if (MonsterFactory.isQuestOnly(monsterId(type)) && !gp.mapEditor.isActive() && !gp.questManager.wants(monsterId(type))) continue;
+                                if (MonsterFactory.isQuestOnly(monsterId(type)) && !gp.mapEditor.isActive() && !gp.mapEditor.isTesting() && !gp.questManager.wants(monsterId(type))) continue;
                                 Entity monster = createMonster(type, col, row, obj);
                                 if (monster != null) {
                                     applyCommonProperties(monster, obj);
@@ -492,8 +492,9 @@ public class MapObjectLoader {
                                 npc.worldY = worldY;
                                 applyCommonProperties(npc, obj);
                                 gp.npc[npcIdx++] = npc;
-                                String comes = getStringProperty(obj, "afterQuest", ""), goes = getStringProperty(obj, "untilQuest", "");
-                                if (npc instanceof NPC_Generic who && !(comes.isBlank() && goes.isBlank())) who.visit = new NPC_Generic.Visit(worldX, worldY, comes, goes);
+                                String comes = getStringProperty(obj, "afterQuest", ""), goes = getStringProperty(obj, "untilQuest", ""),
+                                    after = getStringProperty(obj, "after", ""), until = getStringProperty(obj, "until", "");
+                                if (npc instanceof NPC_Generic who && !(comes + goes + after + until).isBlank()) who.visit = new NPC_Generic.Visit(worldX, worldY, comes, goes, after, until);
                             }
                         }
                         case "InteractiveTiles" -> {
@@ -555,7 +556,24 @@ public class MapObjectLoader {
         }
     }
 
+    private boolean lookChanged;
+
+    /** Somebody, a boss for example, has changed the light or the air of this map for now. */
+    public void lookChanges() { lookChanged = true; }
+
+    /** Light and air as the map file wants them, if somebody has changed them. */
+    public void lookAsBefore() {
+        if (!lookChanged) return;
+        try {
+            Document doc = parseXmlResource(gp.mapManager.mapRegistry.get(gp.mapManager.currentMapId));
+            if (doc != null) changeMapProperties(doc.getDocumentElement());
+        } catch (Exception e) {
+            System.out.println("MapObjectLoader: the look of " + gp.mapManager.currentMapId + " stays changed (" + e.getMessage() + ")");
+        }
+    }
+
     private void applyMapProperties(Element mapEl) {
+        lookChanged = false;
         // Reset per-map overrides each time a map loads
         gp.eManager.pinnedFilterAlpha = -1f;
         gp.eManager.weatherCycleEnabled = true;
@@ -1249,6 +1267,18 @@ public class MapObjectLoader {
         return plant;
     }
 
+    /** "stays": how long a signal counts once nothing sends it any more; see IT_Plate.stays. */
+    private int staysOf(Element obj) {
+        String s = getStringProperty(obj, "stays", "");
+        if (s.equals("pressed")) return -1;
+        try {
+            return s.isBlank() ? 0 : Math.max(0, Integer.parseInt(s.trim()));
+        } catch (NumberFormatException e) {
+            System.out.println("MapObjectLoader: 'stays' is pressed or a number of seconds, not " + s);
+            return 0;
+        }
+    }
+
     private tile.interactiveTile createInteractiveTile(String type, int col, int row,
                                                                      Element obj,
                                                                      int worldX, int worldY,
@@ -1286,23 +1316,77 @@ public class MapObjectLoader {
                 return new IT_Lever(gp, col, row, getStringProperty(obj, "targetId", ""),
                         getStringProperty(obj, "puzzle", ""), getIntProperty(obj, "order", 0));
             }
-            case "IT_Plate" -> { return new tile.IT_Plate(gp, col, row, getStringProperty(obj, "signal", ""), getBoolProperty(obj, "heavy", false)); }
+            case "IT_Plate" -> {
+                tile.IT_Plate plate = new tile.IT_Plate(gp, col, row, getStringProperty(obj, "signal", ""), getBoolProperty(obj, "heavy", false));
+                plate.stays = staysOf(obj);
+                plate.monstersToo = getBoolProperty(obj, "monsters", false);
+                return plate;
+            }
+            case "IT_CrackedFloor" -> {
+                int ts = gp.tileSize, aw = Math.max(1, Math.round(areaW / (float) ts)) * ts, ah = Math.max(1, Math.round(areaH / (float) ts)) * ts;
+                boolean feet = "feet".equals(getStringProperty(obj, "gives", ""));
+                tile.IT_CrackedFloor floor = new tile.IT_CrackedFloor(gp, Math.round(worldX / (float) ts) * ts, Math.round(worldY / (float) ts) * ts, aw, ah, feet ? "" : getStringProperty(obj, "signal", ""));
+                floor.underFeet = feet;
+                floor.away = "away".equals(getStringProperty(obj, "below", ""));
+                floor.map = getStringProperty(obj, "targetMap", "");
+                floor.spot = getStringProperty(obj, "spawnId", "");
+                floor.col = getIntProperty(obj, "targetCol", -1);
+                floor.row = getIntProperty(obj, "targetRow", -1);
+                floor.strong = "strong".equals(getStringProperty(obj, "breaksFrom", ""));
+                floor.look = getStringProperty(obj, "look", "");
+                return floor;
+            }
+            case "IT_Lamp" -> { return new tile.IT_Lamp(gp, col, row, getStringProperty(obj, "after", ""), parseDirection(getStringProperty(obj, "faces", "right"))); }
+            case "IT_Crystal" -> { return new tile.IT_Crystal(gp, col, row, getStringProperty(obj, "signal", ""), staysOf(obj)); }
+            case "IT_Waterfall" -> {
+                int ts = gp.tileSize, aw = Math.max(1, Math.round(areaW / (float) ts)) * ts, ah = Math.max(1, Math.round(areaH / (float) ts)) * ts;
+                tile.IT_Waterfall falls = new tile.IT_Waterfall(gp, Math.round(worldX / (float) ts) * ts, Math.round(worldY / (float) ts) * ts, aw, ah);
+                falls.after = getStringProperty(obj, "after", "");
+                falls.dryAtFirst = "dry".equals(getStringProperty(obj, "first", ""));
+                falls.away = "away".equals(getStringProperty(obj, "behind", ""));
+                falls.map = getStringProperty(obj, "targetMap", "");
+                falls.spot = getStringProperty(obj, "spawnId", "");
+                falls.col = getIntProperty(obj, "targetCol", -1);
+                falls.row = getIntProperty(obj, "targetRow", -1);
+                return falls;
+            }
+            case "IT_Vine" -> { return new tile.IT_Vine(gp, col, row, getIntProperty(obj, "length", 2), getBoolProperty(obj, "berries", false)); }
+            case "IT_BigLeaf" -> { return new tile.IT_BigLeaf(gp, col, row); }
+            case "IT_Bouncer" -> { return new tile.IT_Bouncer(gp, col, row, parseDirection(getStringProperty(obj, "throws", "right")), getIntProperty(obj, "far", 3)); }
+            case "IT_Animal" -> { return new tile.IT_Animal(gp, col, row, getStringProperty(obj, "kind", "salamander")); }
+            case "IT_ResetStone" -> { return new tile.IT_ResetStone(gp, col, row); }
+            case "IT_Current" -> {
+                return new tile.IT_Current(gp, worldX, worldY, areaW > 0 ? areaW : gp.tileSize, areaH > 0 ? areaH : gp.tileSize, parseDirection(getStringProperty(obj, "flows", "right")));
+            }
             case "IT_Target" -> {
                 return new tile.IT_Target(gp, col, row, getStringProperty(obj, "signal", ""), "straw".equals(getStringProperty(obj, "look", "")), getBoolProperty(obj, "exact", false));
             }
             case "IT_Statue" -> {
-                return new tile.IT_Statue(gp, col, row, getStringProperty(obj, "signal", ""),
+                tile.IT_Statue statue = new tile.IT_Statue(gp, col, row, getStringProperty(obj, "signal", ""),
                         parseDirection(getStringProperty(obj, "faces", "down")), parseDirection(getStringProperty(obj, "goal", "left")));
+                if (getBoolProperty(obj, "mirror", false)) statue.beMirror();
+                return statue;
             }
             case "IT_Bridge", "IT_CrackedWall", "IT_FightArea" -> {
                 int ts = gp.tileSize, aw = areaW > 0 ? areaW : ts, ah = areaH > 0 ? areaH : ts;
-                if ("IT_FightArea".equals(type)) return new tile.IT_FightArea(gp, worldX, worldY, aw, ah, getStringProperty(obj, "signal", ""));
+                if ("IT_FightArea".equals(type)) return new tile.IT_FightArea(gp, worldX, worldY, aw, ah, getStringProperty(obj, "signal", ""),
+                        getStringProperty(obj, "monster", ""), getIntProperty(obj, "count", 3), getIntProperty(obj, "waves", 1));
                 int x = Math.round(worldX / (float) ts) * ts, y = Math.round(worldY / (float) ts) * ts; // these lie on whole tiles
                 aw = Math.max(1, Math.round(aw / (float) ts)) * ts;
                 ah = Math.max(1, Math.round(ah / (float) ts)) * ts;
                 if ("IT_Bridge".equals(type)) return new tile.IT_Bridge(gp, x, y, aw, ah, getStringProperty(obj, "after", ""),
                         getStringProperty(obj, "from", ""), getStringProperty(obj, "end", ""));
-                return new tile.IT_CrackedWall(gp, x, y, aw, ah, "rock".equals(getStringProperty(obj, "look", "")), getStringProperty(obj, "signal", ""));
+                tile.IT_CrackedWall wall = new tile.IT_CrackedWall(gp, x, y, aw, ah, "rock".equals(getStringProperty(obj, "look", "")), getStringProperty(obj, "signal", ""));
+                wall.behind = tile.IT_CrackedWall.Behind.of(getStringProperty(obj, "behind", ""));
+                wall.map = getStringProperty(obj, "targetMap", "");
+                wall.spot = getStringProperty(obj, "spawnId", "");
+                wall.col = getIntProperty(obj, "targetCol", -1);
+                wall.row = getIntProperty(obj, "targetRow", -1);
+                wall.strong = "strong".equals(getStringProperty(obj, "breaksFrom", ""));
+                wall.monster = getStringProperty(obj, "monster", "");
+                wall.count = getIntProperty(obj, "count", 2);
+                wall.afterFight = "beaten".equals(getStringProperty(obj, "sends", ""));
+                return wall;
             }
             case "IT_PaintingPiece" -> { return new tile.IT_PaintingPiece(gp, col, row, getIntProperty(obj, "piece", 1)); }
             case "IT_Coins" -> {

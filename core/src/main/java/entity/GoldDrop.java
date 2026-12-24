@@ -25,6 +25,10 @@ public final class GoldDrop extends Entity {
     private float fx, fy, z, vx, vy, vz;
     private int age, bounces;
     private boolean taken;
+    private map.Brink brink;                                     // the hill it is up on; it only falls where one can get at it
+    private int outX, outY, stuck;
+    private Boolean far;                                         // it lies where one can hardly get: it comes from further away
+    private final boolean wet;                                   // it was in the water from the start
 
     private GoldDrop(GamePanel gp, int value, boolean nugget, Sprite picture, double x, double y, double angle, double speed) {
         super(gp);
@@ -42,6 +46,10 @@ public final class GoldDrop extends Entity {
         solidArea.y = gp.tileSize;
         depthSortYOffset = -gp.tileSize;
         worldX = (int) fx;
+        worldY = (int) fy;
+        brink = map.Brink.of(gp, this, x, y);
+        wet = isWater(fx, fy);
+        for (int i = 0; i < 30 && staysUp(fx, fy); i++) fy -= 2;
         worldY = (int) fy;
     }
 
@@ -128,10 +136,18 @@ public final class GoldDrop extends Entity {
             fx += dx / far * pace;
             fy += dy / far * pace;
         } else if (z > 0f || vz > 0f) {
+            if (outX != 0 || outY != 0) {                        // beside the wall it came down from
+                if (stuck < 60 && solidAt(fx, fy)) {
+                    stuck++;
+                    fx += outX * 1.5f;
+                    fy += outY * 1.5f;
+                }
+            }
             if (solidAt(fx + vx, fy)) vx *= -0.5f;
             if (solidAt(fx, fy + vy)) vy *= -0.5f;
             fx += vx;
             fy += vy;
+            goesOver();
             z += vz;
             vz -= 0.28f;
             if (z <= 0f) {
@@ -141,7 +157,7 @@ public final class GoldDrop extends Entity {
                 vy *= 0.55f;
                 if (vz == 0f) vx = vy = 0f;
             }
-        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (nugget ? 30 : 26) && Math.abs(dy) < 22 && (item == null || gp.player.hasRoomFor(item)) && !gp.eHandler.secrets.decks.apart(this, gp.player)) {
+        } else if (age > 20 && !gp.player.playerDying && Math.abs(dx) < (isFar() ? 90 : nugget ? 30 : 26) && Math.abs(dy) < (isFar() ? 90 : 22) && (item == null || gp.player.hasRoomFor(item)) && !gp.eHandler.secrets.apart(this, gp.player)) {
             taken = true;
             age = 0;
         }
@@ -149,9 +165,44 @@ public final class GoldDrop extends Entity {
         worldY = (int) fy;
     }
 
+    private boolean isFar() {
+        if (far != null) return far;
+        far = true;
+        for (int ox = -18; ox <= 18; ox += 6) for (int oy = -12; oy <= 16; oy += 4) if (!gp.cChecker.hitsWall(this, new gfx.geom.Rect(worldX + ox - 12, worldY + oy - 10, 24, 20), false)) far = false;
+        return far;
+    }
+
+    private boolean isWater(float x, float y) {
+        return gp.weather.isWater(Math.floorDiv((int) x, gp.tileSize), Math.floorDiv((int) y, gp.tileSize)) && gp.eHandler.secrets.decks.on(this) == null
+            && !(gp.eHandler.secrets.hasWays() && gp.eHandler.secrets.isOnWay((int) x, (int) y));
+    }
+
+    private boolean staysUp(float x, float y) { return brink != null && brink.beyond((int) x, (int) y) != null && !brink.isSafe((int) x, (int) y); }
+
+    /** Down from a hill or a bridge, see Particle. */
+    private void goesOver() {
+        for (int i = 0; i < 4 && brink != null; i++) {
+            map.Brink.Fall f = brink.beyond((int) fx, (int) fy);
+            if (f == null || f.down() > 0 && !brink.isSafe((int) fx, (int) fy) && i == 0) return;
+            map.Brink was = brink;
+            brink = f.next();
+            if (f.down() == 0) continue;
+            fy += f.down();
+            z += f.down();
+            outX = f.x();
+            outY = f.y();
+            worldX = (int) fx;
+            worldY = (int) fy;
+            was.left(this);
+            bounces = 0;
+        }
+    }
+
     /** Walls, and what stands around: it must not end up where nobody can get to it. */
     private boolean solidAt(float x, float y) {
-        if (gp.cChecker.rectHitsCollision(this, new gfx.geom.Rect((int) x - 2, (int) y - 2, 4, 4))) return true;
+        if (staysUp(x, y) || !wet && brink == null && isWater(x, y)) return true;
+        boolean wall = gp.cChecker.rectHitsCollision(this, new gfx.geom.Rect((int) x - 2, (int) y - 2, 4, 4));
+        if (brink == null ? wall || gp.eHandler.secrets.decks.on(this) == null && map.Brink.isRock(gp, (int) x, (int) y) : brink.stops((int) x, (int) y, wall)) return true;
         for (Entity t : gp.iTile) {
             if (t == null || !t.collision) continue;
             int left = t.worldX + t.solidArea.x, top = t.worldY + t.solidArea.y;

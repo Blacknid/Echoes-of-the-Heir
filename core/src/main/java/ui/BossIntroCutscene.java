@@ -71,7 +71,7 @@ public class BossIntroCutscene {
         gp.dlgBarsTarget = 1f;
         gp.cameraLocked = true;
 
-        beginLeg(homeWorldX, homeWorldY, boss.getCenterX(), boss.getCenterY());
+        beginLeg(homeWorldX, homeWorldY, gp.camLeftFor(boss.getCenterX()) + gp.player.screenX, gp.camTopFor(boss.getCenterY()) + gp.player.screenY);
         phase = Phase.PAN_TO_BOSS;
     }
 

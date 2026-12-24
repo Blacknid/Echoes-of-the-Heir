@@ -38,6 +38,16 @@ public class WorldGuide {
     private static final class Place {
         String name, ambience, particles, weather, music;
         final Set<String> exits = new LinkedHashSet<>(), people = new HashSet<>(), items = new HashSet<>(), enemies = new HashSet<>(), signals = new HashSet<>();
+        final Map<String, String> holes = new HashMap<>(); // the mark of a cracked wall or floor, and where it leads once that is broken
+    }
+
+    /** Where one gets to from that map, also through the walls that are broken by now. */
+    private Set<String> waysOut(String map) {
+        Place p = place(map);
+        if (p.holes.isEmpty()) return p.exits;
+        Set<String> all = new LinkedHashSet<>(p.exits);
+        p.holes.forEach((mark, to) -> { if (gp.openedGates.contains(map + "#" + mark)) all.add(to); });
+        return all;
     }
 
     private static final Place NOWHERE = new Place();
@@ -104,7 +114,7 @@ public class WorldGuide {
         while (!todo.isEmpty()) {
             String map = todo.poll();
             if (fits.test(map)) return first.get(map);
-            for (String next : place(map).exits) {
+            for (String next : waysOut(map)) {
                 if (first.containsKey(next)) continue;
                 first.put(next, first.get(map));
                 todo.add(next);
@@ -138,7 +148,7 @@ public class WorldGuide {
             String id = todo.poll();
             if (!seen.add(id)) continue;
             if (fits.test(place(id))) return true;
-            todo.addAll(place(id).exits);
+            todo.addAll(waysOut(id));
         }
         return false;
     }
@@ -175,7 +185,7 @@ public class WorldGuide {
     private void person(List<Goal> out, QuestManager.ActiveStep a) {
         String id = a.step().npc;
         if (id == null) return;
-        for (Entity e : gp.npc) if (e != null && id.equals(e.objectId)) { add(out, a, e); return; }
+        for (Entity e : gp.npc) if (e != null && e.worldX > -9000 && id.equals(e.objectId)) { add(out, a, e); return; } // not who is away
         exit(out, a, map -> place(map).people.contains(id));
     }
 
@@ -273,6 +283,18 @@ public class WorldGuide {
             switch (type) {
                 case "Door" -> put(p.exits, property(o, "destination"));
                 case "MapTransition", "MemoryGate", "LevelGate" -> put(p.exits, property(o, "targetMap"));
+                case "IT_CrackedWall" -> {
+                    String to = "away".equals(property(o, "behind")) ? property(o, "targetMap") : null;
+                    if (to != null) p.holes.put(tile.IT_CrackedWall.markAt(cell(top, o, "x", "tilewidth"), cell(top, o, "y", "tileheight")), to);
+                }
+                case "IT_Waterfall" -> {
+                    String to = "away".equals(property(o, "behind")) ? property(o, "targetMap") : null, stops = property(o, "after");
+                    if (to != null) if (stops == null || stops.isBlank() || "dry".equals(property(o, "first"))) put(p.exits, to); else p.holes.put(stops, to);
+                }
+                case "IT_CrackedFloor" -> {
+                    String to = "away".equals(property(o, "below")) && !"feet".equals(property(o, "gives")) ? property(o, "targetMap") : null;
+                    if (to != null) p.holes.put(tile.IT_CrackedFloor.markAt(cell(top, o, "x", "tilewidth"), cell(top, o, "y", "tileheight")), to);
+                }
                 case "Chest" -> { putPlain(p.items, property(o, "lootId")); putPlain(p.items, property(o, "loot")); }
                 case "SpawnZone" -> { if (property(o, "raises") == null) putPlain(p.enemies, property(o, "monster")); // else they come only once
                      putPlain(p.items, property(o, "lootItem")); }
@@ -284,6 +306,14 @@ public class WorldGuide {
             }
         }
         return p;
+    }
+
+    private static int cell(Element map, Element o, String at, String size) {
+        try {
+            return Math.round(Float.parseFloat(o.getAttribute(at)) / Float.parseFloat(map.getAttribute(size)));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     private static void put(Set<String> set, String value) { if (value != null) set.add(value); }

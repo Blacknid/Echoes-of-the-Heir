@@ -34,10 +34,17 @@ public class RenderPipeline {
     // Whose feet are lower on the screen is in front. depthSortYOffset moves that line, for example to the
     // roots of a plant.
     Comparator<Entity> renderSorter = (e1, e2) -> {
-        int feet1 = e1.worldY + e1.solidArea.y + e1.solidArea.height + e1.depthSortYOffset;
-        int feet2 = e2.worldY + e2.solidArea.y + e2.solidArea.height + e2.depthSortYOffset;
-        return Integer.compare(feet1, feet2);
+        return Integer.compare(line(e1), line(e2));
     };
+
+    /** People are sorted by the waist. What they meet with their feet has its line so much higher too. */
+    private static int line(Entity e) {
+        int foot = e.worldY + e.solidArea.y + e.solidArea.height + e.depthSortYOffset;
+        if (e instanceof tile.Hole w) return w.bottom();
+        if (e instanceof entity.Player p) foot = Math.max(foot, p.inHole());
+        if (e instanceof entity.Particle p && p.isAbove()) return foot - 18;
+        return e.collision && !(e instanceof tile.IT_GrassPatch) && main.CollisionChecker.standsOnGround(e) ? foot - Math.min(18, e.solidArea.height) : foot;
+    }
 
     private static final Color DBG_PLAYER  = new Color(  0, 255,   0, 160); // green, player solid
     private static final Color DBG_ATTACK  = new Color(255, 100,   0, 160); // orange, attack box
@@ -143,6 +150,7 @@ public class RenderPipeline {
         for (int i = 0; i < entityListIndex; i++) {
             Entity e = entityList.get(i);
             int entityY = e.worldY + (e instanceof tile.IT_Bridge ? 0 : gp.tileSize) + e.depthSortYOffset;
+            if (e == gp.player) entityY = Math.max(entityY, gp.player.inHole());
 
             while (true) {
                 while (depthTileIdx < depthTileCount && isTileUnder(depthTileIdx)) depthTileIdx++;
@@ -175,7 +183,10 @@ public class RenderPipeline {
             }
             if (gp.mapEditor.seesThrough(e)) g2.setAlpha(0.25f);
             g2.setShade(shadeOn(e));
+            int sinks = e == gp.player ? 0 : gp.eHandler.secrets.sinks(e) - (e.flight == null ? 0 : e.flight.lift());
+            e.worldY += sinks;
             e.draw(g2);
+            e.worldY -= sinks;
             g2.setShade(1f);
             g2.setAlpha(1f);
             coverByHill(g2, e, true);
@@ -309,16 +320,15 @@ public class RenderPipeline {
     private void findUnder() {
         under.clear();
         tilesUnder.clear();
-        if (decks().isEmpty()) return;
         int ts = gp.tileSize;
-        for (map.Decks.Deck d : decks().all()) {
+        for (map.Decks.Deck d : decks().drawn()) {
             if (!d.bridge.isInView()) continue;
             ArrayList<Entity> below = new ArrayList<>();
             under.put(d, below);
             entityList.removeIf(e -> {
                 if (e instanceof tile.IT_Bridge || e == d.bridge.front() || e == d.bridge.ladder()) return false;
                 int foot = e.worldY + e.solidArea.y + e.solidArea.height + e.depthSortYOffset;
-                if (!d.covers(e.worldX + e.solidArea.x + e.solidArea.width / 2, foot, e instanceof tile.IT_Prop, ts) || decks().level(e, d) != map.Decks.BELOW) return false;
+                if (!d.covers(e.worldX + e.solidArea.x + e.solidArea.width / 2, foot, e instanceof tile.IT_Prop, ts) || !decks().isBelow(e, d)) return false;
                 below.add(e);
                 return true;
             });
@@ -332,7 +342,7 @@ public class RenderPipeline {
     }
 
     private void drawBridge(GdxRenderer g2, tile.IT_Bridge b) {
-        map.Decks.Deck d = decks().of(b);
+        map.Decks.Deck d = b.deck();
         if (d == null) return;
         ArrayList<Entity> below = under.getOrDefault(d, new ArrayList<>());
         int n = 0;
@@ -364,6 +374,7 @@ public class RenderPipeline {
         }
         b.showThrough(hero && gp.player.worldY + gp.tileSize / 4 < d.box.y + d.box.height);
         b.drawHigh(g2);
+        if (!b.isOpen()) return;
         for (tile.interactiveTile t : gp.iTile) if (t != null && t != b && decks().level(t, d) == map.Decks.UP) {
             t.drawFlat(g2);
             t.drawGroundShadowPass(g2);
@@ -382,6 +393,9 @@ public class RenderPipeline {
 
     // A swing is drawn over everybody, so that no monster hides it, but under a tree, a wall or a statue that
     // stands in front of who swings: right before the first of those that covers some of it.
+    /** Where a hill hides what somebody holds. */
+    public environment.HillFront hillFront() { return hillFront; }
+
     private boolean playerDrawn, swingDue, shadowDue;
     private environment.CliffShadow cliffShadow;
     private environment.HillLight hillLight;
@@ -389,7 +403,7 @@ public class RenderPipeline {
 
     /** The edge of a hill they stand behind. Plants and what lies flat stay as they are. */
     private void coverByHill(GdxRenderer g2, Entity e, boolean bridges) {
-        if (e instanceof tile.IT_GrassPatch || e instanceof tile.IT_LilyPad || e instanceof tile.IT_LeafPile || e instanceof tile.IT_Bridge) return;
+        if (e instanceof tile.IT_GrassPatch || e instanceof tile.IT_LilyPad || e instanceof tile.IT_LeafPile || e instanceof tile.IT_Bridge || map.Beams.isBeam(e)) return;
         g2.setShade(1f);
         g2.setAlpha(1f);
         hillFront.cover(g2, e, bridges);
@@ -402,7 +416,7 @@ public class RenderPipeline {
     private void swingBeforeEntity(GdxRenderer g2, Entity e) {
         if (!(e instanceof tile.interactiveTile) || e instanceof tile.IT_GrassPatch || e instanceof tile.IT_LilyPad || e instanceof tile.IT_LeafPile) return;
         gfx.geom.Rect art = e.artBounds();
-        if (art != null) swingBefore(g2, art, e.worldY + e.solidArea.y + e.solidArea.height);
+        if (art != null) swingBefore(g2, art, line(e));
     }
 
     private void swingBefore(GdxRenderer g2, gfx.geom.Rect art, int foot) {
@@ -449,6 +463,7 @@ public class RenderPipeline {
         for (Entity e : gp.monster) if (e != null && !isOnBridge(e)) e.drawGroundShadowPass(g2);
         for (Entity e : gp.particleList) if (e != null && !isOnBridge(e) && gp.isEntityInViewport(e, gp.tileSize)) e.drawGroundShadowPass(g2);
         gp.drawRemoteShadows(g2);
+        gp.fall.draw(g2);
         if (isOnBridge(gp.player)) return;
         gp.player.drawGroundShadowPass(g2);
         gp.player.drawOnGround(g2);
@@ -481,10 +496,6 @@ public class RenderPipeline {
 
         if (gp.questManager != null && gp.gameState == GamePanel.playState) {
             gp.questManager.drawTracker(g2);
-        }
-
-        if (gp.questManager != null && gp.questManager.isLogOpen()) {
-            gp.questManager.drawLog(g2);
         }
 
         if (gp.minimap != null && gp.gameState == GamePanel.playState) {
@@ -640,6 +651,8 @@ public class RenderPipeline {
                 g2.setAlpha(1f);
                 g2.setColor(new Color(255, 20, 147));
                 g2.drawRect(rx, ry, r.width, r.height);
+                r = gp.player.feetArea; // for things on the ground
+                g2.drawRect(psx + r.x, psy + r.y, r.width, r.height);
             }
             if (gp.player.knockBack) {
                 Rect r = gp.player.solidArea;
@@ -709,6 +722,11 @@ public class RenderPipeline {
         for (Entity m : gp.monster) {
             if (m == null) continue;
             drawEntityOctagon(g2, m, -pwx + psx, -pwy + psy, DBG_MONSTER, DBG_MONSTER.darker(), m.name != null ? m.name : "MON");
+            if (m instanceof data.DataDrivenMonster d && m.alive && !m.dying) { // how far it sees
+                int far = d.sees(), mx = m.getCenterX() - pwx + psx, my = m.getCenterY() - pwy + psy;
+                g2.setColor(DBG_MONSTER);
+                g2.drawOval(mx - far, my - far, far * 2, far * 2);
+            }
             if (m instanceof entity.Boss boss && boss.isAttackingNow() && boss.attackCone != null) {
                 float oldTX = g2.getTranslateX(); float oldTY = g2.getTranslateY();
                 g2.translate(-pwx + psx, -pwy + psy);
@@ -865,6 +883,7 @@ public class RenderPipeline {
             Entity particle = gp.particleList.get(i);
             if (particle != null) addToRenderList(particle);
         }
+        if (gp.gameState != GamePanel.titleState) for (Entity ray : gp.eHandler.secrets.beams.toDraw()) addToRenderList(ray, Integer.MAX_VALUE / 4);
 
         for (int i = 0; i < gp.iTile.length; i++) {
             // Wide margin: a tree stands on one tile and reaches five further. It looks itself whether
@@ -921,10 +940,10 @@ public class RenderPipeline {
             float in = Math.min(1f, (1f - progress) / 0.25f);
             int hop = (int) Math.round(Math.sin(in * Math.PI) * 6 - (1 - in) * 4) * Math.max(1, (int) Math.round(gp.scale));
             int drawW = iw, drawH = ih;
-            int sx = m.worldX - pwx + psx;
-            int sy = m.worldY - pwy + psy;
-            int drawX = sx + (gp.tileSize - drawW) / 2;
-            int drawY = sy - drawH - 6 - hop;
+            Rect head = HeadTop.of(m);
+            int px = Math.max(1, (int) Math.round(gp.scale)), empty = drawH * 5 / 16; // rows below the sign in its picture
+            int drawX = Math.floorDiv(head.x + head.width / 2 - drawW / 2, px) * px - pwx + psx;
+            int drawY = Math.floorDiv(head.y, px) * px - pwy + psy - drawH + empty - (m.showsLife() ? 9 * px : 2 * px) - hop;
             g2.setAlpha(1f);
             g2.drawImage(wonders ? wondersIndicator : agroEnemyIndicator, drawX, drawY, drawW, drawH);
             g2.setAlpha(1f);

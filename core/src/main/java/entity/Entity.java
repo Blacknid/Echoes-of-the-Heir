@@ -334,6 +334,7 @@ public class Entity {
     public Projectile projectile;
     public boolean lightSource = false;
     public int lightRadius = 0;
+    public int lightRise = 0;       // so many pixels above the middle of its tile the light is, for tall ones
     // Shadow casting (Stage 2 lighting): objects (trees, crates, statues) opt in so their sprite
     // silhouette casts a dynamic shadow away from nearby lights. Characters cast by default (see
     // castsShadow()); this flag lets solid decorative objects join in without being characters.
@@ -350,6 +351,8 @@ public class Entity {
     public int aggroRange = 160;        // aggro distance in pixels (default ~2.5 tiles)
     /** What one does with it, for the tag over it: "Read". Null: no tag. */
     public String verb;
+    /** Thrown by a bouncy mushroom, and not down yet. */
+    public Flight flight;
     public int interactRange = 0;       // if > 0, player can interact when within this radius (facing the NPC)
     /** Put down by the player: the map it lies on, otherwise null. */
     public String leftOn;
@@ -514,16 +517,16 @@ public class Entity {
 
             if (requiredItemRewardCoins > 0) {
                 gp.player.coin += requiredItemRewardCoins;
-                gp.ui.addMessage("Received " + requiredItemRewardCoins + " coins!", COIN_MSG_COLOR);
+                gp.ui.news.coins(requiredItemRewardCoins);
             }
 
             if (requiredItemRewardItemId != null) {
                 Entity rewardItem = data.ItemFactory.create(gp, requiredItemRewardItemId);
                 if (rewardItem != null) {
                     if (gp.player.canObtainItem(rewardItem)) {
-                        gp.ui.addMessage("Received " + rewardItem.name + "!", Color.WHITE);
+                        gp.ui.news.got(rewardItem, 1);
                     } else {
-                        gp.ui.addMessage("Inventory full. Could not receive " + rewardItem.name + ".", Color.WHITE);
+                        gp.ui.news.no("Your bag is full: no room for the " + rewardItem.name + ".");
                     }
                 }
             }
@@ -532,9 +535,9 @@ public class Entity {
                 data.MemoryJournal.MemoryFragment fragment = gp.memoryJournal.collect(requiredItemRewardFragmentId);
                 if (fragment == null && !gp.memoryJournal.has(requiredItemRewardFragmentId)) {
                     gp.memoryJournal.addById(requiredItemRewardFragmentId);
-                    gp.ui.addMessage("Memory fragment received: " + requiredItemRewardFragmentId, Color.WHITE);
+                    gp.ui.news.memory(requiredItemRewardFragmentId);
                 } else if (fragment != null) {
-                    gp.ui.addMessage("Memory fragment received: " + fragment.name, Color.WHITE);
+                    gp.ui.news.memory(fragment.name);
                 }
             }
 
@@ -649,6 +652,12 @@ public class Entity {
      * whatever visual/sound the dodge itself needs. Default: never dodges.
      */
     public boolean tryDodgeIncomingHit() { return false; }
+    /** How much of a blow it stops: 0 = nothing, 1 = half of it, 2 = all. @param breaks a heavy blow, that no guard withstands */
+    public int shields(boolean front, boolean breaks) { return frontalArmor && front ? 1 : 0; }
+    /** It has stopped a blow completely. */
+    public void hasBlocked() { }
+    /** How much of one that fades out is still there. */
+    protected float fadedTo() { return 0.25f; }
     public boolean use(Entity entity) { return false; }
     public void startDialogue(Entity entity, int setNum) {
         // Server-hosted NPC mid-interaction: its dialogue text lives on the server and hasn't
@@ -757,7 +766,7 @@ public class Entity {
         gp.cChecker.checkEntity(this, gp.iTile);
         boolean contactPlayer = gp.cChecker.checkPlayer(this);
 
-        if (type == TYPE_MONSTER && contactPlayer && hurtsByTouch() && !gp.player.invincible) {
+        if (type == TYPE_MONSTER && contactPlayer && hurtsByTouch() && !gp.player.invincible && !gp.eHandler.secrets.apart(this, gp.player)) {
             int damage = gp.player.soften(attack);
             int knockbackPower = Math.max(1, (attack + 1) / 2);
             gp.player.onHitByEnemy(damage, worldX, worldY, knockbackPower);
@@ -1101,7 +1110,9 @@ public class Entity {
             // Monster HP Bar, never draw once the monster is dying/dead, even if hpBarOn was still
             // set from the killing hit (a lingering bar with residual HP looks like a bug).
             if (type == TYPE_MONSTER && hpBarOn && !dying && alive) {
-                drawHpBar(g2, screenX, screenY - 16);
+                gfx.geom.Rect head = ui.HeadTop.of(this);
+                int px = Math.max(1, (int) Math.round(gp.scale));
+                drawHpBar(g2, screenX + Math.floorDiv(head.x + head.width / 2 - gp.tileSize / 2 - worldX, px) * px, screenY + Math.floorDiv(head.y - worldY, px) * px - 7 * px);
 
                 hpBarCounter++;
                 if (hpBarCounter > 300) {
@@ -1116,7 +1127,7 @@ public class Entity {
                     hpBarCounter = 0;
                 }
                 // Phasing monsters: more transparent during invulnerable phase
-                if (phasing) changeAlpha(g2, 0.25F);
+                if (phasing) changeAlpha(g2, fadedTo());
                 else if (type != TYPE_MONSTER) changeAlpha(g2, 0.4F); // monsters flash instead, see below
             }
             if (dying) {
@@ -1177,6 +1188,9 @@ public class Entity {
         }
     }
 
+    /** Its life can be seen above its head right now. */
+    public boolean showsLife() { return type == TYPE_MONSTER && hpBarOn && !dying && alive; }
+
     private float hpShown = -1f; // runs after the real value, so that you see what a hit took
 
     private void drawHpBar(GdxRenderer g2, int x, int y) {
@@ -1208,6 +1222,17 @@ public class Entity {
             }
         }
         return null;
+    }
+
+    public int tileSize() { return gp.tileSize; }
+
+    /** One quiet picture of it, always the same whatever it is doing: to see how tall it is. */
+    public Sprite standingSprite() {
+        if (currentActivity == null && idleFrames != null && idleFrames.length > 0 && idleFrames[0] != null && idleFrames[0].length > 0) return idleFrames[0][0];
+        Sprite[][] doing = currentActivity == null || activityAnimations == null ? null : activityAnimations.get(currentActivity);
+        if (doing != null) for (Sprite[] side : doing) if (side != null && side.length > 0) return side[0];
+        Sprite s = getWalkFrameImage(DIR_DOWN, 1);
+        return s != null ? s : portraitSprite();
     }
 
     /** The area the picture covers in the world; what the map editor lets you click on. */
@@ -1288,7 +1313,7 @@ public class Entity {
         }
         float size = dying && shrinksAway() ? dyingSize() : 1f;
         if (size <= 0f) return;
-        float alpha = dying && !shrinksAway() ? Math.max(0f, 1f - dyingCounter / (float) Math.max(1, dyingBlinkTicks + dyingFadeTicks)) : phasing && invincible ? 0.3f : 1f;
+        float alpha = dying && !shrinksAway() ? Math.max(0f, 1f - dyingCounter / (float) Math.max(1, dyingBlinkTicks + dyingFadeTicks)) : phasing && invincible ? fadedTo() * 1.2f : 1f;
         if (shadowFeet.width() <= 0f || alpha <= 0f) return;
         int px = Math.max(1, (int) Math.round(gp.scale)), w = (int) (gp.tileSize * poseScale()), h = Math.round(w * shadowAspect);
         int x = worldX - gp.getCamWorldX() + gp.player.screenX, y = worldY - gp.getCamWorldY() + gp.player.screenY;
@@ -1304,6 +1329,17 @@ public class Entity {
             (person ? Math.max(17f, Math.min(24f, shadowFeet.width() * w / px + 7)) : Math.max(8f, shadowFeet.width() * w / px + 1)) * size, -poseY() / (float) px, px, alpha);
     }
     private GroundShadow.Feet shadowFeet;
+
+    /** Where it stands in the world: at its feet, not at its body. */
+    public gfx.geom.Rect ground() {
+        int ts = gp.tileSize, tall = ts * 18 / 64, w = (int) (ts * poseScale()), wide = Math.max(ts / 4, solidArea.width), x = getCenterX(), foot = worldY + ts;
+        if (shadowFeet != null && shadowFeet.width() > 0f) {
+            x = worldX - (w - ts) / 2 + Math.round(shadowFeet.middle() * w);
+            foot = worldY + ts - Math.round((1f - shadowFeet.ground()) * w * shadowAspect);
+            wide = Math.max(ts / 4, Math.min(wide, Math.round(shadowFeet.width() * w) + ts / 8));
+        }
+        return new gfx.geom.Rect(x - wide / 2, foot - tall, wide, tall);
+    }
 
     /** The files of its pictures have changed while it is there. */
     public void refreshLook() {}
@@ -1399,7 +1435,7 @@ public class Entity {
     }
     
     public void dyingAnimation(GdxRenderer g2) {
-        boolean steps = gp.ticks() != dyingTick; // drawn more often than that
+        boolean steps = gp.ticks() != dyingTick && (!slowEnd || gp.timeMoves()); // drawn more often than that
         dyingTick = gp.ticks();
         if (steps) dyingCounter++;
 
@@ -1451,9 +1487,12 @@ public class Entity {
      * @return true if a knockback was active and handled this frame (caller should skip its normal
      *         movement/update logic for the frame, same as the old inline block did).
      */
+    /** Blows do not move it, for now. */
+    protected boolean standsFirm() { return holdsGround; }
+
     protected boolean tickKnockback() {
         if (!knockBack) return false;
-        if (holdsGround) {
+        if (standsFirm()) {
             knockBack = false;
             knockBackVectorX = 0;
             knockBackVectorY = 0;
@@ -1488,6 +1527,10 @@ public class Entity {
 
         int nextX = worldX + stepX;
         int nextY = worldY + stepY;
+        if (type == TYPE_MONSTER && gp.eHandler.secrets.falls(this, nextX - worldX, nextY - worldY)) {
+            knockBack = false;
+            return true;
+        }
         gp.cChecker.checkTileNext(this, nextX, nextY);
         // checkTileNext only guards against static map/tile geometry, also block sliding into any
         // solid object/interactive tile/NPC/monster, so a knockback never shoves an entity through
@@ -1546,7 +1589,23 @@ public class Entity {
         deathRewardsQueued = true;
         if (type == TYPE_MONSTER && gp.questManager != null) gp.questManager.killed(this);
         if (type == TYPE_MONSTER && gp.games != null) gp.games.wishes.killed(this);
+        slowEnd = type == TYPE_MONSTER && monsterId != null && data.MonsterFactory.isBoss(monsterId) && gp.player.sessionPlayerId() < 0; // not while others play along
+        if (slowEnd) {
+            gp.triggerHitstop(LAST_STOP);
+            gp.slowWorld(LAST_SLOW);
+        }
     }
+
+    /** White for a moment, for those that draw themselves. */
+    protected void flashOfLastBlow(GdxRenderer g2, Sprite picture, int x, int y, int size) {
+        if (hitFlashCounter <= 0 || picture == null) return;
+        g2.drawImageFlash(picture, x, y, size, size, Math.min(1f, hitFlashCounter / 6f));
+        if (gp.timeMoves()) hitFlashCounter--;
+    }
+
+    /** The last blow on a boss: everything stands still, and then goes on slowly for a moment. */
+    private static final int LAST_STOP = 16, LAST_SLOW = 66;
+    private boolean slowEnd;
 
     private static final double GOLD_CHANCE = 0.6;
 
@@ -1556,6 +1615,12 @@ public class Entity {
         return Math.random() < GOLD_CHANCE ? (int) (worth / GOLD_CHANCE + Math.random()) : 0;
     }
 
+    /** It died where nobody sees it: what it had is there at once. */
+    void isGone() {
+        grantQueuedDeathRewards();
+        alive = dying = false;
+    }
+
     private void grantQueuedDeathRewards() {
         if (!deathRewardsQueued) return;
 
@@ -1563,7 +1628,7 @@ public class Entity {
 
         if (type == TYPE_MONSTER) {
             if (name != null) {
-                gp.ui.addMessage("Killed the " + name + "!", Color.WHITE);
+                gp.ui.news.aside((name.startsWith("The ") ? "" : "The ") + name + " is beaten");
             }
             // In multiplayer, XP, coins and the level-up are the server's to grant: it credits
             // them on the authoritative kill and pushes back player_stats (with leveledUp when a

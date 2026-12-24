@@ -70,11 +70,8 @@ public class UI {
     private static final PanelTheme THEME_PAUSE     = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     private static final PanelTheme THEME_SHOP      = PanelTheme.of("#422D26", "#744632", "#B07648", "#FFD46C");
     public boolean messageOn = false;
-    ArrayList<String> message = new ArrayList<>();
-    ArrayList<Integer> messageCounter = new ArrayList<>();
-    ArrayList<Color> messageColor = new ArrayList<>();
-    ArrayList<Sprite> messageIcon = new ArrayList<>();
-    ArrayList<Integer> messageDuration = new ArrayList<>();
+    /** What there is to tell: things one gets, news, and what does not work. */
+    public final News news;
     public boolean gameFinished = false;
     public String currentDialogue = "";
     public int commandNum = 0;
@@ -668,10 +665,12 @@ public class UI {
     public UI(GamePanel gp) {
         this.gp = gp;
         hud = new PixelHud(gp);
+        news = new News(gp);
         npcHints = new NpcHints(gp);
         character = new PixelCharacter(gp);
         dialogueBox = new PixelDialogue(gp);
         journalScreen = new PixelJournal(gp);
+        questScreen = new PixelQuests(gp);
         title = new PixelTitle(gp);
         loading = new LoadingScreen(gp);
         signs = new ExitSigns(gp);
@@ -753,11 +752,7 @@ public class UI {
     }
 
     public void addMessage(String text, Color color, Sprite icon, int duration) {
-        message.add(text);
-        messageColor.add(color);
-        messageCounter.add(0);
-        messageIcon.add(icon);
-        messageDuration.add(Math.max(50, duration));
+        news.say(text, color, icon, duration);
     }
     public void draw(GdxRenderer g2) {
         if (loading.covers() && loading.leaving() == 0f) return; // it is drawn over everything anyway
@@ -779,7 +774,7 @@ public class UI {
 
         if(gp.gameState == GamePanel.playState) {
             drawPlayerLife();
-            drawMessage();
+            news.draw(g2);
             drawLevelUpBanner();
             gp.games.fishing.drawHint(g2);
             gp.games.drawRange(g2);
@@ -811,7 +806,7 @@ public class UI {
         }
         if (gp.gameState == GamePanel.transitionState) {
             drawPlayerLife();
-            drawMessage();
+            news.draw(g2);
         }
 
         if (gp.gameState == GamePanel.levelUpState) {
@@ -833,6 +828,8 @@ public class UI {
             journalScreen.draw(g2);
         }
 
+        if (gp.gameState == GamePanel.questState) questScreen.draw(g2);
+
         if ( gp.gameState == GamePanel.shopState ) {
             drawShopScreen();
         }
@@ -841,7 +838,7 @@ public class UI {
 
         gp.passage.draw(g2);
 
-        if (actTitleTimer > 0) {
+        if (actTitleTimer > 0 && (gp.gameState == GamePanel.playState || gp.gameState == GamePanel.cutsceneState || gp.gameState == GamePanel.dialogueState)) {
             drawActTitle();
         }
 
@@ -936,6 +933,7 @@ public class UI {
     public void updateAnimations() {
         animTick++;
         signs.update();
+        news.tick();
         loading.update();
         if (gp.gameState == GamePanel.titleState) title.tick(this);
         if (usernameNagTimer > 0) usernameNagTimer--;
@@ -1055,28 +1053,6 @@ public class UI {
         return max <= 0 || cooldown <= 0 ? 1f : Math.max(0f, 1f - (float) cooldown / max);
     }
 
-    public void drawMessage() {
-        int top = 0;
-        for (int i = 0; i < message.size(); i++) {
-            int count = messageCounter.get(i) + 1;
-            messageCounter.set(i, count);
-            int duration = messageDuration.get(i), leaving = count - (duration - 40);
-
-            // Slide in over 12 frames, slide back out over the last 40.
-            float t = count < 12 ? 1f - count / 12f : leaving > 0 ? Math.min(1f, leaving / 40f) : 0f;
-            top += hud.message(g2, message.get(i), messageColor.get(i), messageIcon.get(i), top, t * t);
-
-            if (count > duration) {
-                message.remove(i);
-                messageCounter.remove(i);
-                messageColor.remove(i);
-                messageIcon.remove(i);
-                messageDuration.remove(i);
-                i--;
-            }
-        }
-    }
-
     /** Nothing of a talk, a shop, a menu or a title may stay open: the game goes on from another moment. */
     public void closeAll() {
         npc = null;
@@ -1089,15 +1065,14 @@ public class UI {
 
     /** Clear all pending HUD notification messages (e.g. on New Game start). */
     public void clearMessages() {
-        message.clear();
-        messageCounter.clear();
-        messageColor.clear();
-        messageIcon.clear();
-        messageDuration.clear();
+        news.clear();
     }
 
     /** The health of a boss, at the top of the screen. marks are the parts of it at which something changes. */
-    public void drawBossBar(GdxRenderer g2, String name, String says, float life, float trail, Color c, float... marks) { hud.boss(g2, name, says, life, trail, c, marks); }
+    public void drawBossBar(GdxRenderer g2, String name, String says, float life, float trail, Color c, float... marks) {
+        hud.boss(g2, name, says, life, trail, c, marks);
+        news.bossBar(says == null ? 31 : 44);
+    }
 
     /** Names, quest marks and greetings over people. */
     public void drawNpcHints(GdxRenderer g2) {
@@ -1770,12 +1745,36 @@ public class UI {
     /** Index of the answer under the mouse, or -1. */
     public int dialogueAnswerAt(int px, int py) { return dialogueBox.answerAt(px, py); }
 
-    public int journalSelectedIndex = 0;
     private final PixelJournal journalScreen;
+    private final PixelQuests questScreen;
 
-    /** The memory under the mouse, or -1. */
-    public int journalRowAt(int px, int py) { return journalScreen.at(px, py); }
-    public int journalSize() { return journalScreen.size(); }
+    // The journal and the quests are worked in the same way: a list on the left, what was chosen on the right.
+    private PixelList bookList() { return gp.gameState == GamePanel.journalState ? journalScreen.list : gp.gameState == GamePanel.questState ? questScreen.list : null; }
+    private int bookPixel()      { return gp.gameState == GamePanel.questState ? questScreen.px.p : journalScreen.px.p; }
+
+    public void bookOpened() { if (bookList() != null) bookList().opened(); }
+
+    /** With the keys. */
+    public void bookMove(int by) { if (bookList() != null && bookList().move(by)) gp.playSE(audio.SFX.MENU_CURSOR); }
+
+    public void bookConfirm() {
+        if (gp.gameState == GamePanel.questState) questScreen.showChosen();
+    }
+
+    public void bookWheel(int by) { if (bookList() != null) bookList().wheel(by); }
+    public void bookDrag(int x, int y) { if (bookList() != null) bookList().drag(Math.floorDiv(y, bookPixel())); }
+    public void bookLetGo() { journalScreen.list.letGo(); questScreen.list.letGo(); }
+
+    /** A click chooses. A click on the chosen quest is like {@link #bookConfirm}. */
+    public void bookClick(int x, int y) {
+        PixelList list = bookList();
+        if (list == null) return;
+        int at = list.at(Math.floorDiv(x, bookPixel()), Math.floorDiv(y, bookPixel()));
+        if (at == PixelList.BAR) list.grab(Math.floorDiv(y, bookPixel()));
+        else if (at >= 0 && list.choose(at)) gp.playSE(audio.SFX.MENU_CURSOR);
+        else if (at >= 0) bookConfirm();
+        else if (gp.gameState == GamePanel.questState && questScreen.px.covers(x, y)) questScreen.px.click(x, y);
+    }
 
     /**
  * The Game Over menu (Retry / Quit). Actions live here, the single source of truth, so

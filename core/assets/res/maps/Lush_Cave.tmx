@@ -1,0 +1,4837 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="50" height="40" tilewidth="32" tileheight="32" infinite="0" nextlayerid="17" nextobjectid="9171">
+ <properties>
+  <property name="actTitle" value="Lush Cave"/>
+  <property name="ambience" value="lush"/>
+  <property name="ambientLight" type="float" value="0.35"/>
+  <property name="drips" type="bool" value="true"/>
+  <property name="footsteps" value="dirt"/>
+  <property name="lightBeams" value="lush"/>
+  <property name="mapName" value="Lush Cave"/>
+  <property name="nightColor" value="#0e2a26"/>
+  <property name="particles" value="pollen, petals"/>
+  <property name="weather" value="CLEAR"/>
+  <property name="weatherCycle" type="bool" value="false"/>
+ </properties>
+ <tileset firstgid="1" name="Lush_ground" tilewidth="32" tileheight="32" tilecount="742" columns="53">
+  <image source="../tiles/LUSH CAVE/Ground.png" width="1696" height="448"/>
+  <tile id="33">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="34">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="80">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="81">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="86">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="87">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="114">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="115">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="131">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="236">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="237">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="238">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="273">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="274">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <wangsets>
+   <wangset name="Path" type="mixed" tile="-1">
+    <wangcolor name="Clay" color="#ffe734" tile="-1" probability="1"/>
+    <wangcolor name="Moss" color="#00ff00" tile="-1" probability="1"/>
+    <wangcolor name="Clay on moss" color="#0000ff" tile="-1" probability="1"/>
+    <wangtile tileid="1" wangid="1,1,0,0,0,1,1,1"/>
+    <wangtile tileid="2" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="3" wangid="1,1,1,1,0,0,0,1"/>
+    <wangtile tileid="4" wangid="0,0,0,1,0,0,0,0"/>
+    <wangtile tileid="5" wangid="0,0,0,0,0,1,0,0"/>
+    <wangtile tileid="54" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="56" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="57" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="58" wangid="0,0,0,0,0,0,0,1"/>
+    <wangtile tileid="59" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="92" wangid="3,3,3,3,3,3,3,3"/>
+    <wangtile tileid="107" wangid="0,0,0,1,1,1,1,1"/>
+    <wangtile tileid="108" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="109" wangid="0,1,1,1,1,1,0,0"/>
+    <wangtile tileid="160" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="161" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="163" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="164" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="213" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="214" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="216" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="217" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="372" wangid="0,0,0,2,0,0,0,0"/>
+    <wangtile tileid="373" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="374" wangid="0,0,0,0,0,2,0,0"/>
+    <wangtile tileid="375" wangid="2,2,0,0,0,2,2,2"/>
+    <wangtile tileid="376" wangid="2,2,2,2,0,0,0,2"/>
+    <wangtile tileid="379" wangid="0,0,0,3,0,0,0,0"/>
+    <wangtile tileid="380" wangid="0,0,0,3,3,3,0,0"/>
+    <wangtile tileid="381" wangid="0,0,0,0,0,3,0,0"/>
+    <wangtile tileid="382" wangid="3,3,0,0,0,3,3,3"/>
+    <wangtile tileid="383" wangid="3,3,3,3,0,0,0,3"/>
+    <wangtile tileid="425" wangid="0,2,2,2,0,0,0,0"/>
+    <wangtile tileid="426" wangid="2,2,2,2,2,2,2,2"/>
+    <wangtile tileid="427" wangid="0,0,0,0,0,2,2,2"/>
+    <wangtile tileid="428" wangid="0,0,0,2,2,2,2,2"/>
+    <wangtile tileid="429" wangid="0,2,2,2,2,2,0,0"/>
+    <wangtile tileid="430" wangid="0,2,2,2,0,0,0,0"/>
+    <wangtile tileid="432" wangid="0,3,3,3,0,0,0,0"/>
+    <wangtile tileid="433" wangid="1,1,1,1,1,1,1,1"/>
+    <wangtile tileid="434" wangid="0,0,0,0,0,3,3,3"/>
+    <wangtile tileid="435" wangid="0,0,0,3,3,3,3,3"/>
+    <wangtile tileid="436" wangid="0,3,3,3,3,3,0,0"/>
+    <wangtile tileid="437" wangid="0,3,3,3,0,0,0,0"/>
+    <wangtile tileid="478" wangid="0,2,0,0,0,0,0,0"/>
+    <wangtile tileid="479" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="480" wangid="0,0,0,0,0,0,0,2"/>
+    <wangtile tileid="485" wangid="0,3,0,0,0,0,0,0"/>
+    <wangtile tileid="486" wangid="3,3,0,0,0,0,0,3"/>
+    <wangtile tileid="487" wangid="0,0,0,0,0,0,0,3"/>
+    <wangtile tileid="531" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="532" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="534" wangid="0,2,0,0,0,2,0,0"/>
+    <wangtile tileid="535" wangid="0,0,0,2,0,0,0,2"/>
+    <wangtile tileid="538" wangid="0,0,0,3,3,3,0,0"/>
+    <wangtile tileid="539" wangid="0,0,0,3,3,3,0,0"/>
+    <wangtile tileid="541" wangid="0,3,0,0,0,3,0,0"/>
+    <wangtile tileid="542" wangid="0,0,0,3,0,0,0,3"/>
+    <wangtile tileid="584" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="585" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="587" wangid="0,0,0,2,0,0,0,2"/>
+    <wangtile tileid="588" wangid="0,2,0,0,0,2,0,0"/>
+    <wangtile tileid="591" wangid="3,3,0,0,0,0,0,3"/>
+    <wangtile tileid="592" wangid="3,3,0,0,0,0,0,3"/>
+    <wangtile tileid="594" wangid="0,0,0,3,0,0,0,3"/>
+    <wangtile tileid="595" wangid="0,3,0,0,0,3,0,0"/>
+   </wangset>
+   <wangset name="Shadow" type="mixed" tile="-1">
+    <wangcolor name="Clay" color="#aa5500" tile="-1" probability="1"/>
+    <wangcolor name="Moss" color="#00ff00" tile="-1" probability="1"/>
+    <wangtile tileid="410" wangid="0,0,0,2,0,0,0,0"/>
+    <wangtile tileid="411" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="412" wangid="0,0,0,0,0,2,0,0"/>
+    <wangtile tileid="413" wangid="2,2,0,0,0,2,2,2"/>
+    <wangtile tileid="414" wangid="2,2,2,2,0,0,0,2"/>
+    <wangtile tileid="417" wangid="0,0,0,1,0,0,0,0"/>
+    <wangtile tileid="418" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="419" wangid="0,0,0,0,0,1,0,0"/>
+    <wangtile tileid="420" wangid="1,1,0,0,0,1,1,1"/>
+    <wangtile tileid="421" wangid="1,1,1,1,0,0,0,1"/>
+    <wangtile tileid="462" wangid="0,2,2,2,0,0,0,0"/>
+    <wangtile tileid="463" wangid="0,2,2,2,0,0,0,0"/>
+    <wangtile tileid="464" wangid="2,2,2,2,2,2,2,2"/>
+    <wangtile tileid="465" wangid="0,0,0,0,0,2,2,2"/>
+    <wangtile tileid="466" wangid="0,0,0,2,2,2,2,2"/>
+    <wangtile tileid="467" wangid="0,2,2,2,2,2,0,0"/>
+    <wangtile tileid="469" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="470" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="471" wangid="1,1,1,1,1,1,1,1"/>
+    <wangtile tileid="472" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="473" wangid="0,0,0,1,1,1,1,1"/>
+    <wangtile tileid="474" wangid="0,1,1,1,1,1,0,0"/>
+    <wangtile tileid="516" wangid="0,2,0,0,0,0,0,0"/>
+    <wangtile tileid="517" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="518" wangid="0,0,0,0,0,0,0,2"/>
+    <wangtile tileid="523" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="524" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="525" wangid="0,0,0,0,0,0,0,1"/>
+    <wangtile tileid="569" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="570" wangid="0,0,0,2,2,2,0,0"/>
+    <wangtile tileid="572" wangid="0,2,0,0,0,2,0,0"/>
+    <wangtile tileid="573" wangid="0,0,0,2,0,0,0,2"/>
+    <wangtile tileid="576" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="577" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="579" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="580" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="622" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="623" wangid="2,2,0,0,0,0,0,2"/>
+    <wangtile tileid="625" wangid="0,0,0,2,0,0,0,2"/>
+    <wangtile tileid="626" wangid="0,2,0,0,0,2,0,0"/>
+    <wangtile tileid="629" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="630" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="632" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="633" wangid="0,1,0,0,0,1,0,0"/>
+   </wangset>
+   <wangset name="Walls" type="mixed" tile="-1">
+    <wangcolor name="Moss" color="#ff0000" tile="-1" probability="1"/>
+    <wangtile tileid="24" wangid="0,0,0,1,0,0,0,0"/>
+    <wangtile tileid="25" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="26" wangid="0,0,0,0,0,1,0,0"/>
+    <wangtile tileid="78" wangid="1,1,1,1,1,1,1,1"/>
+    <wangtile tileid="186" wangid="0,0,1,1,1,0,0,0"/>
+    <wangtile tileid="187" wangid="0,0,0,0,1,1,1,0"/>
+    <wangtile tileid="398" wangid="1,1,1,0,0,0,0,0"/>
+    <wangtile tileid="399" wangid="1,0,0,0,0,0,1,1"/>
+    <wangtile tileid="451" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="452" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="453" wangid="1,1,1,0,0,0,0,0"/>
+    <wangtile tileid="454" wangid="1,0,0,0,0,0,1,1"/>
+    <wangtile tileid="504" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="505" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="506" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="507" wangid="0,0,0,0,0,0,0,1"/>
+    <wangtile tileid="557" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="558" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="559" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="663" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="664" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="665" wangid="0,0,0,0,0,0,0,1"/>
+   </wangset>
+  </wangsets>
+ </tileset>
+ <tileset firstgid="743" name="Lush_coasts" tilewidth="32" tileheight="32" tilecount="1716" columns="39">
+  <image source="../tiles/LUSH CAVE/Water_coasts.png" width="1248" height="1408"/>
+  <tile id="41">
+   <animation>
+    <frame tileid="41" duration="120"/>
+    <frame tileid="353" duration="120"/>
+    <frame tileid="626" duration="120"/>
+    <frame tileid="938" duration="120"/>
+    <frame tileid="1211" duration="120"/>
+    <frame tileid="1484" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="42">
+   <animation>
+    <frame tileid="42" duration="120"/>
+    <frame tileid="354" duration="120"/>
+    <frame tileid="627" duration="120"/>
+    <frame tileid="939" duration="120"/>
+    <frame tileid="1212" duration="120"/>
+    <frame tileid="1485" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="43">
+   <animation>
+    <frame tileid="43" duration="120"/>
+    <frame tileid="355" duration="120"/>
+    <frame tileid="628" duration="120"/>
+    <frame tileid="940" duration="120"/>
+    <frame tileid="1213" duration="120"/>
+    <frame tileid="1486" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="44">
+   <animation>
+    <frame tileid="44" duration="120"/>
+    <frame tileid="356" duration="120"/>
+    <frame tileid="629" duration="120"/>
+    <frame tileid="941" duration="120"/>
+    <frame tileid="1214" duration="120"/>
+    <frame tileid="1487" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="45">
+   <animation>
+    <frame tileid="45" duration="120"/>
+    <frame tileid="357" duration="120"/>
+    <frame tileid="630" duration="120"/>
+    <frame tileid="942" duration="120"/>
+    <frame tileid="1215" duration="120"/>
+    <frame tileid="1488" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="46">
+   <animation>
+    <frame tileid="46" duration="120"/>
+    <frame tileid="358" duration="120"/>
+    <frame tileid="631" duration="120"/>
+    <frame tileid="943" duration="120"/>
+    <frame tileid="1216" duration="120"/>
+    <frame tileid="1489" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="47">
+   <animation>
+    <frame tileid="47" duration="120"/>
+    <frame tileid="359" duration="120"/>
+    <frame tileid="632" duration="120"/>
+    <frame tileid="944" duration="120"/>
+    <frame tileid="1217" duration="120"/>
+    <frame tileid="1490" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="79">
+   <animation>
+    <frame tileid="79" duration="120"/>
+    <frame tileid="391" duration="120"/>
+    <frame tileid="664" duration="120"/>
+    <frame tileid="976" duration="120"/>
+    <frame tileid="1249" duration="120"/>
+    <frame tileid="1522" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="80">
+   <animation>
+    <frame tileid="1250" duration="120"/>
+    <frame tileid="1523" duration="120"/>
+    <frame tileid="977" duration="120"/>
+    <frame tileid="665" duration="120"/>
+    <frame tileid="392" duration="120"/>
+    <frame tileid="80" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="82">
+   <animation>
+    <frame tileid="82" duration="120"/>
+    <frame tileid="394" duration="120"/>
+    <frame tileid="667" duration="120"/>
+    <frame tileid="979" duration="120"/>
+    <frame tileid="1252" duration="120"/>
+    <frame tileid="1525" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="83">
+   <animation>
+    <frame tileid="83" duration="120"/>
+    <frame tileid="395" duration="120"/>
+    <frame tileid="668" duration="120"/>
+    <frame tileid="980" duration="120"/>
+    <frame tileid="1253" duration="120"/>
+    <frame tileid="1526" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="84">
+   <animation>
+    <frame tileid="84" duration="120"/>
+    <frame tileid="396" duration="120"/>
+    <frame tileid="669" duration="120"/>
+    <frame tileid="981" duration="120"/>
+    <frame tileid="1254" duration="120"/>
+    <frame tileid="1527" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="85">
+   <animation>
+    <frame tileid="85" duration="120"/>
+    <frame tileid="397" duration="120"/>
+    <frame tileid="670" duration="120"/>
+    <frame tileid="982" duration="120"/>
+    <frame tileid="1255" duration="120"/>
+    <frame tileid="1528" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="86">
+   <animation>
+    <frame tileid="86" duration="120"/>
+    <frame tileid="398" duration="120"/>
+    <frame tileid="671" duration="120"/>
+    <frame tileid="983" duration="120"/>
+    <frame tileid="1256" duration="120"/>
+    <frame tileid="1529" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="119">
+   <animation>
+    <frame tileid="119" duration="120"/>
+    <frame tileid="431" duration="120"/>
+    <frame tileid="704" duration="120"/>
+    <frame tileid="1016" duration="120"/>
+    <frame tileid="1289" duration="120"/>
+    <frame tileid="1562" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="120">
+   <animation>
+    <frame tileid="120" duration="120"/>
+    <frame tileid="432" duration="120"/>
+    <frame tileid="705" duration="120"/>
+    <frame tileid="1017" duration="120"/>
+    <frame tileid="1290" duration="120"/>
+    <frame tileid="1563" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="121">
+   <animation>
+    <frame tileid="121" duration="120"/>
+    <frame tileid="433" duration="120"/>
+    <frame tileid="706" duration="120"/>
+    <frame tileid="1018" duration="120"/>
+    <frame tileid="1291" duration="120"/>
+    <frame tileid="1564" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="124">
+   <animation>
+    <frame tileid="124" duration="120"/>
+    <frame tileid="436" duration="120"/>
+    <frame tileid="709" duration="120"/>
+    <frame tileid="1021" duration="120"/>
+    <frame tileid="1294" duration="120"/>
+    <frame tileid="1567" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="125">
+   <animation>
+    <frame tileid="125" duration="120"/>
+    <frame tileid="437" duration="120"/>
+    <frame tileid="710" duration="120"/>
+    <frame tileid="1022" duration="120"/>
+    <frame tileid="1295" duration="120"/>
+    <frame tileid="1568" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="158">
+   <animation>
+    <frame tileid="158" duration="120"/>
+    <frame tileid="470" duration="120"/>
+    <frame tileid="743" duration="120"/>
+    <frame tileid="1328" duration="120"/>
+    <frame tileid="1601" duration="120"/>
+    <frame tileid="1055" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="159">
+   <animation>
+    <frame tileid="159" duration="120"/>
+    <frame tileid="471" duration="120"/>
+    <frame tileid="744" duration="120"/>
+    <frame tileid="1056" duration="120"/>
+    <frame tileid="1329" duration="120"/>
+    <frame tileid="1602" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="161">
+   <animation>
+    <frame tileid="161" duration="120"/>
+    <frame tileid="473" duration="120"/>
+    <frame tileid="746" duration="120"/>
+    <frame tileid="1058" duration="120"/>
+    <frame tileid="1331" duration="120"/>
+    <frame tileid="1604" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="162">
+   <animation>
+    <frame tileid="162" duration="120"/>
+    <frame tileid="474" duration="120"/>
+    <frame tileid="747" duration="120"/>
+    <frame tileid="1059" duration="120"/>
+    <frame tileid="1332" duration="120"/>
+    <frame tileid="1605" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="197">
+   <animation>
+    <frame tileid="197" duration="120"/>
+    <frame tileid="509" duration="120"/>
+    <frame tileid="782" duration="120"/>
+    <frame tileid="1094" duration="120"/>
+    <frame tileid="1367" duration="120"/>
+    <frame tileid="1640" duration="120"/>
+   </animation>
+  </tile>
+  <tile id="198">
+   <animation>
+    <frame tileid="198" duration="120"/>
+    <frame tileid="510" duration="120"/>
+    <frame tileid="783" duration="120"/>
+    <frame tileid="1095" duration="120"/>
+    <frame tileid="1368" duration="120"/>
+    <frame tileid="1641" duration="120"/>
+   </animation>
+  </tile>
+  <wangsets>
+   <wangset name="Water" type="mixed" tile="-1">
+    <wangcolor name="Water" color="#55aaff" tile="-1" probability="1"/>
+    <wangtile tileid="41" wangid="1,1,0,0,0,1,1,1"/>
+    <wangtile tileid="42" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="43" wangid="1,1,1,1,0,0,0,1"/>
+    <wangtile tileid="44" wangid="0,0,0,1,0,0,0,0"/>
+    <wangtile tileid="45" wangid="0,0,0,0,0,1,0,0"/>
+    <wangtile tileid="46" wangid="0,0,0,1,0,0,0,0"/>
+    <wangtile tileid="47" wangid="0,0,0,0,0,1,0,0"/>
+    <wangtile tileid="49" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="50" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="79" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="80" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="82" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="83" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="84" wangid="0,0,0,0,0,0,0,1"/>
+    <wangtile tileid="85" wangid="0,1,1,1,0,0,0,0"/>
+    <wangtile tileid="86" wangid="0,0,0,0,0,1,1,1"/>
+    <wangtile tileid="119" wangid="0,0,0,1,1,1,1,1"/>
+    <wangtile tileid="120" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="121" wangid="0,1,1,1,1,1,0,0"/>
+    <wangtile tileid="124" wangid="0,1,0,0,0,0,0,0"/>
+    <wangtile tileid="125" wangid="0,0,0,0,0,0,0,1"/>
+    <wangtile tileid="127" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="128" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="158" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="159" wangid="1,1,0,0,0,0,0,1"/>
+    <wangtile tileid="161" wangid="0,0,0,1,0,0,0,1"/>
+    <wangtile tileid="162" wangid="0,1,0,0,0,1,0,0"/>
+    <wangtile tileid="197" wangid="0,0,0,1,1,1,0,0"/>
+    <wangtile tileid="198" wangid="0,0,0,1,1,1,0,0"/>
+   </wangset>
+  </wangsets>
+ </tileset>
+ <tileset firstgid="2459" name="Lush_water" tilewidth="32" tileheight="32" tilecount="1443" columns="37">
+  <image source="../tiles/LUSH CAVE/Water.png" width="1184" height="1248"/>
+ </tileset>
+ <tileset firstgid="3902" name="Lush_details" tilewidth="32" tileheight="32" tilecount="204" columns="12">
+  <properties>
+   <property name="depthSort" type="bool" value="true"/>
+  </properties>
+  <image source="../tiles/LUSH CAVE/Details.png" width="384" height="544"/>
+  <tile id="34">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="35">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="46">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="47">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="48">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="49">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="50">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="51">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="52">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="53">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="54">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="55">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="56">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="57">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="58">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="59">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="60">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="61">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="62">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="63">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="64">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="65">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="66">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="67">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="68">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="69">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="70">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="71">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="72">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="73">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="74">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="75">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="76">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="77">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="78">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="79">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="80">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="81">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="82">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="84">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="85">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="86">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="87">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="88">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="89">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="90">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="91">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="92">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="93">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="96">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="97">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="98">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="99">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="100">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="101">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="102">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="103">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="104">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="108">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="109">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="110">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="111">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="112">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="113">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="114">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="115">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="116">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="121">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="122">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="123">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="124">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="125">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="126">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+ <tile id="168">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="169">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="170">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="171">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="172">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="173">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="174">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="175">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="176">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="177">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="178">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="179">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="180">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="181">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="182">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="183">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="184">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="185">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="186">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="187">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="188">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="189">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="190">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="191">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="192">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="193">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="194">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="195">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="196">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="197">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="198">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="199">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="200">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="201">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="202">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="203">
+   <properties>
+    <property name="background" type="bool" value="true"/>
+   </properties>
+  </tile>
+  </tileset>
+ <tileset firstgid="4106" name="Objects" tilewidth="32" tileheight="32" tilecount="1476" columns="36">
+  <image source="../tiles/SHATTERED LAKE/Objects.png" width="1152" height="1312"/>
+  <tile id="16">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="17">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="18">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="44">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="45">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="46">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="47">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="48">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="49">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="50">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="51">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="57">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="58">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="59">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="60">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="61">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="62">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="63">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="64">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="65">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="66">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="67">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="68">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="69">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="74">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="75">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="76">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="77">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="78">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="79">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="88">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="89">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="90">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="91">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="92">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="102">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="103">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="104">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="105">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="110">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="111">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="112">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="113">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="114">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="115">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="116">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="117">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="118">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="119">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="120">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="121">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="122">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="123">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="129">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="130">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="131">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="132">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="133">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="134">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="135">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="136">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="137">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="138">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="139">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="140">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="141">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="145">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="146">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="147">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="148">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="149">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="150">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="151">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="152">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="153">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="154">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="155">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="156">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="159">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="160">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="161">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="162">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="163">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="187">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="188">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="189">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="190">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="192">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="193">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="194">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="201">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="202">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="203">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="204">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="206">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="207">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="210">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="211">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="212">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="213">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="216">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="217">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="218">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="219">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="220">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="221">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="222">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="223">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="224">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="225">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="226">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="227">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="231">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="232">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="233">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="234">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="235">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="236">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="237">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="238">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="239">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="252">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="253">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="254">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="255">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="256">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="257">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="258">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="264">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="265">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="266">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="276">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="277">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="278">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="279">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="280">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="281">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="282">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="283">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="284">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="288">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="289">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="290">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="291">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="292">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="293">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="294">
+   <properties>
+    <property name="sortYOffset" type="int" value="-128"/>
+   </properties>
+  </tile>
+  <tile id="295">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="296">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="297">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="298">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="299">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="300">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="301">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="302">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="303">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="304">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="306">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="307">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="308">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="309">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="310">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="311">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="312">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="313">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="324">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="325">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="326">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="327">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="328">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="329">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="330">
+   <properties>
+    <property name="sortYOffset" type="int" value="-160"/>
+   </properties>
+  </tile>
+  <tile id="331">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="332">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="333">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="334">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="335">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="340">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="341">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="342">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="343">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="344">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="360">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="361">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="362">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="363">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="364">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="365">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="366">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="367">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="381">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="382">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="383">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="384">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="385">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="396">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="397">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="398">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="399">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="400">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="401">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="402">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="403">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="412">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="413">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="414">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="415">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="417">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="418">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="419">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="420">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="421">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="432">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="433">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="434">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="435">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="436">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="437">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="438">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="439">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="448">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="449">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="450">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="451">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="452">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="453">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="454">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="455">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="456">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="457">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="469">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="470">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="471">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="472">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="473">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="474">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="475">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="484">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="485">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="486">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="487">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="488">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="489">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="490">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="491">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="492">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="493">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="520">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="521">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="522">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="523">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="524">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="525">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="526">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="527">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="528">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="529">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="537">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="538">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="541">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="542">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="543">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="544">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="545">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="546">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="577">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="578">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="579">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="580">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="581">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="582">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="594">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="595">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="596">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="598">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="599">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="600">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="609">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="610">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="613">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="614">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="615">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="616">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="617">
+   <properties>
+    <property name="sortYOffset" type="int" value="160"/>
+   </properties>
+  </tile>
+  <tile id="627">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="628">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="629">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="630">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="632">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="633">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="634">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="635">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="636">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="637">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="640">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="641">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="642">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="643">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="644">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="645">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="646">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="649">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="650">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="651">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="652">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="653">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="658">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="659">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="660">
+   <properties>
+    <property name="sortYOffset" type="int" value="128"/>
+   </properties>
+  </tile>
+  <tile id="663">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="664">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="665">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="666">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="667">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="668">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="669">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="670">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="671">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="672">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="673">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="674">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="675">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="676">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="677">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="678">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="679">
+   <properties>
+    <property name="foreground" type="bool" value="true"/>
+   </properties>
+  </tile>
+  <tile id="680">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="681">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="682">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="685">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="686">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="687">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="688">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="689">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="694">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="695">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="696">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="699">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="700">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="701">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="702">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="703">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="704">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="705">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="706">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="712">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="713">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="714">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="715">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="721">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="722">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="723">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="724">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="725">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="730">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="731">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="732">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="733">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="734">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="743">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="744">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="745">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="748">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="749">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="750">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="751">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="752">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="753">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="754">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="771">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="772">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="773">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="776">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="777">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="778">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="787">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="788">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="793">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="794">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="795">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="796">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="797">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="802">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="803">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="804">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="805">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="806">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="807">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="808">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="809">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="814">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="815">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="816">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="820">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="821">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="822">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="829">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="830">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="831">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="832">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="833">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="846">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="847">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="848">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="849">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="853">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="854">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="855">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="856">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="857">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="858">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="859">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="860">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="861">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="862">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="863">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="865">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="866">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="867">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="868">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="869">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="870">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="872">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="873">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="874">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="886">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="887">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="888">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="889">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="890">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="891">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="892">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="893">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="894">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="895">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="896">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="897">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="898">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="899">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="901">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="903">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="904">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="907">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="908">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="909">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="910">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="914">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="915">
+   <properties>
+    <property name="sortYOffset" type="int" value="96"/>
+   </properties>
+  </tile>
+  <tile id="941">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="942">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="950">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="951">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="952">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="960">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="961">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="962">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="963">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="964">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="965">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="966">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="967">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="968">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="969">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="970">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="971">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="973">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="974">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="975">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="976">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="977">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="978">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="980">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="981">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="982">
+   <properties>
+    <property name="sortYOffset" type="int" value="-64"/>
+   </properties>
+  </tile>
+  <tile id="1004">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1005">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="1006">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="1009">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="1010">
+   <properties>
+    <property name="sortYOffset" type="int" value="-96"/>
+   </properties>
+  </tile>
+  <tile id="1029">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1030">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1076">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1077">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1078">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1079">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1148">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1149">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+  <tile id="1186">
+   <properties>
+    <property name="sortYOffset" type="int" value="64"/>
+   </properties>
+  </tile>
+ </tileset>
+ <tileset firstgid="5582" name="lianas" tilewidth="32" tileheight="32" tilecount="260" columns="26">
+  <image source="../tiles/ASHEN WOODS/lianas.png" width="832" height="320"/>
+ </tileset>
+ <layer id="1" name="Water" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2495,2495,2495,2495,2495,2495,2495,2495,2495,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="2" name="Ground" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,0,0,
+0,434,434,434,434,434,434,434,434,434,434,434,434,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,434,434,434,434,434,434,434,434,434,434,434,434,0,
+434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,
+434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,
+0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,
+0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,
+0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,434,434,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,434,434,434,434,434,434,434,434,434,434,434,434,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,434,434,434,434,434,434,434,434,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="3" name="Path Grass" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,0,0,
+0,427,427,427,427,427,427,427,427,427,427,427,427,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,427,427,427,427,427,427,427,427,427,427,427,427,0,
+427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,
+427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,376,586,586,586,377,427,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,428,0,0,0,479,377,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,376,586,480,585,585,377,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,428,0,0,0,373,430,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,428,0,0,0,0,431,427,427,427,427,427,427,427,427,
+427,427,427,427,427,427,427,429,532,533,374,430,427,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,428,0,0,0,0,431,427,427,427,427,427,427,427,427,
+0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,429,532,532,533,532,430,427,427,427,427,427,427,427,427,
+0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,
+0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,376,586,586,377,427,376,585,480,585,585,377,427,427,427,427,427,427,427,427,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,428,0,0,426,376,481,0,0,0,0,479,377,427,427,427,427,427,427,427,427,427,427,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,428,0,0,431,428,0,0,0,0,0,0,426,376,585,586,377,427,427,427,427,427,427,427,427,0,0,0,
+0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,376,481,0,0,479,536,375,0,0,0,0,373,430,428,0,0,431,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,428,0,0,0,0,426,429,374,532,533,533,430,376,481,0,0,479,377,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,428,0,0,0,0,426,427,427,427,427,427,427,428,0,0,0,0,431,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,428,0,0,0,0,426,427,427,427,427,427,427,428,0,0,0,0,426,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,428,0,0,0,0,426,427,427,427,427,427,427,429,375,0,0,373,430,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,428,0,0,0,0,431,427,427,427,427,427,427,427,428,0,0,431,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,427,427,427,428,0,0,0,0,426,427,427,427,427,427,427,427,429,374,533,430,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,428,0,0,0,0,426,427,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,428,0,0,0,0,431,427,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,428,0,0,0,0,426,427,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,427,427,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,428,0,0,0,0,426,427,0,0,0,0,0,0,427,427,427,427,427,427,427,427,427,427,427,427,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,429,375,0,0,373,430,427,0,0,0,0,0,0,0,0,427,427,427,427,427,427,427,427,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,428,0,0,431,427,427,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,428,0,0,431,427,427,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,427,427,429,532,533,430,427,427,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="4" name="Ground_grass" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,789,941,940,940,941,941,788,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,787,941,864,0,0,0,0,0,862,863,790,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,828,0,0,0,0,0,0,0,0,0,822,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,828,0,0,0,0,0,0,0,0,0,823,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,825,0,0,0,0,0,0,0,0,0,862,788,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,828,0,0,0,0,0,0,0,0,0,0,822,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,867,785,786,0,0,0,0,0,0,0,784,827,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,826,901,901,785,785,902,785,785,827,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="5" name="Details_under" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,4097,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,4101,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4070,4077,4073,0,0,0,0,0,0,0,0,4100,4100,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4079,0,4081,0,0,0,0,0,4089,4096,4101,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4071,4078,4079,0,4080,0,4076,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4075,0,0,4078,4070,0,4081,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4077,0,4073,0,4081,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4072,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4077,0,4072,0,0,4078,4081,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4075,4081,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4096,4102,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4090,4094,0,0,0,0,0,4103,4102,4087,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4085,4085,0,0,0,4098,4083,0,4091,0,0,0,4100,4103,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4102,4092,0,0,0,0,0,0,0,0,0,0,0,4084,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4085,4100,0,0,0,0,0,0,0,0,0,4094,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4101,0,4090,4086,0,0,0,0,0,0,0,0,4102,0,0,4092,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4096,0,4097,0,0,0,0,0,0,0,0,0,4095,4103,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4094,4096,4093,4089,0,0,0,0,0,0,0,0,0,0,4094,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4093,4104,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4093,0,4105,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4100,0,4104,4094,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4088,4096,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4089,4103,4085,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4099,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4094,4099,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="6" name="Cliffs_under" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="7" name="Cliffs" width="50" height="40">
+  <properties>
+   <property name="render" value="background"/>
+  </properties>
+  <data encoding="csv">
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,49,96,96,146,95,48,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,49,95,99,199,199,199,199,98,96,48,93,93,49,96,48,93,49,146,96,96,95,96,95,96,96,96,95,95,95,48,93,49,146,48,93,93,93,49,146,95,95,146,146,95,48,93,93,93,
+93,93,46,199,199,199,199,199,199,199,199,45,93,49,99,199,98,95,99,199,199,199,199,199,199,199,199,199,199,199,199,98,96,99,199,98,48,93,49,99,199,199,199,199,199,199,98,48,93,93,
+93,49,99,199,102,252,252,252,252,101,199,98,95,99,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,199,98,48,46,199,199,199,199,199,199,199,199,45,93,93,
+93,46,102,252,253,0,0,0,0,251,252,101,199,199,102,252,101,199,102,252,252,252,252,252,252,252,252,252,252,252,252,101,199,102,252,101,199,98,99,102,252,252,252,252,252,252,101,98,48,93,
+93,46,200,0,0,0,0,0,0,0,0,198,199,102,253,0,251,252,253,0,0,0,0,0,0,0,0,0,0,0,0,251,252,253,0,251,101,199,102,253,0,0,0,0,0,0,251,101,45,93,
+93,94,253,0,0,0,0,0,0,0,0,251,252,253,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,101,200,0,0,0,0,0,0,0,0,198,45,93,
+93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,253,0,0,0,0,0,0,0,0,251,92,93,
+93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,92,93,
+93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,92,93,
+93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39,201,93,
+93,93,202,43,41,0,0,0,0,39,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,92,93,93,
+93,93,93,93,202,40,43,42,40,201,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39,201,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,39,42,43,42,43,42,40,201,93,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,145,48,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,198,45,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,198,98,95,95,48,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,101,199,199,98,95,48,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,198,199,199,199,199,98,48,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,252,252,101,199,199,45,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,252,101,45,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,251,92,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,202,43,40,41,0,0,0,0,0,0,0,0,0,0,0,0,39,40,42,41,0,0,0,0,0,0,0,0,0,0,0,92,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,202,42,42,42,41,0,0,0,0,39,42,40,40,201,93,93,94,0,0,0,0,0,0,0,0,0,0,0,92,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,94,0,0,0,0,0,0,0,0,0,0,0,92,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,0,0,92,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,202,41,0,0,0,0,0,0,0,0,39,201,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,93,202,43,41,0,0,0,0,39,43,201,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,202,40,40,40,40,201,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,94,0,0,0,0,92,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,
+93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,202,42,42,40,40,201,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93,93
+</data>
+ </layer>
+ <layer id="8" name="Objects" width="50" height="40">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <layer id="9" name="Lianas" width="50" height="40">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="10" name="Collision">
+  <object id="9000" name="cliff 1" x="44" y="384">
+   <polygon points="0,0 12,0 12,64 0,64"/>
+  </object>
+  <object id="9001" name="cliff 1" x="44" y="448">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9002" name="cliff 1" x="52" y="268">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9003" name="cliff 1" x="52" y="352">
+   <polygon points="0,0 12,0 12,32 0,32"/>
+  </object>
+  <object id="9004" name="cliff 1" x="52" y="320">
+   <polygon points="0,0 36,0 36,32 0,32"/>
+  </object>
+  <object id="9005" name="cliff 1" x="52" y="288">
+   <polygon points="0,0 44,0 44,32 0,32"/>
+  </object>
+  <object id="9006" name="cliff 1" x="64" y="352">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9007" name="cliff 1" x="64" y="456">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9008" name="cliff 1" x="64" y="272">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9009" name="cliff 1" x="76" y="456">
+   <polygon points="0,0 12,0 12,56 0,56"/>
+  </object>
+  <object id="9010" name="cliff 1" x="76" y="512">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9011" name="cliff 1" x="84" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9012" name="cliff 1" x="84" y="256">
+   <polygon points="0,0 76,0 76,32 0,32"/>
+  </object>
+  <object id="9013" name="cliff 1" x="84" y="224">
+   <polygon points="0,0 280,0 280,32 0,32"/>
+  </object>
+  <object id="9014" name="cliff 1" x="96" y="288">
+   <polygon points="0,0 56,0 56,16 0,16"/>
+  </object>
+  <object id="9015" name="cliff 1" x="96" y="520">
+   <polygon points="0,0 56,0 56,12 0,12"/>
+  </object>
+  <object id="9016" name="cliff 1" x="96" y="208">
+   <polygon points="0,0 64,0 64,16 0,16"/>
+  </object>
+  <object id="9017" name="cliff 1" x="140" y="520">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9018" name="cliff 1" x="140" y="544">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9019" name="cliff 1" x="148" y="172">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9020" name="cliff 1" x="148" y="192">
+   <polygon points="0,0 152,0 152,32 0,32"/>
+  </object>
+  <object id="9021" name="cliff 1" x="160" y="176">
+   <polygon points="0,0 128,0 128,16 0,16"/>
+  </object>
+  <object id="9022" name="cliff 1" x="160" y="256">
+   <polygon points="0,0 128,0 128,16 0,16"/>
+  </object>
+  <object id="9023" name="cliff 1" x="160" y="552">
+   <polygon points="0,0 128,0 128,12 0,12"/>
+  </object>
+  <object id="9024" name="cliff 1" x="288" y="172">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9025" name="cliff 1" x="288" y="544">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9026" name="cliff 1" x="288" y="208">
+   <polygon points="0,0 64,0 64,16 0,16"/>
+  </object>
+  <object id="9027" name="cliff 1" x="288" y="256">
+   <polygon points="0,0 76,0 76,32 0,32"/>
+  </object>
+  <object id="9028" name="cliff 1" x="296" y="520">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9029" name="cliff 1" x="296" y="520">
+   <polygon points="0,0 48,0 48,12 0,12"/>
+  </object>
+  <object id="9030" name="cliff 1" x="296" y="288">
+   <polygon points="0,0 56,0 56,16 0,16"/>
+  </object>
+  <object id="9031" name="cliff 1" x="332" y="520">
+   <polygon points="0,0 12,0 12,248 0,248"/>
+  </object>
+  <object id="9032" name="cliff 1" x="332" y="768">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9033" name="cliff 1" x="352" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9034" name="cliff 1" x="352" y="776">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9035" name="cliff 1" x="352" y="272">
+   <polygon points="0,0 96,0 96,16 0,16"/>
+  </object>
+  <object id="9036" name="cliff 1" x="352" y="288">
+   <polygon points="0,0 128,0 128,32 0,32"/>
+  </object>
+  <object id="9037" name="cliff 1" x="360" y="352">
+   <polygon points="0,0 80,0 80,16 0,16"/>
+  </object>
+  <object id="9038" name="cliff 1" x="360" y="320">
+   <polygon points="0,0 88,0 88,32 0,32"/>
+  </object>
+  <object id="9039" name="cliff 1" x="364" y="776">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9040" name="cliff 1" x="364" y="800">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9041" name="cliff 1" x="384" y="808">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9042" name="cliff 1" x="396" y="808">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9043" name="cliff 1" x="396" y="832">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9044" name="cliff 1" x="416" y="840">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9045" name="cliff 1" x="428" y="840">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9046" name="cliff 1" x="428" y="864">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9047" name="cliff 1" x="436" y="236">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9048" name="cliff 1" x="436" y="256">
+   <polygon points="0,0 728,0 728,32 0,32"/>
+  </object>
+  <object id="9049" name="cliff 1" x="448" y="320">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9050" name="cliff 1" x="448" y="872">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9051" name="cliff 1" x="448" y="240">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9052" name="cliff 1" x="460" y="872">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9053" name="cliff 1" x="460" y="896">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9054" name="cliff 1" x="468" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9055" name="cliff 1" x="468" y="224">
+   <polygon points="0,0 56,0 56,32 0,32"/>
+  </object>
+  <object id="9056" name="cliff 1" x="480" y="904">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9057" name="cliff 1" x="480" y="208">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9058" name="cliff 1" x="480" y="288">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9059" name="cliff 1" x="492" y="904">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9060" name="cliff 1" x="492" y="928">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9061" name="cliff 1" x="512" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9062" name="cliff 1" x="512" y="936">
+   <polygon points="0,0 88,0 88,12 0,12"/>
+  </object>
+  <object id="9063" name="cliff 1" x="512" y="240">
+   <polygon points="0,0 96,0 96,16 0,16"/>
+  </object>
+  <object id="9064" name="cliff 1" x="512" y="288">
+   <polygon points="0,0 96,0 96,32 0,32"/>
+  </object>
+  <object id="9065" name="cliff 1" x="520" y="320">
+   <polygon points="0,0 80,0 80,16 0,16"/>
+  </object>
+  <object id="9066" name="cliff 1" x="588" y="936">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9067" name="cliff 1" x="588" y="960">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9068" name="cliff 1" x="596" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9069" name="cliff 1" x="596" y="224">
+   <polygon points="0,0 408,0 408,32 0,32"/>
+  </object>
+  <object id="9070" name="cliff 1" x="608" y="968">
+   <polygon points="0,0 120,0 120,12 0,12"/>
+  </object>
+  <object id="9071" name="cliff 1" x="608" y="208">
+   <polygon points="0,0 384,0 384,16 0,16"/>
+  </object>
+  <object id="9072" name="cliff 1" x="608" y="288">
+   <polygon points="0,0 384,0 384,16 0,16"/>
+  </object>
+  <object id="9073" name="cliff 1" x="716" y="968">
+   <polygon points="0,0 12,0 12,280 0,280"/>
+  </object>
+  <object id="9074" name="cliff 1" x="716" y="1248">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9075" name="cliff 1" x="736" y="1256">
+   <polygon points="0,0 128,0 128,12 0,12"/>
+  </object>
+  <object id="9076" name="cliff 1" x="864" y="1248">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9077" name="cliff 1" x="872" y="968">
+   <polygon points="0,0 12,0 12,280 0,280"/>
+  </object>
+  <object id="9078" name="cliff 1" x="872" y="968">
+   <polygon points="0,0 120,0 120,12 0,12"/>
+  </object>
+  <object id="9079" name="cliff 1" x="992" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9080" name="cliff 1" x="992" y="960">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9081" name="cliff 1" x="992" y="240">
+   <polygon points="0,0 96,0 96,16 0,16"/>
+  </object>
+  <object id="9082" name="cliff 1" x="992" y="288">
+   <polygon points="0,0 96,0 96,32 0,32"/>
+  </object>
+  <object id="9083" name="cliff 1" x="1000" y="936">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9084" name="cliff 1" x="1000" y="320">
+   <polygon points="0,0 80,0 80,16 0,16"/>
+  </object>
+  <object id="9085" name="cliff 1" x="1000" y="936">
+   <polygon points="0,0 112,0 112,12 0,12"/>
+  </object>
+  <object id="9086" name="cliff 1" x="1076" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9087" name="cliff 1" x="1076" y="224">
+   <polygon points="0,0 56,0 56,32 0,32"/>
+  </object>
+  <object id="9088" name="cliff 1" x="1088" y="208">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9089" name="cliff 1" x="1088" y="288">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9090" name="cliff 1" x="1100" y="936">
+   <polygon points="0,0 12,0 12,88 0,88"/>
+  </object>
+  <object id="9091" name="cliff 1" x="1100" y="1024">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9092" name="cliff 1" x="1120" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9093" name="cliff 1" x="1120" y="1032">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9094" name="cliff 1" x="1120" y="240">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9095" name="cliff 1" x="1120" y="288">
+   <polygon points="0,0 76,0 76,32 0,32"/>
+  </object>
+  <object id="9096" name="cliff 1" x="1128" y="320">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9097" name="cliff 1" x="1132" y="1032">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9098" name="cliff 1" x="1132" y="1056">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9099" name="cliff 1" x="1152" y="236">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9100" name="cliff 1" x="1152" y="1064">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9101" name="cliff 1" x="1152" y="272">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9102" name="cliff 1" x="1152" y="320">
+   <polygon points="0,0 96,0 96,32 0,32"/>
+  </object>
+  <object id="9103" name="cliff 1" x="1160" y="352">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9104" name="cliff 1" x="1164" y="1064">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9105" name="cliff 1" x="1164" y="1088">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9106" name="cliff 1" x="1184" y="268">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9107" name="cliff 1" x="1184" y="352">
+   <polygon points="0,0 56,0 56,32 0,32"/>
+  </object>
+  <object id="9108" name="cliff 1" x="1184" y="1096">
+   <polygon points="0,0 56,0 56,12 0,12"/>
+  </object>
+  <object id="9109" name="cliff 1" x="1184" y="304">
+   <polygon points="0,0 64,0 64,16 0,16"/>
+  </object>
+  <object id="9110" name="cliff 1" x="1192" y="384">
+   <polygon points="0,0 48,0 48,16 0,16"/>
+  </object>
+  <object id="9111" name="cliff 1" x="1228" y="1096">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9112" name="cliff 1" x="1228" y="1120">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9113" name="cliff 1" x="1236" y="236">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9114" name="cliff 1" x="1236" y="288">
+   <polygon points="0,0 44,0 44,32 0,32"/>
+  </object>
+  <object id="9115" name="cliff 1" x="1236" y="256">
+   <polygon points="0,0 280,0 280,32 0,32"/>
+  </object>
+  <object id="9116" name="cliff 1" x="1248" y="320">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9117" name="cliff 1" x="1248" y="240">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9118" name="cliff 1" x="1248" y="1128">
+   <polygon points="0,0 128,0 128,12 0,12"/>
+  </object>
+  <object id="9119" name="cliff 1" x="1256" y="584">
+   <polygon points="0,0 12,0 12,120 0,120"/>
+  </object>
+  <object id="9120" name="cliff 1" x="1256" y="688">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9121" name="cliff 1" x="1256" y="768">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9122" name="cliff 1" x="1256" y="704">
+   <polygon points="0,0 36,0 36,64 0,64"/>
+  </object>
+  <object id="9123" name="cliff 1" x="1256" y="584">
+   <polygon points="0,0 216,0 216,12 0,12"/>
+  </object>
+  <object id="9124" name="cliff 1" x="1268" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9125" name="cliff 1" x="1268" y="224">
+   <polygon points="0,0 216,0 216,32 0,32"/>
+  </object>
+  <object id="9126" name="cliff 1" x="1280" y="684">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9127" name="cliff 1" x="1280" y="752">
+   <polygon points="0,0 96,0 96,16 0,16"/>
+  </object>
+  <object id="9128" name="cliff 1" x="1280" y="768">
+   <polygon points="0,0 108,0 108,32 0,32"/>
+  </object>
+  <object id="9129" name="cliff 1" x="1280" y="208">
+   <polygon points="0,0 192,0 192,16 0,16"/>
+  </object>
+  <object id="9130" name="cliff 1" x="1280" y="288">
+   <polygon points="0,0 192,0 192,16 0,16"/>
+  </object>
+  <object id="9131" name="cliff 1" x="1288" y="832">
+   <polygon points="0,0 88,0 88,16 0,16"/>
+  </object>
+  <object id="9132" name="cliff 1" x="1288" y="800">
+   <polygon points="0,0 164,0 164,32 0,32"/>
+  </object>
+  <object id="9133" name="cliff 1" x="1376" y="748">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9134" name="cliff 1" x="1376" y="1120">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9135" name="cliff 1" x="1376" y="784">
+   <polygon points="0,0 64,0 64,16 0,16"/>
+  </object>
+  <object id="9136" name="cliff 1" x="1376" y="832">
+   <polygon points="0,0 108,0 108,32 0,32"/>
+  </object>
+  <object id="9137" name="cliff 1" x="1384" y="1096">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9138" name="cliff 1" x="1384" y="864">
+   <polygon points="0,0 56,0 56,16 0,16"/>
+  </object>
+  <object id="9139" name="cliff 1" x="1384" y="1096">
+   <polygon points="0,0 56,0 56,12 0,12"/>
+  </object>
+  <object id="9140" name="cliff 1" x="1440" y="780">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9141" name="cliff 1" x="1440" y="1088">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9142" name="cliff 1" x="1440" y="816">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9143" name="cliff 1" x="1440" y="864">
+   <polygon points="0,0 44,0 44,32 0,32"/>
+  </object>
+  <object id="9144" name="cliff 1" x="1448" y="1064">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9145" name="cliff 1" x="1448" y="896">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9146" name="cliff 1" x="1448" y="1064">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9147" name="cliff 1" x="1472" y="204">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9148" name="cliff 1" x="1472" y="812">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9149" name="cliff 1" x="1472" y="896">
+   <polygon points="0,0 12,0 12,32 0,32"/>
+  </object>
+  <object id="9150" name="cliff 1" x="1472" y="576">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9151" name="cliff 1" x="1472" y="1056">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9152" name="cliff 1" x="1472" y="240">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9153" name="cliff 1" x="1472" y="288">
+   <polygon points="0,0 44,0 44,32 0,32"/>
+  </object>
+  <object id="9154" name="cliff 1" x="1480" y="552">
+   <polygon points="0,0 12,0 12,24 0,24"/>
+  </object>
+  <object id="9155" name="cliff 1" x="1480" y="928">
+   <polygon points="0,0 12,0 12,128 0,128"/>
+  </object>
+  <object id="9156" name="cliff 1" x="1480" y="320">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9157" name="cliff 1" x="1480" y="552">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9158" name="cliff 1" x="1504" y="236">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9159" name="cliff 1" x="1504" y="544">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9160" name="cliff 1" x="1504" y="304">
+   <polygon points="0,0 32,0 32,16 0,16"/>
+  </object>
+  <object id="9161" name="cliff 1" x="1504" y="320">
+   <polygon points="0,0 44,0 44,32 0,32"/>
+  </object>
+  <object id="9162" name="cliff 1" x="1512" y="488">
+   <polygon points="0,0 12,0 12,56 0,56"/>
+  </object>
+  <object id="9163" name="cliff 1" x="1512" y="384">
+   <polygon points="0,0 24,0 24,16 0,16"/>
+  </object>
+  <object id="9164" name="cliff 1" x="1512" y="488">
+   <polygon points="0,0 24,0 24,12 0,12"/>
+  </object>
+  <object id="9165" name="cliff 1" x="1512" y="352">
+   <polygon points="0,0 36,0 36,32 0,32"/>
+  </object>
+  <object id="9166" name="cliff 1" x="1536" y="300">
+   <polygon points="0,0 12,0 12,20 0,20"/>
+  </object>
+  <object id="9167" name="cliff 1" x="1536" y="384">
+   <polygon points="0,0 12,0 12,32 0,32"/>
+  </object>
+  <object id="9168" name="cliff 1" x="1536" y="480">
+   <polygon points="0,0 20,0 20,20 0,20"/>
+  </object>
+  <object id="9169" name="cliff 1" x="1544" y="416">
+   <polygon points="0,0 12,0 12,64 0,64"/>
+  </object>
+ </objectgroup>
+ <objectgroup id="11" name="InteractiveTiles">
+  <object id="1" name="Tree" type="IT_Prop" x="928" y="544">
+   <properties>
+    <property name="variant" value="Blossom"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="2" name="Tree" type="IT_Prop" x="416" y="576">
+   <properties>
+    <property name="variant" value="Moss rock"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3" name="Tree" type="IT_Prop" x="1120" y="416">
+   <properties>
+    <property name="variant" value="Moss stone"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="4" name="Tree" type="IT_Prop" x="704" y="832">
+   <properties>
+    <property name="variant" value="Moss pillar"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="5" name="Tree" type="IT_Prop" x="896" y="832">
+   <properties>
+    <property name="variant" value="Moss pillar"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="6" name="Tree" type="IT_Prop" x="1088" y="640">
+   <properties>
+    <property name="variant" value="Roots"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="7" name="Lily pink" type="IT_GrassPatch" x="544" y="416">
+   <properties>
+    <property name="variant" value="lily_pink"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="8" name="Lily pads" type="IT_GrassPatch" x="640" y="448">
+   <properties>
+    <property name="variant" value="lily_pads"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="9" name="Lily small" type="IT_GrassPatch" x="512" y="480">
+   <properties>
+    <property name="variant" value="lily_small"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="10" name="Lily white" type="IT_GrassPatch" x="608" y="384">
+   <properties>
+    <property name="variant" value="lily_white"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="11" name="Lush big fern" type="IT_GrassPatch" x="448" y="640">
+   <properties>
+    <property name="variant" value="lush_big_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="12" name="Blossom bush" type="IT_GrassPatch" x="512" y="640">
+   <properties>
+    <property name="variant" value="blossom_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="13" name="Lush fern" type="IT_GrassPatch" x="576" y="608">
+   <properties>
+    <property name="variant" value="lush_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="14" name="Blue bells" type="IT_GrassPatch" x="416" y="640">
+   <properties>
+    <property name="variant" value="blue_bells"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="15" name="Moss cushion" type="IT_GrassPatch" x="480" y="672">
+   <properties>
+    <property name="variant" value="moss_cushion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="16" name="Moss tuft" type="IT_GrassPatch" x="544" y="640">
+   <properties>
+    <property name="variant" value="moss_tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="17" name="Sprout" type="IT_GrassPatch" x="608" y="640">
+   <properties>
+    <property name="variant" value="sprout"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="18" name="Cave grass" type="IT_GrassPatch" x="640" y="608">
+   <properties>
+    <property name="variant" value="cave_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="19" name="Cave grass" type="IT_GrassPatch" x="672" y="608">
+   <properties>
+    <property name="variant" value="cave_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="20" name="Cave grass" type="IT_GrassPatch" x="704" y="608">
+   <properties>
+    <property name="variant" value="cave_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="21" name="Cave grass" type="IT_GrassPatch" x="640" y="640">
+   <properties>
+    <property name="variant" value="cave_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="22" name="Cave grass" type="IT_GrassPatch" x="672" y="640">
+   <properties>
+    <property name="variant" value="cave_grass"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="23" name="Moss cushion" type="IT_GrassPatch" x="384" y="512">
+   <properties>
+    <property name="variant" value="moss_cushion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="24" name="Blue bells" type="IT_GrassPatch" x="352" y="544">
+   <properties>
+    <property name="variant" value="blue_bells"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="25" name="Lush fern" type="IT_GrassPatch" x="384" y="672">
+   <properties>
+    <property name="variant" value="lush_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="26" name="Sprout" type="IT_GrassPatch" x="448" y="704">
+   <properties>
+    <property name="variant" value="sprout"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="27" name="Moss cushion" type="IT_GrassPatch" x="576" y="672">
+   <properties>
+    <property name="variant" value="moss_cushion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="28" name="Blossom bush" type="IT_GrassPatch" x="768" y="448">
+   <properties>
+    <property name="variant" value="blossom_bush"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="29" name="Lush fern" type="IT_GrassPatch" x="800" y="480">
+   <properties>
+    <property name="variant" value="lush_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="30" name="Blue bells" type="IT_GrassPatch" x="832" y="448">
+   <properties>
+    <property name="variant" value="blue_bells"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="31" name="Moss tuft" type="IT_GrassPatch" x="800" y="416">
+   <properties>
+    <property name="variant" value="moss_tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="32" name="Moss cushion" type="IT_GrassPatch" x="864" y="640">
+   <properties>
+    <property name="variant" value="moss_cushion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="33" name="Moss cushion" type="IT_GrassPatch" x="992" y="608">
+   <properties>
+    <property name="variant" value="moss_cushion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="34" name="Sprout" type="IT_GrassPatch" x="960" y="640">
+   <properties>
+    <property name="variant" value="sprout"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="35" name="Blue bells" type="IT_GrassPatch" x="1024" y="576">
+   <properties>
+    <property name="variant" value="blue_bells"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="36" name="Lush fern" type="IT_GrassPatch" x="832" y="576">
+   <properties>
+    <property name="variant" value="lush_fern"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="37" name="Waterfall" type="IT_Waterfall" x="544" y="256" width="96" height="96">
+  </object>
+  <object id="38" name="Big leaf" type="IT_BigLeaf" x="512" y="480">
+   <point/>
+  </object>
+  <object id="39" name="Big leaf" type="IT_BigLeaf" x="640" y="384">
+   <point/>
+  </object>
+  <object id="40" name="Hanging vine" type="IT_Vine" x="448" y="288">
+   <properties>
+    <property name="length" type="int" value="3"/>
+    <property name="berries" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="41" name="Hanging vine" type="IT_Vine" x="672" y="256">
+   <properties>
+    <property name="length" type="int" value="3"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="42" name="Hanging vine" type="IT_Vine" x="1056" y="448">
+   <properties>
+    <property name="length" type="int" value="2"/>
+    <property name="berries" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="43" name="Hanging vine" type="IT_Vine" x="768" y="320">
+   <properties>
+    <property name="length" type="int" value="3"/>
+    <property name="berries" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="44" name="Hanging vine" type="IT_Vine" x="1120" y="544">
+   <properties>
+    <property name="length" type="int" value="2"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="45" name="Hanging vine" type="IT_Vine" x="384" y="448">
+   <properties>
+    <property name="length" type="int" value="2"/>
+    <property name="berries" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="46" name="Hanging vine" type="IT_Vine" x="704" y="896">
+   <properties>
+    <property name="length" type="int" value="3"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="47" name="Hanging vine" type="IT_Vine" x="864" y="896">
+   <properties>
+    <property name="length" type="int" value="3"/>
+    <property name="berries" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="48" name="Bouncy mushroom" type="IT_Bouncer" x="1344" y="992">
+   <properties>
+    <property name="throws" value="left"/>
+    <property name="far" type="int" value="3"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="49" name="Bouncy mushroom" type="IT_Bouncer" x="512" y="768">
+   <properties>
+    <property name="throws" value="right"/>
+    <property name="far" type="int" value="3"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="50" name="Animal" type="IT_Animal" x="704" y="576">
+   <properties>
+    <property name="kind" value="salamander"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="51" name="Animal" type="IT_Animal" x="1376" y="416">
+   <properties>
+    <property name="kind" value="golden"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="52" name="Animal" type="IT_Animal" x="480" y="576">
+   <properties>
+    <property name="kind" value="frog"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="53" name="Animal" type="IT_Animal" x="448" y="384">
+   <properties>
+    <property name="kind" value="moths"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="54" name="Animal" type="IT_Animal" x="1056" y="512">
+   <properties>
+    <property name="kind" value="moths"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="55" name="Animal" type="IT_Animal" x="608" y="448">
+   <properties>
+    <property name="kind" value="fish"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="56" name="Animal" type="IT_Animal" x="256" y="416">
+   <properties>
+    <property name="kind" value="salamander"/>
+   </properties>
+   <point/>
+  </object>
+ </objectgroup>
+ <objectgroup id="12" name="Events">
+  <object id="57" name="Arrival spot" type="SpawnPoint" x="800" y="1152">
+   <properties>
+    <property name="id" value="start"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="58" name="Way out" type="MapTransition" x="736" y="1216" width="128" height="32">
+   <properties>
+    <property name="targetMap" value="cave"/>
+    <property name="targetCol" type="int" value="-1"/>
+    <property name="targetRow" type="int" value="-1"/>
+   </properties>
+  </object>
+  <object id="59" name="Pond" type="WaterZone" x="496" y="304" width="192" height="32">
+  </object>
+  <object id="60" name="Pond" type="WaterZone" x="432" y="336" width="320" height="32">
+  </object>
+  <object id="61" name="Pond" type="WaterZone" x="432" y="368" width="320" height="32">
+  </object>
+  <object id="62" name="Pond" type="WaterZone" x="432" y="400" width="320" height="32">
+  </object>
+  <object id="63" name="Pond" type="WaterZone" x="432" y="432" width="352" height="32">
+  </object>
+  <object id="64" name="Pond" type="WaterZone" x="432" y="464" width="352" height="32">
+  </object>
+  <object id="65" name="Pond" type="WaterZone" x="496" y="496" width="256" height="32">
+  </object>
+ </objectgroup>
+ <objectgroup id="13" name="Lights">
+  <object id="66" name="Sun on the tree" type="Lighting" x="944" y="544">
+   <properties>
+    <property name="lightColor" value="#ffeeb0"/>
+    <property name="lightRadius" type="int" value="6"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="67" name="Pond" type="Lighting" x="592" y="416">
+   <properties>
+    <property name="lightColor" value="#9fe8d0"/>
+    <property name="lightRadius" type="int" value="5"/>
+   </properties>
+   <point/>
+  </object>
+ </objectgroup>
+ <objectgroup id="14" name="NPCs">
+ </objectgroup>
+ <objectgroup id="15" name="Monsters">
+ </objectgroup>
+ <objectgroup id="16" name="Objects">
+ </objectgroup>
+</map>

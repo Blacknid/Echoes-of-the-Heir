@@ -638,6 +638,46 @@ public class GdxRenderer {
         batch.draw(source.getColorBufferTexture(), x, y, w, h, 0f, 1f, 1f, 0f);
     }
 
+    private com.badlogic.gdx.graphics.glutils.FrameBuffer cutFbo;
+
+    /** What is drawn until {@link #endCut} lies on a sheet of its own, so that a part of it can be cut away. */
+    public void beginCut() {
+        int w = Math.max(1, screenW), h = Math.max(1, screenH);
+        if (cutFbo == null || cutFbo.getWidth() != w || cutFbo.getHeight() != h) {
+            flush(); // a new one leaves the screen as the target: what waits belongs into the picture that is drawn right now
+            if (cutFbo != null) cutFbo.dispose();
+            cutFbo = new com.badlogic.gdx.graphics.glutils.FrameBuffer(com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888, w, h, false);
+            cutFbo.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            rebindActiveTarget();
+        }
+        setBlendMode(BLEND_NORMAL);
+        beginOffscreenEmpty(cutFbo);
+        shapes.setProjectionMatrix(batch.getProjectionMatrix());
+        shapes.setTransformMatrix(new Matrix4());
+        blend(com.badlogic.gdx.graphics.GL20.GL_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE);
+    }
+
+    /** @param holes {x, y, width, height} on the screen: there nothing of it is seen */
+    public void endCut(java.util.List<int[]> holes) {
+        flush();
+        blend(com.badlogic.gdx.graphics.GL20.GL_ZERO, com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ZERO);
+        useShape(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(1f, 1f, 1f, 1f);
+        for (int[] r : holes) shapes.rect(r[0], r[1], r[2], r[3]);
+        endOffscreen(cutFbo);
+        blend(com.badlogic.gdx.graphics.GL20.GL_ONE, com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE);
+        useBatch();
+        batch.setColor(1f, 1f, 1f, 1f);
+        batch.draw(cutFbo.getColorBufferTexture(), 0, 0, cutFbo.getWidth(), cutFbo.getHeight(), 0f, 1f, 1f, 0f);
+        flush();
+        blend(com.badlogic.gdx.graphics.GL20.GL_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA, com.badlogic.gdx.graphics.GL20.GL_SRC_ALPHA);
+    }
+
+    private void blend(int source, int rest, int sourceAlpha) {
+        batch.setBlendFunctionSeparate(source, rest, sourceAlpha, rest);
+        Gdx.gl.glBlendFuncSeparate(source, rest, sourceAlpha, rest);
+    }
+
     // ── Occluder mask FBO (silhouette shadow casting) ─────────────────────────
     // Stage 2: entity/object silhouettes are drawn (solid black on transparent) into this offscreen
     // RGBA target. The light shader samples its ALPHA as "is this pixel solid?" and ray-marches from

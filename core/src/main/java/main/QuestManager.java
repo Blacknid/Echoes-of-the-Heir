@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import ui.PixelUi;
 
 /**
  * Quest-Step system.  Quests define WHAT HAPPENS; NPCs define WHO SAYS WHAT.
@@ -220,7 +219,6 @@ public class QuestManager {
 
     private final GamePanel gp;
     private final ArrayList<Quest> quests = new ArrayList<>();
-    private boolean logOpen = false;
 
     // Display colours / fonts (cached, not allocated per frame)
     private static final Color COMPLETE        = new Color(80, 200, 80);
@@ -228,14 +226,6 @@ public class QuestManager {
 
 
     // Scroll state for the quest log
-    private int logScrollOffset = 0;
-    private int logScrollMax    = 0;
-
-    /** Scroll the quest log. dir = -1 (up) or +1 (down). */
-    public void scrollLog(int dir) {
-        logScrollOffset = Math.max(0, Math.min(logScrollMax, logScrollOffset + dir * 8));
-    }
-
     public QuestManager(GamePanel gp) {
         this.gp = gp;
         loadRegistry();
@@ -375,7 +365,7 @@ public class QuestManager {
                         q.currentStep++;
                         q.stepProgress = 0;
                         if (q.isComplete()) {
-                            gp.ui.addMessage("Quest complete: " + q.name + "!", COMPLETE);
+                            gp.ui.news.questDone(q.name);
                             grantRewards(q.id);
                             chainNext(q.id);
                             return true;
@@ -388,7 +378,7 @@ public class QuestManager {
             // Legacy counter-based
             q.current = Math.min(q.current + amount, q.target);
             if (q.isComplete()) {
-                gp.ui.addMessage("Quest complete: " + q.name + "!", COMPLETE);
+                gp.ui.news.questDone(q.name);
                 grantRewards(q.id);
                 chainNext(q.id);
                 return true;
@@ -418,7 +408,7 @@ public class QuestManager {
                     q.currentStep++;
                     q.stepProgress = 0;
                     if (q.isComplete()) {
-                        gp.ui.addMessage("Quest complete: " + q.name + "!", COMPLETE);
+                        gp.ui.news.questDone(q.name);
                         grantRewards(q.id);
                         chainNext(q.id);
                     }
@@ -575,8 +565,6 @@ public class QuestManager {
     }
 
 
-    public void toggleLog() { logOpen = !logOpen; }
-    public boolean isLogOpen() { return logOpen; }
 
 
     /** Draw the current objective tracker (small HUD overlay). */
@@ -584,10 +572,14 @@ public class QuestManager {
         Quest active = null;
         for (int i = 0, n = quests.size(); i < n; i++) {
             Quest q = quests.get(i);
-            if (!q.isComplete()) { active = q; break; }
+            if (q.isComplete()) continue;
+            if (active == null) active = q;
+            if (isShown(q.id)) { active = q; break; }
         }
-        if (active == null) {
-            minigame.Wishes.Wish w = gp.games.wishes.nextToDo();
+        minigame.Wishes.Wish w = null;
+        for (minigame.Wishes.Wish one : gp.games.wishes.carried()) if (isShown("wish " + one.id())) w = one;
+        if (active == null || w != null) {
+            if (w == null) w = gp.games.wishes.nextToDo();
             if (w != null) gp.ui.drawQuestTracker(g2, w.title(), gp.games.wishes.ready(w) ? "Done! Hand it in at the board." : w.text() + " (" + gp.games.wishes.state(w) + ")");
             return;
         }
@@ -604,105 +596,63 @@ public class QuestManager {
         gp.ui.drawQuestTracker(g2, active.name, detail);
     }
 
-    private final PixelUi ui = new PixelUi(PixelUi.WOOD);
+    // ── For the quest screen ─────────────────────────────────────────────────
 
-    /** Draw the full quest log screen. All sizes are in art pixels, see {@link PixelUi}. */
-    public void drawLog(GdxRenderer g2) {
-        if (!logOpen) return;
+    /**
+     * One entry of it: a quest, or a wish from the board.
+     * @param from   who asked for it, or ""
+     * @param before what was done of it already
+     * @param todo   what there is to do now
+     * @param shown  the player wants to see this one while playing
+     */
+    public record Page(String key, String name, String from, String text, List<String> before, String todo, int now, int goal, String clock, boolean done, boolean shown) { }
 
-        PixelUi.Theme t = ui.theme;
-        ui.begin(g2, gp.screenWidth, gp.screenHeight, -1, -1);
-        int w = Math.min(230, ui.w - 12), h = Math.min(190, ui.h - 12);
-        int x = (ui.w - w) / 2, y = (ui.h - h) / 2;
-        ui.window(x, y, w, h);
+    private static final String SHOWN = "quest:shown#"; // in GamePanel.shopStock, so that it is saved
 
-        int done = 0;
-        for (Quest q : quests) if (q.isComplete()) done++;
-        ui.text("Quest Log", x + 10, y + 9, t.gold());
-        String summary = (quests.size() - done) + " active, " + done + " done";
-        ui.text(summary, x + w - 10 - ui.textWidth(summary), y + 9, t.dim());
-        ui.rect(x + 8, y + 20, w - 16, 1, t.edgeLo());
-
-        int top = y + 23, bottom = y + h - 18;
-        g2.setClip(x * ui.p, top * ui.p, w * ui.p, (bottom - top) * ui.p);
-        int qy = top - logScrollOffset;
-        for (Quest q : quests) if (!q.isComplete()) qy += drawQuest(q, x + 8, qy, w - 16) + 3;
-        java.util.List<minigame.Wishes.Wish> wishes = gp.games.wishes.carried();
-        if (!wishes.isEmpty()) {
-            ui.text("Wishes", x + 10, qy + 4, t.dim());
-            qy += 16;
-            for (minigame.Wishes.Wish wish : wishes) qy += drawWish(wish, x + 8, qy, w - 16) + 3;
-        }
-        if (done > 0) {
-            ui.text("Completed", x + 10, qy + 4, t.dim());
-            qy += 16;
-            for (Quest q : quests) {
-                if (!q.isComplete()) continue;
-                ui.rect(x + 12, qy + 2, 3, 3, COMPLETE);
-                ui.text(q.name, x + 20, qy, t.text());
-                qy += 11;
-            }
-        }
-        logScrollMax = Math.max(0, qy + logScrollOffset - bottom);
-        logScrollOffset = Math.min(logScrollOffset, logScrollMax);
-        g2.clearClip();
-
-        ui.textCentered(logScrollMax > 0 ? "Up/Down: Scroll   Q: Close" : "Q: Close", x, y + h - 14, w, t.dim());
-        ui.end();
+    /** The one to show while playing, as in {@link Page#key}; null: the first there is. */
+    public void show(String key) {
+        gp.shopStock.keySet().removeIf(k -> k.startsWith(SHOWN));
+        if (key != null) gp.shopStock.put(SHOWN + key, 1);
     }
 
-    /** A wish from the board that was taken. */
-    private int drawWish(minigame.Wishes.Wish wish, int x, int y, int w) {
-        PixelUi.Theme t = ui.theme;
+    private boolean isShown(String key) { return gp.shopStock.containsKey(SHOWN + key); }
+
+    /** What there is to do first, the finished ones last. */
+    public List<Page> pages() {
+        List<Page> out = new ArrayList<>(), done = new ArrayList<>();
+        for (Quest q : quests) (q.isComplete() ? done : out).add(page(q));
         var all = gp.games.wishes;
-        List<String> lines = ui.wrap(wish.text() + (all.ready(wish) ? " Hand it in at the board." : ""), w - 14);
-        int h = 19 + lines.size() * 11 + 7, now = all.progress(wish);
-        ui.box(x, y, w, h, t.button(), t.edgeLo());
-        String p = all.state(wish);
-        ui.text(p, x + w - 7 - ui.textWidth(p), y + 6, all.ready(wish) ? COMPLETE : t.dim());
-        ui.text(ui.fit(wish.title() + ", for " + gp.ui.nameOf(wish.from()), w - 20 - ui.textWidth(p)), x + 7, y + 6, t.gold());
-        for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 7, y + 17 + i * 11, t.text());
-        ui.bar(x + 7, y + h - 9, w - 14, 5, now / (float) wish.count(), now / (float) wish.count(), wish.count(), all.ready(wish) ? COMPLETE : t.gold());
-        return h;
+        for (minigame.Wishes.Wish w : all.carried()) {
+            String who = gp.ui.nameOf(w.from());
+            out.add(new Page("wish " + w.id(), w.title(), who.isEmpty() ? "" : "A wish of " + who, w.text(), List.of(), all.ready(w) ? "Hand it in at the board." : "",
+                    all.progress(w), w.count(), "", false, isShown("wish " + w.id())));
+        }
+        out.addAll(done);
+        return out;
     }
 
-    /** One quest still being worked on. Returns how tall it came out. */
-    private int drawQuest(Quest q, int x, int y, int w) {
-        PixelUi.Theme t = ui.theme;
-        String objective = q.description, progress = null;
+    private Page page(Quest q) {
+        List<String> before = new ArrayList<>();
+        String todo = "";
         int now = 0, goal = 1;
-        if (q.steps != null && q.currentStep < q.steps.length) {
-            QuestStep step = q.steps[q.currentStep];
-            if (step.description != null && !step.description.isEmpty()) objective = step.describe(gp);
-            if (step.count > 1) {
-                now = q.stepProgress;
-                goal = step.count;
-                progress = now + "/" + goal + (q.clock > 0 ? "  " + time(q.clock) : "");
-            } else if (q.steps.length > 1) {
-                now = q.currentStep;
-                goal = q.steps.length;
-                progress = "Step " + (now + 1) + "/" + goal;
-            }
-        } else if (q.steps == null && q.target > 1) {
+        boolean done = q.isComplete();
+        if (q.steps == null) {
             now = q.current;
             goal = q.target;
-            progress = now + "/" + goal;
+        } else for (int i = 0; i < q.steps.length && i <= q.currentStep; i++) {
+            QuestStep step = q.steps[i];
+            boolean over = done || i < q.currentStep;
+            String text = over ? step.description : step.describe(gp);
+            if (text == null) text = "";
+            if (over) {
+                if (!text.isBlank()) before.add(text);
+                continue;
+            }
+            todo = text;
+            now = q.stepProgress;
+            goal = step.count;
         }
-
-        List<String> lines = objective == null || objective.isEmpty() ? List.of() : ui.wrap(objective, w - 14);
-        int h = 19 + lines.size() * 11 + (progress != null ? 7 : 0);
-        ui.box(x, y, w, h, t.button(), t.edgeLo());
-        int nameW = w - 14;
-        if (progress != null) {
-            int pw = ui.textWidth(progress);
-            ui.text(progress, x + w - 7 - pw, y + 6, t.dim());
-            nameW -= pw + 6;
-            float part = now / (float) goal;
-            ui.bar(x + 7, y + h - 9, w - 14, 5, part, part, goal, t.gold());
-        }
-        ui.text(ui.fit(q.name, nameW), x + 7, y + 6, t.gold());
-        for (int i = 0; i < lines.size(); i++) ui.text(lines.get(i), x + 7, y + 17 + i * 11, t.text());
-        return h;
+        return new Page(q.id, q.name, "", q.description == null ? "" : q.description, before, todo, now, goal, q.clock > 0 ? time(q.clock) : "", done, !done && isShown(q.id));
     }
 
     //  INTERNAL HELPERS
@@ -843,7 +793,7 @@ public class QuestManager {
     private void bringBack() {
         for (int i = 0; i < gp.monster.length; i++) {
             entity.Entity m = gp.monster[i];
-            if (m != null && m.questOnly && !m.dying && !wants(m.monsterId)) gp.monster[i] = null;
+            if (m != null && m.questOnly && !m.dying && !wants(m.monsterId) && !gp.mapEditor.isTesting()) gp.monster[i] = null; // in a test everything is there
         }
         if (gp.multiplayerMode || gp.mapEditor.isActive()) return;
         boolean kills = false;
@@ -907,17 +857,17 @@ public class QuestManager {
             if (e != null && !(e.stackable && gp.player.countOf(e.name) > 0)) free--;
         }
         if (free >= 0 || strVal(def.props, "rewardItemId", "").isEmpty()) return false;
-        gp.ui.addMessage("Your bag is full. Make some room first.", new Color(255, 170, 120));
+        gp.ui.news.no("Your bag is full. Make some room first.");
         return true;
     }
 
     /** Check if quest just completed and handle rewards + chaining. */
     private void checkCompletion(Quest q) {
         if (q.isComplete()) {
-            gp.ui.addMessage("Quest complete: " + q.name + "!", COMPLETE);
+            gp.ui.news.questDone(q.name);
             grantRewards(q.id);
             chainNext(q.id);
-            if ("visit_elder_after_boss".equals(q.id)) {
+            if ("report_to_elder_after_gilded".equals(q.id)) { // as far as the story can be played: there is no Citadel yet
                 gp.csManager.sceneNum = gp.csManager.ending;
                 gp.csManager.scenePhase = 0;
                 gp.csManager.counter = 0;
@@ -934,15 +884,19 @@ public class QuestManager {
         int coins = intVal(def.props, "rewardCoins", 0);
         if (coins > 0) {
             gp.player.coin += coins;
-            gp.ui.addMessage("Received " + coins + " coins!", NEW_QUEST);
+            gp.ui.news.rewardCoins(coins);
         }
 
-        for (String itemId : strVal(def.props, "rewardItemId", "").split(",")) if (!itemId.isBlank()) gp.player.take(itemId.trim());
+        for (String itemId : strVal(def.props, "rewardItemId", "").split(",")) if (!itemId.isBlank()) {
+            entity.Entity e = data.ItemFactory.create(gp, itemId.trim());
+            if (e != null) gp.ui.news.reward(ui.News.picture(e), e.name);
+            gp.player.take(itemId.trim());
+        }
 
         int points = intVal(def.props, "rewardSkillPoints", 0);
         if (points > 0) {
             gp.player.skillPoints += points;
-            gp.ui.addMessage(points == 1 ? "You got a skill point!" : "You got " + points + " skill points!", NEW_QUEST);
+            gp.ui.news.reward(ui.PixelUi.iconSprite("hud/skill"), "+" + points + (points == 1 ? " skill point" : " skill points"));
         }
 
         String fragId = strVal(def.props, "rewardFragmentId", "");

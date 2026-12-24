@@ -46,6 +46,7 @@ public class ThoughtBubble {
     private static final int   DEFAULT_LINGER  = 120;  // ~2 seconds at 60 UPS
     private static final int   FADE_DURATION   = 40;   // frames to fade out
     private static final Color TEXT = new Color(230, 222, 204), VOICE = new Color(150, 205, 255), VOICE_SHADE = new Color(44, 60, 110);
+    private static final Color GOLD = new Color(255, 214, 122), GOLD_SHADE = new Color(92, 56, 24);
 
     private final PixelUi px = new PixelUi(PixelUi.WOOD);
 
@@ -55,6 +56,7 @@ public class ThoughtBubble {
         final int linger;
         final int delay;
         final boolean voice;
+        boolean golden;
 
         Thought(String text, int linger, int delay, boolean voice) {
             this.voice  = voice;
@@ -86,6 +88,16 @@ public class ThoughtBubble {
     public void show(String text, int linger, int delay, boolean voice) {
         if (text == null || text.isEmpty()) return;
         queue.add(new Thought(text, Math.max(30, linger), Math.max(0, delay), voice));
+    }
+
+    /** Words of a monster in a fight, golden. What it still wanted to say is forgotten: the newest counts. */
+    public void shout(String text, int linger) {
+        if (text == null || text.isEmpty()) return;
+        queue.removeIf(t -> t.golden);
+        if (active != null && active.golden) active = null;
+        Thought t = new Thought(text, Math.max(30, linger), 0, true);
+        t.golden = true;
+        queue.add(t);
     }
 
     /** True if a thought is currently visible or queued. */
@@ -174,8 +186,8 @@ public class ThoughtBubble {
                     if (visible.charAt(i) == ' ') continue;
                     int at = x + px.textWidth(visible.substring(0, i) + visible.charAt(i)) - px.textWidth(visible.substring(i, i + 1));
                     int up = (int) Math.round(Math.sin(System.nanoTime() / 2.4e8 + i * 0.7));
-                    px.text(visible.substring(i, i + 1), at + 1, y + up + 1, VOICE_SHADE);
-                    px.text(visible.substring(i, i + 1), at, y + up, VOICE);
+                    px.text(visible.substring(i, i + 1), at + 1, y + up + 1, active.golden ? GOLD_SHADE : VOICE_SHADE);
+                    px.text(visible.substring(i, i + 1), at, y + up, active.golden ? GOLD : VOICE);
                 }
             } else {
                 px.text(visible, x + 1, y + 1, Color.BLACK);

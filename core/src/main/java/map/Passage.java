@@ -17,13 +17,14 @@ import ui.PaintWipe;
 public final class Passage {
 
     /** How a way looks: a road is painted over, the others get dark in their own manner. */
-    public enum Look { ROAD, HOUSE, CAVE, STAIRS }
+    public enum Look { ROAD, HOUSE, CAVE, STAIRS, FALL }
 
     private enum Part { NONE, OUT, IN, REST }
 
     private static final int HOLD = 3, MUSIC = 70;
-    private static final int[] OUT = { 34, 38, 34, 30 }, IN = { 32, 28, 58, 26 }; // ticks, for each look
+    private static final int[] OUT = { 34, 38, 34, 30, 30 }, IN = { 32, 28, 58, 26, 44 }; // ticks, for each look
     private static final double WALK = 1.6;    // tiles
+    private static final int DROP = 20;        // ticks from above until they land
     private static final int THROUGH = 44;     // so far into a door or a cave, whatever the walls say
 
     private final GamePanel gp;
@@ -48,6 +49,17 @@ public final class Passage {
     public boolean isOn() { return part == Part.OUT || part == Part.IN; }
     public boolean isArriving() { return part == Part.IN; }
 
+    /** Ticks since they fell into a pit that leads here, or 0. */
+    public int fallTick() { return part == Part.OUT && look == Look.FALL ? Math.max(1, t) : 0; }
+    public int fallEdge() { return exit == null ? homeY + gp.tileSize : exit.box().y + exit.box().height; }
+
+    /** They come from above: so many pixels to go. */
+    public int fallsFrom() {
+        if (part != Part.IN || look != Look.FALL || t >= HOLD + DROP) return 0;
+        float k = Math.max(0, t - HOLD) / (float) DROP;
+        return Math.round((1 - k * k) * gp.tileSize * 5 / 4f) * 4;
+    }
+
     int homeX() { return homeX; }
     int homeY() { return homeY; }
 
@@ -70,8 +82,9 @@ public final class Passage {
         homeX = hero().worldX;
         homeY = hero().worldY;
         dir = by == null ? hero().direction : by.door() ? side(by.x() - hero().getCenterX(), by.y() - (homeY + gp.tileSize * 3 / 4)) : hero().wayGone();
-        walks = by != null;
+        walks = by != null && look != Look.FALL;
         left = (int) (WALK * gp.tileSize);
+        if (by != null && by.looks().equals("hole") && dir == Entity.DIR_UP) left = Math.max(0, Math.min(left, hero().ground().y - by.box().y - gp.tileSize / 2)); // not out of the top of it
         lock();
         hero().standReady();
         int song = gp.worldGuide.song(to);
@@ -99,7 +112,8 @@ public final class Passage {
         t++;
         switch (part) {
             case OUT -> {
-                if (look != Look.HOUSE || t > 9) walk(hero().goingSpeed(), true);
+                if (look == Look.FALL) slides();
+                else if (look != Look.HOUSE || t > 9) walk(hero().goingSpeed(), true);
                 if (fades) gp.audio.hushMusic(Math.max(0f, 1f - t / (float) (out() - 2)));
                 sound();
                 if (t <= out()) break;
@@ -110,7 +124,8 @@ public final class Passage {
             case IN -> {
                 if (t > HOLD) walk(hero().goingSpeed(), false);
                 sound();
-                if (t > HOLD + 12 && left <= 0) release();
+                if (look == Look.FALL && t == HOLD + DROP) lands();
+                if (t > HOLD + (look == Look.FALL ? DROP + 8 : 12) && left <= 0) release();
             }
             default -> { if (t > HOLD + in()) part = Part.NONE; }
         }
@@ -127,6 +142,23 @@ public final class Passage {
 
     /** Some key that is not for walking. */
     public void hurry() { if (part == Part.IN && t > HOLD) t += 6; }
+
+    /** To the middle of the pit, while they fall. */
+    private void slides() {
+        Rect b = exit.box(), f = hero().ground();
+        if (t == 1) gp.playSE(audio.SFX.SWING_HEAVY, 0.7f, 0.5f);
+        if (t > 8) return;
+        hero().worldX += (b.x + b.width / 2 - f.x - f.width / 2) / (9 - t);
+        hero().worldY += (b.y + b.height * 5 / 8 - f.y - f.height / 2) / (9 - t);
+    }
+
+    private void lands() {
+        int foot = homeY + gp.tileSize - 6;
+        entity.Bits.dust(gp, hero().getCenterX() - 12, foot, 6);
+        entity.Bits.dust(gp, hero().getCenterX() + 12, foot, 6);
+        gp.playSE(audio.SFX.THUD, 0.9f, 0.9f);
+        gp.screenShake.shakeMedium();
+    }
 
     // ── In ───────────────────────────────────────────────────────────────────
 
@@ -149,7 +181,7 @@ public final class Passage {
         gp.eHandler.arrived();
         gp.exitSense.forget();
         gp.traces.arrive(gp.worldGuide.ambience(from), rain);
-        if (look == Look.ROAD || look == Look.CAVE) gp.ui.arrivedAt(gp.worldGuide.name(gp.mapManager.currentMapId));
+        if (look == Look.ROAD || look == Look.CAVE || look == Look.FALL) gp.ui.arrivedAt(gp.worldGuide.name(gp.mapManager.currentMapId));
         if (fades) musicIn = MUSIC;
         gp.viewChanged();
     }
@@ -238,6 +270,8 @@ public final class Passage {
 
     /** What the map says about this exit, or what fits the two places. */
     Look look(String from, String to, WorldGuide.Exit by) {
+        if (by.looks().equals("hole")) return Look.CAVE;
+        if (by.looks().equals("fall")) return Look.FALL;
         for (Look l : Look.values()) if (l.name().equalsIgnoreCase(by.looks())) return l;
         boolean in = gp.worldGuide.isIndoors(to), out = gp.worldGuide.isIndoors(from);
         if (in && out) return Look.STAIRS;
@@ -248,12 +282,12 @@ public final class Passage {
 
     boolean isDark(String map) {
         String a = gp.worldGuide.ambience(map);
-        return a != null && (a.contains("cave") || a.contains("dungeon"));
+        return a != null && (a.contains("cave") || a.contains("lush") || a.contains("dungeon"));
     }
 
     /** How light the Heir is: they get dark in a door or a cave. */
     public float heroShade() {
-        if (!isOn() || look == Look.ROAD) return gp.exitSense.heroShade();
+        if (!isOn() || look == Look.ROAD || look == Look.FALL) return gp.exitSense.heroShade();
         int gone = (int) (Math.abs(hero().worldX - homeX) + Math.abs(hero().worldY - homeY));
         boolean dark = part == Part.OUT ? look == Look.CAVE ? toDark || !fromDark : gp.worldGuide.isIndoors(gp.mapManager.nextMapId) || look == Look.STAIRS
                 : look == Look.CAVE ? fromDark && !toDark : look == Look.HOUSE && !gp.worldGuide.isIndoors(gp.mapManager.currentMapId);
@@ -272,6 +306,10 @@ public final class Passage {
                 wipe.circle(g2, x, y, Math.min(1f, k));
             }
             case STAIRS -> wipe.circle(g2, x, y, k);
+            case FALL -> {
+                if (part == Part.OUT) k = Math.max(0f, (t - 12) / (out() - 13f));
+                wipe.depth(g2, x, y, Math.min(1f, k), false);
+            }
             case CAVE -> wipe.depth(g2, x, y, k, fromDark && !toDark && gp.eManager.nightLevel() < 0.5f);
         }
     }

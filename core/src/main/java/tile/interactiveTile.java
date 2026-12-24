@@ -28,6 +28,13 @@ public class interactiveTile extends Entity {
         solidAreaDefaultY = solidArea.y;
     }
 
+    /** It can be used now, from interactRange away. */
+    public boolean isUsable() { return false; }
+    /** The signal it sends or waits for, or null. */
+    public String signal() { return null; }
+    /** Its signal does not count any more: as it was in the beginning. */
+    public void unsolved() { }
+
     // By default, no weapon destroys it
     public boolean isCorrectItem(Entity entity) {
         return false;

@@ -12,8 +12,8 @@ final class PixelHud {
 
     private static final PixelUi.Theme T = PixelUi.WOOD;
 
-    private static final int MARGIN = 4;
-    private static final int LIFE_W = 100, LIFE_H = 35;
+    static final int MARGIN = 4;
+    static final int LIFE_W = 100, LIFE_H = 35;
     private static final int COINS_W = 46;
     private static final int QUEST_W = 108, QUEST_MAX_W = 140;
     private static final int SKILL_W = 70;
@@ -57,16 +57,18 @@ final class PixelHud {
     /** Top right: coins, plus bag space and skill points while a menu is open. */
     void pockets(GdxRenderer g2, boolean all) {
         begin(g2);
-        pocket(0, "hud/coin", String.valueOf(gp.player.coin), T.gold());
+        pocket(0, "hud/coin", String.valueOf(gp.ui.news.purse()), T.gold(), all ? 0 : gp.ui.news.coinJump());
         if (!all) return;
-        pocket(1, "hud/bag", gp.player.inventory.size() + "/" + gp.player.maxInventorySize, T.text());
-        pocket(2, "hud/skill", String.valueOf(gp.player.skillPoints), T.text());
+        pocket(1, "hud/bag", gp.player.inventory.size() + "/" + gp.player.maxInventorySize, T.text(), 0);
+        pocket(2, "hud/skill", String.valueOf(gp.player.skillPoints), T.text(), 0);
     }
 
-    private void pocket(int row, String icon, String value, Color c) {
-        int w = Math.max(COINS_W, px.textWidth(value) + 24);
-        int x = px.w - MARGIN - w, y = MARGIN + row * 19;
-        px.box(x, y, w, 17, T.panel(), T.edge());
+    static int pocketWidth(PixelUi px, String value) { return Math.max(COINS_W, px.textWidth(value) + 24); }
+
+    private void pocket(int row, String icon, String value, Color c, int jump) {
+        int w = pocketWidth(px, value);
+        int x = px.w - MARGIN - w, y = MARGIN + row * 19 - jump;
+        px.box(x, y, w, 17, T.panel(), jump > 0 ? T.gold() : T.edge());
         px.icon(icon, x + 4, y + 4);
         px.text(value, x + w - 5 - px.textWidth(value), y + 5, c);
     }
@@ -155,20 +157,5 @@ final class PixelHud {
             String line = i == shown - 1 && lines.size() > shown ? px.fit(lines.get(i) + " " + lines.get(i + 1), inner) : lines.get(i);
             px.text(line, x + 6, y + 15 + i * 10, T.text());
         }
-    }
-
-    // ── News on the left ("New quest", "Picked up ...") ──────────────────────
-
-    /** hidden runs from 0 (in place) to 1 (fully off the left edge). Returns the height used. */
-    int message(GdxRenderer g2, String text, Color c, Sprite icon, int top, float hidden) {
-        begin(g2);
-        int h = icon != null ? 22 : 17;
-        int textX = icon != null ? 24 : 7;
-        int w = textX + px.textWidth(text) + 6;
-        int x = MARGIN - Math.round(hidden * (w + MARGIN)), y = MARGIN + LIFE_H + 25 + top; // below Blink, above the map title
-        px.box(x, y, w, h, T.panel(), T.edge());
-        if (icon != null) px.image(icon, x + 5, y + 3, 16, 16);
-        px.text(text, x + textX, y + (h - 7) / 2, c);
-        return h + 2;
     }
 }

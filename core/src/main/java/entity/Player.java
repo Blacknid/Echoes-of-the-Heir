@@ -276,6 +276,7 @@ public class Player extends Entity {
         solidAreaDefaultY = solidArea.y;
         solidArea.width  = gp.tileSize * 24 / 64;  // 24px at 64px tile
         solidArea.height = gp.tileSize * 22 / 64;  // 22px at 64px tile
+        feetArea.setBounds(solidArea.x, gp.tileSize * 44 / 64, solidArea.width, gp.tileSize * 18 / 64);
         // Inertia/wind hitbox: covers most of the on-screen body so wind pushes on a
         // person-sized area, not just the feet. ~44px wide × ~52px tall at a 64px tile.
         inertiaArea.x = gp.tileSize * 10 / 64;
@@ -357,6 +358,7 @@ public class Player extends Entity {
         getPlayerDeathImages();
         getPlayerSwimImages();
         getPlayerClimbImages();
+        getPlayerPushImages();
         setItems();
         setDialogue();
     }
@@ -501,6 +503,14 @@ public class Player extends Entity {
         swimFrames[DIR_RIGHT] = frames[3];
     }
 
+    /** One that was painted for it is used if it is there: rows as in the walking sheet. */
+    private void getPlayerPushImages() {
+        String path = "/res/player/player_pushing";
+        Sprite sheet = util.ResourceCache.loadImageIfPresent(path + ".png");
+        int n = sheet == null ? 0 : Math.max(1, sheet.getWidth() * 4 / Math.max(1, sheet.getHeight()));
+        pushFrames = sheet == null ? null : loadSheetVariable(path, new int[] { n, n, n, n });
+    }
+
     private void getPlayerClimbImages() { climbFrames = loadSheetVariable("/res/player/player_climbing", new int[] { 4, 4, 4 }); }
 
     private Sprite getSwimFrame(int dir, int frame) {
@@ -539,6 +549,14 @@ public class Player extends Entity {
         tickFires();
         tickShadow();
         freezeForDialogueOrCutscene();
+        if (gp.fall.hasHero()) {
+            tickCooldownsAndTimers();
+            thrown.update();
+            keyH.enterPressed = keyH.dashPressed = gp.mouseH.leftClicked = false;
+            gp.fall.tickHero();
+            updateCamera();
+            return;
+        }
         if (hop.isOn()) {
             tickCooldownsAndTimers();
             thrown.update();
@@ -570,11 +588,22 @@ public class Player extends Entity {
     /** In high grass, and it is a while since the last blow: monsters notice them later. */
     public boolean inHighGrass() { return hiddenIn != null && gp.ticks() - shownAt > 90; }
 
+    /** Where the feet are, like {@link #solidArea}, which is at the waist: for all things that stand on the ground, but not for walls (maps are drawn for those). */
+    public final gfx.geom.Rect feetArea = new gfx.geom.Rect();
+    /** Walking into a hole in a wall: the line right before that wall. Otherwise 0. */
+    public int inHole() {
+        gfx.geom.Rect feet = ground();
+        for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.Hole w && w.leadsAway() && !w.covers() && w.way().intersects(feet)) return w.bottom() + 1;
+        return 0;
+    }
+
+    @Override public gfx.geom.Rect ground() { return new gfx.geom.Rect(worldX + feetArea.x, worldY + feetArea.y, feetArea.width, feetArea.height); }
+
     /** Whether the feet are in high grass. */
     private void lookForHighGrass() {
         if (attacking || thrown.isAway() && thrown.isBusy()) shownAt = gp.ticks();
         hiddenIn = null;
-        int x = worldX + solidArea.x + solidArea.width / 2, y = worldY + solidArea.y + solidArea.height / 2;
+        int x = getCenterX(), y = worldY + feetArea.y + feetArea.height / 2;
         for (Entity e : gp.iTile) if (e instanceof tile.IT_GrassPatch plant && plant.hides() && plant.isAt(x, y) && plant.isUp() && plant.flat() < 0.75f && !gp.eHandler.secrets.decks.apart(this, plant)) hiddenIn = plant;
     }
 
@@ -760,7 +789,6 @@ public class Player extends Entity {
         if (cutCooldown > 0 && --cutCooldown == 0) readyBlink = READY_BLINKS;
         if (focus > 0) focus--;
         if (sinceArrival < 1000) sinceArrival++;
-        if (++sincePush > 3) pushHeld = 0;
         if (expGlow > 0) expGlow--;
         tickGold();
 
@@ -927,7 +955,7 @@ public class Player extends Entity {
                 if (moving) climber.moved(movingDown);
             }
 
-            if (!dashing && !isSwimming && !isCharging() && !keyH.enterPressed && hop.lean(movingLeft, movingRight, movingDown, movingUp)) {
+            if (!dashing && !isSwimming && !isCharging() && !keyH.enterPressed && gp.ticks() - pushedAt > 40 && hop.lean(movingLeft, movingRight, movingDown, movingUp)) {
                 currentSpeed = 0f;
                 return false;
             }
@@ -954,8 +982,8 @@ public class Player extends Entity {
                 pWalkStateTime = 0f; // restart the walk cycle cleanly on movement start
             }
             wasMovingLastFrame = true;
-            updateSprite();
-            if (!dashing && !isSwimming && !climber.isHolding()) {
+            if (!isPushing()) updateSprite();
+            if (!isPushing() && !dashing && !isSwimming && !climber.isHolding()) {
                 footstepParticleCounter++;
                 int bobInterval = Math.max(2, 48 / Math.max(1, speed)) * 4;
                 if (footstepParticleCounter >= bobInterval) {
@@ -1272,6 +1300,10 @@ public class Player extends Entity {
     }
 
     public boolean isDashing() { return dashing; }
+    /** Jumping or thrown back: cannot stand still now. */
+    public boolean isInTheAir()  { return hop.isOn() || knockBack; }
+    /** In the middle of something that should not be cut off. */
+    public boolean isInAMove()   { return attacking || dashing; }
     private int wasX, wasY;                                      // a tick ago
     private double wayAngle;                                     // where they went since then
 
@@ -1748,7 +1780,7 @@ public class Player extends Entity {
     /** The blade meets an arrow just before it arrives: back with it. */
     private void returnArrows() {
         for (Entity p : gp.projectilesList) {
-            if (!(p instanceof Projectile shot) || shot.isPlayers() || !shot.canReturn() || gp.eHandler.secrets.decks.apart(this, shot)) continue;
+            if (!(p instanceof Projectile shot) || shot.isPlayers() || !shot.canReturn() || gp.eHandler.secrets.apart(this, shot)) continue;
             int x = shot.worldX + shot.solidArea.x + shot.solidArea.width / 2, y = shot.worldY + shot.solidArea.y + shot.solidArea.height / 2;
             double dx = x - getCenterX(), dy = y - getCenterY();
             if (Math.hypot(dx, dy) > gp.tileSize * RETURNS || !attackCone.contains(x, y) && Math.hypot(dx, dy) > gp.tileSize * 0.4) continue;
@@ -1887,6 +1919,10 @@ public class Player extends Entity {
         return since < 0 ? -1f : Math.min(1f, since / (float) swing.ticks(comboStep == 2 ? 11 : 9));
     }
     double swingAngle()      { return attackAngle; }
+    /** A charged blow that is just being struck. */
+    public boolean blowIsCharged() { return flung == null && attacking && focusedSwing; }
+    /** More than plain swinging: charged, a dash attack, a spin or a heavy throw. Only that stops a boss. */
+    public boolean blowBreaks() { return flung != null ? swingStaggers() : attacking && (focusedSwing || move == Move.CUT || move == Move.SPIN); }
     public boolean swingIsHeavy() { return attacking && (comboStep == 2 || focusedSwing); }
     /** Whether a hit of this swing also stops the attack of a steady monster. */
     public boolean swingStaggers() { return flung != null ? flung.traits.heavy() || flung.traits.thrown() == ThrowStyle.HEAVY || flung.traits.thrown() == ThrowStyle.FAR : attacking && (swing.heavy() || swingIsHeavy()); }
@@ -1924,7 +1960,7 @@ public class Player extends Entity {
             wantsThrow = 0;
             if (thrown.canCome()) thrown.call();
             else if (saidAway == 0 && currentWeapon == null) {
-                gp.ui.addMessage("Walk over your sword to take it again.", new Color(255, 170, 120));
+                gp.ui.news.no("Walk over your sword to take it again.");
                 saidAway = 150;
             }
             return;
@@ -2012,7 +2048,7 @@ public class Player extends Entity {
             damageInteractiveTile(i);
             if (gp.iTile[i] == thing) gp.iTile[i].onAttackHit(this);
         });
-        return gp.iTile[i] == thing && !(thing instanceof tile.IT_GrassPatch plant && plant.isBurning()) && (thing.collision || thing instanceof tile.IT_Lever || thing instanceof tile.IT_Statue);
+        return gp.iTile[i] == thing && !(thing instanceof tile.IT_GrassPatch plant && plant.isBurning()) && !(thing instanceof tile.IT_CrackedFloor) && (thing.collision || thing instanceof tile.IT_Lever || thing instanceof tile.IT_Statue);
     }
 
     /** The thrown sword meets a monster. False if that one got out of its way. */
@@ -2173,8 +2209,21 @@ public class Player extends Entity {
         combatFx.drawOver(g2);
         if (gp.gameState == GamePanel.playState) bow.drawOver(g2);
     }
-    public void drawSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawSwing(g2); }
-    public void drawShadowSwing(GdxRenderer g2) { if (!playerDying) combatFx.drawShadow(g2); }
+    public void drawSwing(GdxRenderer g2) {
+        if (playerDying) return;
+        int far = !isThrusting() ? 0 : (int) Math.hypot(worldX - cutFromX(), worldY - cutFromY());
+        if (attacking || chargePosition() > 0f) behindHills(g2, gp.tileSize * 7 / 2 + far, () -> combatFx.drawSwing(g2));
+    }
+
+    /** What the hero holds or swings, but not where a hill is in front of it. */
+    void behindHills(GdxRenderer g2, int reach, Runnable draw) {
+        gp.renderPipeline.hillFront().behind(g2, this, worldX + solidArea.x + solidArea.width / 2, worldY + solidArea.y + solidArea.height, reach, draw);
+    }
+
+    public void drawShadowSwing(GdxRenderer g2) {
+        if (playerDying || !shadowIsThere()) return;
+        gp.renderPipeline.hillFront().behind(g2, null, shadowX() + solidArea.x + solidArea.width / 2, shadowY() + solidArea.y + solidArea.height, gp.tileSize * 7 / 2, () -> combatFx.drawShadow(g2));
+    }
     public void drawSparksBehind(GdxRenderer g2, gfx.geom.Rect thing, int foot) { if (!playerDying) combatFx.drawSparksBehind(g2, thing.x, thing.y, thing.width, thing.height, foot); }
     public void drawOnBack(GdxRenderer g2, Entity weapon, int centerX, int centerY, int px) { combatFx.drawOnBack(g2, weapon, centerX, centerY, px); }
     public void drawFire(GdxRenderer g2, Entity monster) { combatFx.drawFire(g2, monster); }
@@ -2407,6 +2456,13 @@ public class Player extends Entity {
             if (gp.monster[i].tryDodgeIncomingHit()) return;
             if (!gp.monster[i].isInvincibleTo(sessionPlayerId())) {
                 boolean isHeavy = flung == null && swingIsHeavy();
+                boolean pierces = isHeavy && swing.piercing() || flung != null && flung.traits.thrown() == ThrowStyle.PIERCE;
+                boolean fromFront = isInFrontOf(gp.monster[i]);
+                int shield = pierces && gp.monster[i].frontalArmor ? 0 : gp.monster[i].shields(fromFront, pierces || swingStaggers() || move == Move.CUT || move == Move.SPIN);
+                if (shield == 2) {
+                    isBlockedBy(gp.monster[i]);
+                    return;
+                }
                 gp.monster[i].slainBy = way();
                 gp.questManager.struck(gp.monster[i]);
                 float comboMultiplier = flung != null ? flungDamage : move == Move.CUT ? cut.damage : move == Move.SPIN ? SPIN_DAMAGE : switch (comboStep) {
@@ -2430,21 +2486,9 @@ public class Player extends Entity {
                     gp.monster[i].knockBackRemaining = 0;
                     gp.monster[i].knockBack = false;
                 }
-                boolean pierces = isHeavy && swing.piercing() || flung != null && flung.traits.thrown() == ThrowStyle.PIERCE;
                 int damage = Math.max(1, effectiveAttack - (pierces ? 0 : gp.monster[i].defense));
-                boolean blocked = false;
-                if (gp.monster[i].frontalArmor && !pierces) {
-                    int md = gp.monster[i].direction, direction = flung != null ? angleToCardinal(attackAngle) : this.direction;
-                    boolean isFrontalHit =
-                        (md == DIR_DOWN  && direction == DIR_UP)   ||
-                        (md == DIR_UP    && direction == DIR_DOWN)  ||
-                        (md == DIR_LEFT  && direction == DIR_RIGHT) ||
-                        (md == DIR_RIGHT && direction == DIR_LEFT);
-                    if (isFrontalHit) {
-                        damage = Math.max(1, damage / 2);
-                        blocked = true;
-                    }
-                }
+                boolean blocked = shield == 1;
+                if (blocked) damage = Math.max(1, damage / 2);
                 gp.monster[i].life -= damage;
                 generateParticle(this, gp.monster[i]);
 
@@ -2490,6 +2534,27 @@ public class Player extends Entity {
                 }
                 tellOthersOfDamage(i, damage);
             }
+        }
+    }
+
+    /** The player stands where it looks, also a little to the side of that. */
+    private boolean isInFrontOf(Entity m) {
+        int dx = getCenterX() - m.getCenterX(), dy = getCenterY() - m.getCenterY();
+        int ahead = switch (m.direction) { case DIR_UP -> -dy; case DIR_DOWN -> dy; case DIR_LEFT -> -dx; default -> dx; };
+        return ahead > 0 && ahead >= 0.55 * Math.hypot(dx, dy);
+    }
+
+    /** A guard has stopped it: it rings, and throws the sword back a little. */
+    private void isBlockedBy(Entity m) {
+        m.invincible = true;
+        m.invincibleOwnerPid = sessionPlayerId();
+        m.hasBlocked();
+        gp.playSE(SFX.METAL, 1.6f, 1.1f);
+        combatFx.spark((getCenterX() + 2 * m.getCenterX()) / 3, (getCenterY() + 2 * m.getCenterY()) / 3, false);
+        gp.screenShake.kick(attackAngle + Math.PI, 7f);
+        if (swingStop < 3) {
+            gp.triggerHitstop(3 - swingStop);
+            swingStop = 3;
         }
     }
 
@@ -2891,7 +2956,7 @@ public class Player extends Entity {
             if (gp.monster[i].dying || !gp.monster[i].alive) {
                 return;
             }
-            if (gp.monster[i].hurtsByTouch()) hurtBy(gp.monster[i]);
+            if (gp.monster[i].hurtsByTouch() && !gp.eHandler.secrets.apart(this, gp.monster[i])) hurtBy(gp.monster[i]);
         }
     }
 
@@ -3057,28 +3122,26 @@ public class Player extends Entity {
 
     // ── Gold ─────────────────────────────────────────────────────────────────
 
-    private int goldInRow, sinceGold;
+    private int sinceGold;
 
     /** A real one. */
     void gotNugget(gfx.Sprite picture) {
         coin += GoldDrop.NUGGET;
         gp.playSE(SFX.GOT_GEM, 0.9f, 0.7f);
-        gp.ui.addMessage("+1 gold  (+" + GoldDrop.NUGGET + " coins)", new Color(255, 224, 120), picture);
+        gp.ui.news.nugget(picture, GoldDrop.NUGGET);
     }
 
-    /** Some more coins. What comes in quick succession is told in one message. */
-    void gotGold(int value, boolean heard) {
+    /** Some more coins. */
+    public void gotGold(int value, boolean heard) {
         coin += value;
         if (heard) GoldDrop.sound(gp, nuggets++);
-        goldInRow += value;
+        gp.ui.news.coins(value);
         sinceGold = 0;
     }
     private int nuggets;
 
     private void tickGold() {
-        if (goldInRow == 0 || ++sinceGold < 40) return;
-        gp.ui.addMessage("+" + goldInRow + (goldInRow == 1 ? " coin" : " coins"), new Color(255, 212, 108));
-        goldInRow = nuggets = 0;
+        if (nuggets > 0 && ++sinceGold >= 40) nuggets = 0;     // the row of sounds begins anew
     }
 
     /** Ticks the experience bar is still bright after light has reached the player. */
@@ -3087,42 +3150,160 @@ public class Player extends Entity {
 
     // ── Pushing crates and pots ──────────────────────────────────────────────
 
-    private int pushHeld, sincePush;
+    private int pushHeld, pushedAt = -1000, pushDir = -1, pushGone;
+    private tile.Breakable pushed;
+    private boolean pushStuck;
+    private Sprite[][] pushFrames;
 
-    /** Leans against a crate or pot. True if there was one that gives way, and the step has been made. */
+    /** Leaning against a crate or pot right now. */
+    public boolean isPushing() { return pushed != null && gp.ticks() - pushedAt < 3; }
+
+    /**
+     * Leans against a crate or pot. First up to it, then some straining, then it gives way, slowly at first. True if there was one, so that
+     * the step is made.
+     */
     private boolean pushes(int axisDir) {
-        if (dashing || attacking || isSwimming || sessionPlayerId() >= 0) return false;
+        if (dashing || attacking || sessionPlayerId() >= 0) return false;
+        if (isPushing() && pushDir != axisDir) return false;         // one way at a time
         int dx = axisDir == DIR_LEFT ? -1 : axisDir == DIR_RIGHT ? 1 : 0, dy = axisDir == DIR_UP ? -1 : axisDir == DIR_DOWN ? 1 : 0;
-        int reach = speed + 3, x = worldX + solidArea.x, y = worldY + solidArea.y;
+        int reach = speed + 3, x = worldX + feetArea.x, y = worldY + feetArea.y, wide = feetArea.width, tall = feetArea.height, gap = 0, most = 0, aside = 0;
         tile.Breakable found = null;
         for (tile.interactiveTile t : gp.iTile) {
-            if (!(t instanceof tile.Breakable b) || !b.yields() || gp.eHandler.secrets.decks.apart(this, b)) continue;
+            if (!(t instanceof tile.Breakable b) || !b.yields() || isSwimming && !b.floats() || gp.eHandler.secrets.apart(this, b)) continue;
             int bx = b.worldX + b.solidArea.x, by = b.worldY + b.solidArea.y, bw = b.solidArea.width, bh = b.solidArea.height;
-            int overX = Math.min(x + solidArea.width, bx + bw) - Math.max(x, bx), overY = Math.min(y + solidArea.height, by + bh) - Math.max(y, by);
-            int gap = dx > 0 ? bx - x - solidArea.width : dx < 0 ? x - bx - bw : dy > 0 ? by - y - solidArea.height : y - by - bh;
-            if (gap < -2 || gap > reach || (dx != 0 ? overY : overX) < (dx != 0 ? Math.min(solidArea.height, bh) : Math.min(solidArea.width, bw)) / 3) continue;
+            int over = dx != 0 ? Math.min(y + tall, by + bh) - Math.max(y, by) : Math.min(x + wide, bx + bw) - Math.max(x, bx);
+            int far = dx > 0 ? bx - x - wide : dx < 0 ? x - bx - bw : dy > 0 ? by - y - tall : y - by - bh;
+            if (far < -2 || far > reach || over <= most) continue;   // of two, the one that is more in the way
             found = b;
-            break;
+            gap = far;
+            most = over;
+            aside = dx != 0 ? y + tall / 2 < by + bh / 2 ? -1 : 1 : x + wide / 2 < bx + bw / 2 ? -1 : 1;
         }
         if (found == null) return false;
-        sincePush = 0;
-        if (++pushHeld < found.weight().lean()) return false;
+        if (most <= CORNER && !(isPushing() && pushed == found) && roundCorner(dx, dy, aside, most)) return true;
+        if (gap > 0) return comesUpTo(dx * Math.min(gap, speed), dy * Math.min(gap, speed));
+        if (found != pushed || pushDir != axisDir || gp.ticks() - pushedAt > 12) {
+            pushHeld = 0;
+            pushStuck = false;
+        }
+        pushed = found;
+        pushDir = axisDir;
+        pushedAt = gp.ticks();
+        currentSpeed = Math.min(currentSpeed, defaultSpeed * found.weight().most()); // no leap once it is out of the way
+        if (++pushHeld < found.weight().lean()) return true;
         int far = found.push(dx, dy, defaultSpeed);
-        if (far < 0) return false;
-        boolean heavy = found.weight().most() < 0.4f;
-        if ((pushHeld - found.weight().lean()) % (heavy ? 20 : 14) == 0) {
-            gp.playSE(SFX.SCRAPE, heavy ? 0.7f : 0.45f, found.weight().pitch());
-            Bits.dust(gp, found.getCenterX() - dx * found.solidArea.width / 2.0, found.worldY + found.solidArea.y + found.solidArea.height, heavy ? 3 : 1);
+        if (far < 0) {
+            if (!pushStuck) {
+                found.jolt(dx, dy);
+                gp.playSE(SFX.THUD, 0.5f, found.weight().pitch());
+            }
+            pushStuck = true;
+            return true;
+        }
+        pushStuck = false;
+        boolean heavy = found.isHeavy();
+        if ((pushHeld - found.weight().lean()) % (heavy ? 34 : 17) == 0) {
+            gp.playSE(SFX.SCRAPE, heavy ? 0.75f : 0.45f, found.weight().pitch());
+            Bits.dust(gp, found.getCenterX() - dx * found.solidArea.width / 2.0, found.worldY + found.solidArea.y + found.solidArea.height, heavy ? 4 : 1);
         }
         if (far > 0) {
-            int nx = worldX + dx * far, ny = worldY + dy * far;
-            gfx.geom.Rect me = new gfx.geom.Rect(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
-            if (!gp.cChecker.rectHitsCollision(this, me) && !gp.cChecker.isSolidAt(this, nx, ny)) {
-                worldX = nx;
-                worldY = ny;
-            }
+            if (heavy && (pushGone + far) / 10 != pushGone / 10) traces().scrape(found, dx != 0);
+            pushGone += far;
+            comesUpTo(dx * far, dy * far);
         }
         return true;
+    }
+
+    private static final int CORNER = 6;                         // pixels
+
+    /** Only a corner of it is in the way: past it, if there is room. */
+    private boolean roundCorner(int dx, int dy, int aside, int most) {
+        int sx = dx != 0 ? 0 : aside * most, sy = dx != 0 ? aside * most : 0;
+        if (isShut(worldX + sx, worldY + sy) || isShut(worldX + sx + dx * 8, worldY + sy + dy * 8)) return false;
+        int step = Math.min(most, 2);
+        return comesUpTo(Integer.signum(sx) * step, Integer.signum(sy) * step);
+    }
+
+    private boolean isShut(int x, int y) {
+        return gp.cChecker.rectHitsCollision(this, new gfx.geom.Rect(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height)) || gp.cChecker.isSolidAt(this, x, y);
+    }
+
+    /** Something fell on a monster. */
+    public void crushes(int monster, int damage) {
+        gp.monster[monster].slainBy = "crush";
+        gp.playSE(SFX.HIT_HEAVY, 0.9f, 0.8f);
+        wound(monster, damage);
+    }
+
+    /** A monster has fallen into a pit: it counts as beaten. */
+    void fellDown(Entity m) {
+        m.slainBy = "fall";
+        gp.questManager.struck(m);
+        killMonster(m);
+        m.isGone();
+    }
+
+    /** In the middle of a jump or a dash: over a pit, not in it. */
+    /** Something may throw the hero through the air now. */
+    public boolean canBeThrown() {
+        return gp.gameState == GamePanel.playState && !hop.isOn() && !climber.isHolding() && !isSwimming && !playerDying && !gp.fall.hasHero() && !gp.passage.isOn() && !gp.inputLocked;
+    }
+
+    public void throwTo(int x, int y, int ticks, int high) {
+        standReady();
+        hop.throwTo(x, y, ticks, high);
+    }
+
+    /** Glow berries: until this tick the hero gives light. */
+    public int shinesUntil;
+    public boolean shines() { return shinesUntil > gp.ticks(); }
+
+    boolean isLeaping() { return hop.isOn() || dashing || climber.isHolding(); }
+    boolean isDead() { return playerDying; }
+
+    /** Something heavy comes down where the player stands: they are put beside it. */
+    public void isThrownAside(gfx.geom.Rect by, boolean hurts) {
+        for (int far = 4; far <= gp.tileSize * 3 / 2; far += 4) for (int k = 0; k < 8; k++) {
+            double a = Math.PI / 2 + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * Math.PI / 4;
+            int x = worldX + (int) Math.round(Math.cos(a) * far), y = worldY + (int) Math.round(Math.sin(a) * far);
+            gfx.geom.Rect feet = new gfx.geom.Rect(x + solidArea.x, y + solidArea.y, solidArea.width, solidArea.height);
+            if (new gfx.geom.Rect(x + feetArea.x, y + feetArea.y, feetArea.width, feetArea.height).intersects(by) || gp.cChecker.hitsWall(feet) || gp.cChecker.isSolidAt(this, x, y)) continue;
+            worldX = x;
+            worldY = y;
+            if (hurts && !invincible) onHitByEnemy(1, by.x + by.width / 2, by.y + by.height / 2, 2);
+            return;
+        }
+    }
+
+    private Traces traces() { return gp.traces; }
+
+    /** So many pixels on, if there is room. */
+    private boolean comesUpTo(int dx, int dy) {
+        int nx = worldX + dx, ny = worldY + dy;
+        gfx.geom.Rect me = new gfx.geom.Rect(nx + solidArea.x, ny + solidArea.y, solidArea.width, solidArea.height);
+        if (gp.cChecker.rectHitsCollision(this, me) || gp.cChecker.isSolidAt(this, nx, ny)) return false;
+        worldX = nx;
+        worldY = ny;
+        return true;
+    }
+
+    /** Drawn while pushing: the legs go as far as the crate does, and the body leans on it. */
+    private void drawPushing(GdxRenderer g2, int x, int y) {
+        int px = Math.max(1, (int) Math.round(gp.scale)), dir = pushDir;
+        boolean strains = pushStuck || pushHeld < pushed.weight().lean();
+        Sprite[] steps = pushFrames != null && dir < pushFrames.length ? pushFrames[dir] : null;
+        boolean own = steps != null && steps.length > 0 && steps[0] != null;
+        int count = own ? steps.length : walkFrames != null && dir < walkFrames.length && walkFrames[dir] != null ? walkFrames[dir].length : 1, i = strains ? 0 : pushGone / 9 % count;
+        Sprite s = own ? steps[i] : getWalkFrameImage(dir, i + 1);
+        if (s == null) return;
+        if (strains && pushHeld / 5 % 2 == 0) x += px * (dir == DIR_LEFT ? -1 : dir == DIR_RIGHT ? 1 : 0);
+        int size = gp.tileSize, side = dir == DIR_LEFT ? -1 : dir == DIR_RIGHT ? 1 : 0;
+        if (own || side == 0) {
+            g2.drawImage(s, x, y + (own ? 0 : dir == DIR_UP ? -px : px), size, size);
+            return;
+        }
+        int rows = s.nativeHeight(), parts = 4;
+        for (int p = 0; p < parts; p++) g2.drawImageRows(s, p * rows / parts, rows / parts, x + side * px * new int[] { 3, 2, 1, 0 }[p], y + p * size / parts, size, size / parts, null, 1f);
     }
 
     /** Spawn a floating damage number above the target. */
@@ -3161,7 +3342,7 @@ public class Player extends Entity {
                 attackCanceled = true;
                 gp.playSE(SFX.GOT_GEM);
                 coin += coins.coinValue;
-                gp.ui.addMessage("+" + coins.coinValue + " coins", new Color(255, 212, 108));
+                gp.ui.news.coins(coins.coinValue);
                 gp.obj[i] = null;
             }
             else if (gp.obj[i].justLeft) return;
@@ -3173,15 +3354,14 @@ public class Player extends Entity {
                 Entity pickedObject = gp.obj[i];
                 String objectName = pickedObject.name;
                 int pickedAmount = Math.max(1, pickedObject.amount);
+                gp.ui.news.got(pickedObject, pickedAmount);
                 switch (objectName) {
                     case "Potion" -> {
                         gp.obj[i] = null;
-                        gp.ui.addMessage("You've got a potion!", Color.WHITE);
                         break;
                     }
                     case "Boots" -> {
                         gp.obj[i] = null;
-                        gp.ui.addMessage("Speed increased!", Color.WHITE);
                         gp.player.speed += 1;
                         gp.bootsUnlocked = true;
                         break;
@@ -3190,28 +3370,18 @@ public class Player extends Entity {
                         gp.playSE(SFX.EQUIP);
                         hasKey++;
                         gp.obj[i] = null;
-                        gp.ui.addMessage("You got a key!", Color.WHITE);
 
                     }
                     case "Tent" -> {
                         gp.playSE(SFX.EQUIP);
-                        gp.ui.addMessage("You got a tent!", Color.WHITE);
                         break;
                     }
                     case "Spell book" -> {
                         gp.playSE(SFX.EQUIP);
                         gp.obj[i] = null;
-                        gp.ui.addMessage("You got a new weapon!", Color.WHITE);
                         break;
                     }
-                    default -> {
-                        if (pickedAmount > 1) {
-                            gp.ui.addMessage("You got " + pickedAmount + " " + objectName + "!", Color.WHITE);
-                        } else {
-                            gp.ui.addMessage("You got " + objectName + "!", Color.WHITE);
-                        }
-                        break;
-                    }
+                    default -> { }
                 }
                 if (pickedObject.removeOnPickup && gp.obj[i] == pickedObject) {
                     gp.obj[i] = null;
@@ -3258,8 +3428,17 @@ public class Player extends Entity {
             gp.nearbyInteractable = null;
             return;
         }
+        for (tile.interactiveTile t : gp.iTile) {
+            if (t == null || !t.isUsable() || !inReachOf(t, t.interactRange) || !facing(t) || gp.eHandler.secrets.apart(this, t)) continue;
+            gp.nearbyInteractable = t;
+            if (!keyH.enterPressed) return;
+            attackCanceled = true;
+            keyH.enterPressed = false;
+            t.interact();
+            return;
+        }
         for (Entity e : gp.obj) {
-            if (e == null || e.onlyDecoration || e.type != TYPE_OBSTACLE && !GroundItem.isGear(e) || !inReachOf(e, e.interactRange) || !facing(e) || gp.eHandler.secrets.decks.apart(this, e)) continue;
+            if (e == null || e.onlyDecoration || e.type != TYPE_OBSTACLE && !GroundItem.isGear(e) || !inReachOf(e, e.interactRange) || !facing(e) || gp.eHandler.secrets.apart(this, e)) continue;
             gp.nearbyInteractable = e;
             if (!keyH.enterPressed) return;
             attackCanceled = true;
@@ -3273,9 +3452,12 @@ public class Player extends Entity {
     private boolean inReachOf(Entity e, int range) {
         if (range <= 0) return false;
         int x = e.worldX + e.solidArea.x, y = e.worldY + e.solidArea.y;
-        int fx = worldX + solidArea.x + solidArea.width / 2, fy = worldY + solidArea.y + solidArea.height / 2;
-        int dx = Math.max(Math.max(x - fx, 0), fx - x - e.solidArea.width), dy = Math.max(Math.max(y - fy, 0), fy - y - e.solidArea.height);
-        return dx * dx + dy * dy <= range * range;
+        for (gfx.geom.Rect own : new gfx.geom.Rect[] { solidArea, feetArea }) {
+            int fx = worldX + own.x + own.width / 2, fy = worldY + own.y + own.height / 2;
+            int dx = Math.max(Math.max(x - fx, 0), fx - x - e.solidArea.width), dy = Math.max(Math.max(y - fy, 0), fy - y - e.solidArea.height);
+            if (dx * dx + dy * dy <= range * range) return true;
+        }
+        return false;
     }
 
     private boolean facing(Entity e) {
@@ -3303,7 +3485,7 @@ public class Player extends Entity {
                 case DIR_LEFT  -> -dx;
                 default        -> dx;
             };
-            if (ahead <= 0 && d > gp.tileSize * 1.25 || gp.eHandler.secrets.decks.apart(this, n)) continue;
+            if (ahead <= 0 && d > gp.tileSize * 1.25 || gp.eHandler.secrets.apart(this, n)) continue;
             best = n;
             nearest = d;
         }
@@ -3312,7 +3494,7 @@ public class Player extends Entity {
 
     /** Whether a click on somebody is close enough to talk to them. */
     public boolean canTalkTo(Entity n) {
-        return n != null && n.interactRange > 0 && !gp.eHandler.secrets.decks.apart(this, n)
+        return n != null && n.interactRange > 0 && !gp.eHandler.secrets.apart(this, n)
                 && Math.hypot(n.getCenterX() - getCenterX(), n.getCenterY() - getCenterY()) <= Math.max(n.interactRange, gp.tileSize * 2.5);
     }
 
@@ -3356,17 +3538,17 @@ public class Player extends Entity {
             if (selectedItem.type == TYPE_SWORD || selectedItem.type == TYPE_BOOK) {
                 currentWeapon = selectedItem;
                 attack = getAttack();
-                gp.ui.addMessage("Equipped " + selectedItem.name + "!", Color.WHITE);
+                gp.ui.news.aside("Equipped " + selectedItem.name + ".");
                 gp.playSE(SFX.MONSTER_HIT); // equip sound
             } else if (selectedItem.type == TYPE_SHIELD) {
                 currentShield = selectedItem;
                 defense = getDefense();
-                gp.ui.addMessage("Equipped " + selectedItem.name + "!", Color.WHITE);
+                gp.ui.news.aside("Equipped " + selectedItem.name + ".");
                 gp.playSE(SFX.MONSTER_HIT);
             } else if (selectedItem.type == TYPE_CONSUMABLE) {
                 attackCanceled = true;
                 if (selectedItem.use(this) && !"Potion".equals(selectedItem.name)) {
-                    gp.ui.addMessage("Used " + selectedItem.name + ".", Color.WHITE);
+                    gp.ui.news.aside("Used " + selectedItem.name + ".");
                     gp.playSE(SFX.LEVEL_UP); // generic use sound
                     if (selectedItem.amount > 1) {
                         selectedItem.amount--;
@@ -3415,7 +3597,7 @@ public class Player extends Entity {
         attack = getAttack();
         getPlayerAttackImages();
         gp.playSE(SFX.EQUIP);
-        gp.ui.addMessage("You hold the " + item.name + ".", Color.WHITE);
+        gp.ui.news.got(item, 1);
     }
 
     /** How many more things fit into the bag. The place of a thrown sword is kept. */
@@ -3427,9 +3609,10 @@ public class Player extends Entity {
 
     /** Put something into the bag and say so. Boots are put on. False if there is no room. */
     public boolean take(Entity item) {
+        int amount = Math.max(1, item.amount);
         if (!canObtainItem(item)) return false;
         gp.playSE(SFX.EQUIP);
-        gp.ui.addMessage("You got " + (item.amount > 1 ? item.amount + " " : "") + item.name + "!", Color.WHITE);
+        gp.ui.news.got(item, amount);
         if ("boots".equals(item.itemId)) gp.bootsUnlocked = true;
         return true;
     }
@@ -3438,7 +3621,7 @@ public class Player extends Entity {
     public void take(String itemId) {
         Entity item = data.ItemFactory.create(gp, itemId);
         if (item == null || take(item)) return;
-        gp.ui.addMessage("Your bag is full. It lies on the ground.", new Color(255, 170, 120));
+        gp.ui.news.no("Your bag is full. It lies on the ground.");
         GoldDrop.item(gp, item, getCenterX(), worldY + gp.tileSize - 8);
     }
 
@@ -3531,7 +3714,7 @@ public class Player extends Entity {
             if (!gp.mapManager.leave(part)) no = "There is no room for it here.";
         }
         if (no != null) {
-            gp.ui.addMessage(no, new Color(255, 170, 120));
+            gp.ui.news.no(no);
             gp.playSE(SFX.PLAYER_HIT, 0.4f, 1f);
             return;
         }
@@ -3546,7 +3729,7 @@ public class Player extends Entity {
                 getPlayerAttackImages();
             }
         }
-        gp.ui.addMessage("You put down the " + part.name + (part.amount > 1 ? " (" + part.amount + ")" : "") + ".", Color.WHITE);
+        gp.ui.news.aside("You put down the " + part.name + (part.amount > 1 ? " (" + part.amount + ")" : "") + ".");
         gp.playSE(SFX.WEAPON_SWING, 0.4f, 1.3f);
         if (!attacking && aim != null) {
             int dx = spot[0] - getCenterX(), dy = spot[1] - getCenterY();
@@ -3616,7 +3799,7 @@ public class Player extends Entity {
     void pullOut(Entity item) {
         if (pulling != null || dashing || attacking || playerDying || thrown.item() == item) return;
         if (!hasRoomFor(item)) {
-            gp.ui.addMessage("Your bag is full.", new Color(255, 170, 120));
+            gp.ui.news.no("Your bag is full.");
             return;
         }
         pulling = item;
@@ -3672,7 +3855,7 @@ public class Player extends Entity {
         for (int i = 0; i < gp.obj.length; i++) if (gp.obj[i] == item) gp.obj[i] = null;
         gp.mapManager.noLongerLeft(item);
         gp.playSE(SFX.EQUIP);
-        gp.ui.addMessage("You got the " + item.name + "!", Color.WHITE);
+        gp.ui.news.got(item, 1);
         if (item.type == TYPE_SHIELD && currentShield == null) {
             currentShield = item;
             getDefense();
@@ -3694,7 +3877,7 @@ public class Player extends Entity {
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {
         Sprite stands = getIdleFrame(DIR_DOWN, 1);
-        if (isSwimming || isHidden() || stands == null || stands.isHeadless()) return;
+        if (isSwimming || isHidden() || stands == null || stands.isHeadless() || gp.fall.heroDeep() > 0) return;
         GroundShadow.Feet f = GroundShadow.feet(stands);
         int px = Math.max(1, (int) Math.round(gp.scale));
         if (hop.isOn()) {
@@ -3710,7 +3893,9 @@ public class Player extends Entity {
     }
 
     @Override
-    public void draw(GdxRenderer g2) {
+    public void draw(GdxRenderer g2) { gp.fall.drawHero(g2, () -> drawSelf(g2)); }
+
+    private void drawSelf(GdxRenderer g2) {
         // Normally screenX/screenY (the player's fixed on-screen anchor) is exactly where the player
         // draws, the camera IS the player. During a locked-camera cutscene (see ui.BossIntroCutscene)
         // the camera can pan away from the player's real position; this offset shifts the player's
@@ -3745,7 +3930,7 @@ public class Player extends Entity {
         if (isHidden()) return;
         Sprite image;
         int tempScreenX = screenX + camOffsetX;
-        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift() - gp.games.heroHop();
+        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift() - gp.games.heroHop() - gp.passage.fallsFrom() + gp.fall.heroDeep() + gp.eHandler.secrets.sinks(this);
         int frame = Math.max(1, spriteNum);
 
         int drawW = (int)(gp.tileSize * spriteScale);
@@ -3796,9 +3981,11 @@ public class Player extends Entity {
         if (invincible && !dashing && !hop.isOn() && move != Move.CUT && !(pulling instanceof object.OBJ_SwordStone)) drawAlpha *= (invincibleCounter % 4 < 2) ? 0.5f : 0.85f;
         if (drawAlpha < 1.0f) g2.setAlpha(Math.max(0f, drawAlpha));
         boolean armed = !isSwimming;
-        if (armed) drawArms(g2, drawX, drawY, true);
-        g2.drawImage(image, drawX, drawY, drawW, drawH);
-        if (armed) drawArms(g2, drawX, drawY, false);
+        int armsX = drawX, armsY = drawY;
+        if (armed) behindHills(g2, gp.tileSize * 3 / 2, () -> drawArms(g2, armsX, armsY, true));
+        if (isPushing() && !isSwimming && movingThisFrame && !attacking && !dashing && !climber.isHolding()) drawPushing(g2, drawX, drawY);
+        else g2.drawImage(image, drawX, drawY, drawW, drawH);
+        if (armed) behindHills(g2, gp.tileSize * 3 / 2, () -> drawArms(g2, armsX, armsY, false));
         g2.setAlpha(1f);
     }
 

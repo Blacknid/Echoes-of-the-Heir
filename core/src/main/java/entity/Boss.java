@@ -173,13 +173,16 @@ public abstract class Boss extends Entity {
     public void refreshLook() {
         MonsterSheet[] all = sheets();
         deathLook = all[all.length - 1];
-        look = phase2Active && changing == 0 ? deathLook : all[0];
+        boolean second = phase2Active && changing == 0;
+        look = second ? deathLook : all[0];
+        copies = second ? phase2Copies : 0;
         spriteScale = look.scale;
         moves.wears(look);
     }
 
-    // It is followed by so many copies that do what it did a moment ago.
-    protected int copies = 0;
+    // In its second form it is followed by so many copies that do what it did a moment ago.
+    protected int phase2Copies = 0;
+    private int copies = 0;
     private static final int COPY_LAG = 8;
     private static final float[] COPY_ALPHA = {0.4f, 0.22f};
     private record Moment(int x, int y, Sprite picture) { }
@@ -466,6 +469,7 @@ public abstract class Boss extends Entity {
         attackCone = null;
         teleportPhase = TELEPORT_NONE;
         onPath = false;
+        direction = DIR_DOWN; // so that you see it, wherever you stand
         speed = 0;
     }
 
@@ -634,7 +638,7 @@ public abstract class Boss extends Entity {
 
     @Override
     protected Sprite resolveCurrentSprite() {
-        if (dying) return MonsterSheet.at(deathLook.row(Act.DIE, direction), dyingCounter, dyingBlinkTicks);
+        if (dying) return MonsterSheet.at(deathLook.row(Act.DIE, dyingCounter * 4 < dyingBlinkTicks ? direction : DIR_DOWN), dyingCounter, dyingBlinkTicks); // it turns to you
         if (changing > 0) return MonsterSheet.at(look.row(Act.DIE, direction), phase2ChangeTicks - changing, phase2ChangeTicks);
         if (shownFor > SHOWN_FROM && shownFor < SHOWN_FROM + SHOWN_TICKS) return MonsterSheet.at(look.row(Act.WAIT, direction), shownFor - SHOWN_FROM, SHOWN_TICKS);
         if (teleportPhase != TELEPORT_NONE) return MonsterSheet.at(look.own(vanishMove, direction), Math.round((1f - presence()) * TELEPORT_TICKS), TELEPORT_TICKS);
@@ -676,6 +680,7 @@ public abstract class Boss extends Entity {
             dyingAnimation(g2);
             if (wasAlive && !alive) onDefeated();
             if (sprite != null) g2.drawImage(sprite, drawX, drawY, drawSize, drawSize);
+            flashOfLastBlow(g2, sprite, drawX, drawY, drawSize);
             changeAlpha(g2, 1f);
             return;
         }

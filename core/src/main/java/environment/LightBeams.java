@@ -13,7 +13,7 @@ import main.GamePanel;
 
 /**
  * Pixelated light beams falling across a map, and for sunny ones the shade drifting over the ground.
- * Chosen per map with the {@code lightBeams} property in Tiled: sun, moon or cave. The drawing is in
+ * Chosen per map with the {@code lightBeams} property in Tiled: sun, moon, cave or lush. The drawing is in
  * {@code res/shaders/beams.frag}; it runs on every graphics level.
  */
 public final class LightBeams {
@@ -22,15 +22,17 @@ public final class LightBeams {
      * @param lean   how far a beam moves sideways for each pixel down
      * @param width  of a beam, and {@code length} of the patches it is broken into, in art pixels
      * @param beam   strongest alpha of the light, {@code shade} of the dark patches
-     * @param byDay  seen in daylight rather than in the dark
+     * @param when   seen in daylight, in the dark, or always, as through a hole in the roof of a cave
      */
-    private record Style(Color color, float lean, float width, float length, float drift, float beam, float shade, boolean byDay) {}
+    private record Style(Color color, float lean, float width, float length, float drift, float beam, float shade, When when) {}
+    private enum When { DAY, DARK, ALWAYS }
 
     private static Style style(String name) {
         return switch (name) {
-            case "sun"  -> new Style(new Color(255, 236, 170), 0.55f, 34f, 130f, 0.03f, 0.26f, 0.20f, true);
-            case "moon" -> new Style(new Color(130, 170, 255), 0.45f, 22f, 120f, 0.02f, 0.20f, 0f, false);
-            case "cave" -> new Style(new Color(110, 225, 215), 0.28f, 20f, 90f, 0.02f, 0.24f, 0f, false);
+            case "sun"  -> new Style(new Color(255, 236, 170), 0.55f, 34f, 130f, 0.03f, 0.26f, 0.20f, When.DAY);
+            case "moon" -> new Style(new Color(130, 170, 255), 0.45f, 22f, 120f, 0.02f, 0.20f, 0f, When.DARK);
+            case "cave" -> new Style(new Color(110, 225, 215), 0.28f, 20f, 90f, 0.02f, 0.24f, 0f, When.DARK);
+            case "lush" -> new Style(new Color(255, 244, 178), 0.32f, 30f, 150f, 0.015f, 0.30f, 0f, When.ALWAYS);
             default     -> null;
         };
     }
@@ -57,7 +59,7 @@ public final class LightBeams {
     /** The style of the map just loaded; null or an unknown name means none. */
     public void set(String name) {
         style = name == null ? null : style(name.trim().toLowerCase());
-        if (name != null && style == null) System.out.println("MapObjectLoader: unknown lightBeams '" + name + "' (sun, moon, cave)");
+        if (name != null && style == null) System.out.println("MapObjectLoader: unknown lightBeams '" + name + "' (sun, moon, cave, lush)");
     }
 
     public void update() { ticks++; }
@@ -65,7 +67,7 @@ public final class LightBeams {
     public void draw(GdxRenderer g2) {
         if (style == null || failed) return;
         float dark = gp.eManager.lastDarkness, rain = gp.eManager.weatherState == EnvironmentManager.WEATHER_CLEAR ? 0f : gp.eManager.weatherIntensity;
-        float strength = style.byDay ? 1f - (dark - 0.25f) / 0.3f : dark / 0.5f;
+        float strength = style.when == When.ALWAYS ? 1f : style.when == When.DAY ? 1f - (dark - 0.25f) / 0.3f : dark / 0.5f;
         strength = Math.max(0f, Math.min(1f, strength)) * (1f - 0.8f * rain);
         if (strength < 0.02f) return;
         if (shader == null) {
@@ -78,7 +80,7 @@ public final class LightBeams {
         int left = Math.floorDiv(gp.viewLeft(), px), top = Math.floorDiv(gp.viewTop(), px);
         int w = gp.screenWidth / px + 2, h = gp.screenHeight / px + 2;
         int step = (int) (ticks / 60f * STEPS_PER_SECOND);
-        float low = style.byDay ? Math.round(gp.eManager.lowSun() * 32f) / 32f : 0f;
+        float low = style.when == When.DAY ? Math.round(gp.eManager.lowSun() * 32f) / 32f : 0f;
         boolean fits = layer != null && layer.getWidth() == w + MARGIN * 2 && layer.getHeight() == h + MARGIN * 2;
         if (!fits || step != drawnStep || low != drawnLow || style != drawnStyle
                 || left < layerLeft || top < layerTop || left > layerLeft + MARGIN * 2 || top > layerTop + MARGIN * 2) {

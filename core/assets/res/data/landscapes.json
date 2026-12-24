@@ -1,7 +1,8 @@
 {
   "maps": {
     "awakening_cave": "awakening",
-    "awakening_cave_rework": "awakening"
+    "awakening_cave_rework": "awakening",
+    "golden_glade": "woods"
   },
   "places": {
     "village": {
@@ -53,6 +54,23 @@
       ],
       "light": "#ffbe6e",
       "glow": 0.06
+    },
+    "lush": {
+      "sky": ["#0f2220", "#152f29", "#1d3d32", "#294e3a", "#3a6345", "#527c50"],
+      "hills": [
+        {"color": "#2b523c", "height": 133, "speed": 0.03, "foot": -18, "wave": 69},
+        {"color": "#23442f", "height": 92, "speed": 0.07, "foot": -16, "wave": 46},
+        {"color": "#1a3527", "height": 60, "speed": 0.16, "foot": -12, "wave": 34},
+        {"color": "#0f2019", "height": 44, "speed": 0.16, "foot": 0, "wave": 26, "down": true}
+      ],
+      "ground": ["#6b9c49", "#578642", "#437a3c"],
+      "road": ["#8b7e6e", "#7b7167", "#a5977f"],
+      "air": [
+        {"n": 26, "colors": ["#fffccd", "#ffe878"], "x": -4, "y": -2, "size": [1, 1], "sway": 6, "blink": true},
+        {"n": 10, "colors": ["#ffafc8", "#ffe1eb"], "x": -7, "y": 7, "size": [2, 1], "sway": 8}
+      ],
+      "light": "#fff4b2",
+      "glow": 0.04
     },
     "woods": {
       "sky": ["#0c1430", "#111b3c", "#172548", "#1f3156", "#294064", "#34506f"],

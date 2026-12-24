@@ -16,7 +16,7 @@ public class IT_Bridge extends interactiveTile {
     private static final int P = 4, PLANK = 4, ROUND = 64; // screen pixels of an art pixel, as big as those of the ground; art pixels: a step in length, and after so many the art repeats
     /** How wide the boards are, with the gap behind each. */
     private static final int[] BOARDS = {5, 4, 6, 5, 4, 5, 6, 4, 5, 5, 6, 4, 5};
-    private static final int EACH = 5, DONE = 1_000_000; // ticks until the next plank; it has been there for long
+    private static final int DONE = 1_000_000, FALLS = 7; // ticks: it has been there for long; until a plank is down
 
     public final String after;
     /** Which end gives it its height: left, right, top or bottom; empty = the one at the lower hill. */
@@ -57,25 +57,121 @@ public class IT_Bridge extends interactiveTile {
 
     private boolean across() { return w >= h; }
     private int planks() { return Math.max(1, (across() ? w : h) / (PLANK * P)); }
-    public boolean isOpen() { return laid >= (planks() - 1) * EACH; }
+    public boolean isOpen() { return laid >= opens; }
+    /** At least its first plank is there. */
+    public boolean isLaid() { return laid >= 0; }
+
+    // ── How it is laid ───────────────────────────────────────────────────────
+
+    private int opens;                                   // ticks after the first plank
+    private float pace = 5f;                             // ticks from one plank to the next: a long one takes hardly longer than a short one
+    private boolean backwards;                           // it begins at the end where the player is
+    private map.Decks.Deck plan;                         // what it will be, while it is laid
+    private int heard, landed;
+    private float shaded = 1f;                           // the shadow of the hill comes last
+
+    private boolean fromTheEnd() {
+        int at = across() ? gp.player.getCenterX() - worldX : gp.player.worldY + gp.tileSize - worldY;
+        return at > (across() ? w : h) / 2;
+    }
+
+    private void lay() {
+        plan = gp.eHandler.secrets.decks.wouldBe(this);
+        laid = heard = landed = 0;
+        opens = Integer.MAX_VALUE;                       // for deck()
+        backwards = fromTheEnd();
+        int n = Math.max(1, lastDrawn() - firstDrawn());
+        pace = Math.max(1.5f, Math.min(5f, 130f / n));
+        opens = Math.round((n - 1) * pace) + FALLS + 2;
+        unrolled = shaded = 0f;
+    }
+
+    private boolean isAllThere() { return isOpen() || laid < 0; } // or it is the plan in the map editor
+
+    /** Ticks since the plank here came; less than 0 = not yet. In art pixels along the bridge. */
+    private float age(int at) {
+        if (isAllThere()) return DONE;
+        int first = firstDrawn(), last = lastDrawn(), i = Math.max(0, Math.min(last - first - 1, Math.floorDiv(at, PLANK) - first));
+        return laid - (backwards ? last - first - 1 - i : i) * pace;
+    }
+
+    /** How many planks have been there for so long. */
+    private int reach(int ticks) { return laid < ticks ? 0 : Math.min(lastDrawn() - firstDrawn(), (int) ((laid - ticks) / pace) + 1); }
+    private int from(int ticks) { return isAllThere() || !backwards ? firstDrawn() : lastDrawn() - reach(ticks); }
+    private int to(int ticks) { return isAllThere() || backwards ? lastDrawn() : firstDrawn() + reach(ticks); }
+
+    /** Art pixels above its place: it falls, and gives a little when it lands. */
+    private static int above(float age) { return age >= FALLS + 3 ? 0 : age >= FALLS ? -1 : Math.round(8 * (1 - age * age / (FALLS * FALLS))); }
+
+    /** In the world: where the next plank comes. */
+    public int workX() { return across() ? worldX + tip() : worldX + w / 2; }
+    public int workY() { return across() ? worldY + h / 2 : worldY + tip(); }
+    private int tip() {
+        if (laid < 0) return fromTheEnd() ? across() ? w : h : 0;
+        return (backwards ? from(0) : to(0)) * PLANK * P;
+    }
+
+    private void lands() {
+        int n = reach(FALLS);
+        if (n <= landed) return;
+        landed = n;
+        int along = (backwards ? from(FALLS) : to(FALLS)) * PLANK * P, side = n % 2 == 0 ? 4 : (across() ? h : w) - 4;
+        int x = across() ? worldX + along : worldX + side, y = across() ? worldY + side : worldY + along;
+        if (laid - heard >= 5) {
+            heard = laid;
+            gp.playSE(SFX.WOOD, 0.45f, 0.82f + n * 7 % 5 * 0.05f);
+        }
+        if (n % 2 != 0 || !isInView()) return;
+        if (plan != null) {
+            int drop = drop(plan), foot = across() ? worldY + h + drop - 8 : y + drop;
+            entity.Bits.crumbs(gp, SecretArt.folder(gp, style), SecretArt.frame(gp, style, "bridge", 1, 0), x, foot, drop);
+        } else if (gp.eHandler.isInWaterZone(x - 4, y - 4, 8, 8)) entity.Bits.plop(gp, across() ? x : x + (side == 4 ? -14 : 14), across() ? worldY + h + 10 : y);
+        else entity.Bits.dust(gp, x, y, 1);
+    }
+
+    private void ready() {
+        laid = Math.max(laid, opens);
+        plan = null;
+        gp.playSE(SFX.THUD, 0.55f, 0.95f);
+        if (!isInView()) return;
+        gp.screenShake.shakeLight();
+        int at = (backwards ? firstDrawn() : lastDrawn()) * PLANK * P;
+        for (int i = 0; i < 3; i++) entity.Bits.dust(gp, across() ? worldX + at : worldX + w * i / 2.0, across() ? worldY + h * i / 2.0 : worldY + at, 3);
+    }
 
     /** Goes on even when the player is far away from its corner. */
     public void tick() {
         if (laid < 0) {
-            if (gp.eHandler.secrets.arrived(after)) laid = known ? 0 : DONE;
-        } else if (!isOpen() || laid < planks() * EACH) {
+            if (gp.eHandler.secrets.arrived(after)) {
+                if (known) lay();
+                else laid = DONE;
+            }
+        } else if (!isOpen()) {
             laid++;
-            if (laid % EACH == 0) gp.playSE(SFX.WOOD, 0.5f, 0.85f + laid / EACH % 4 * 0.08f);
+            lands();
+            if (isOpen()) ready();
         }
         known = true;
         map.Decks.Deck high = deck();
         if (high != null && isOpen()) trodden(high);
         swing();
         boolean down = isLadderDown();
+        if (isLaid() && !isOpen()) return;
+        shaded = Math.min(1f, shaded + 0.05f);
         unrolled = unrolled < 0 ? down ? 1f : 0f : down ? Math.min(1f, unrolled + 0.05f) : 0f;
     }
 
-    private map.Decks.Deck deck() { return gp.eHandler.secrets.decks.of(this); }
+    @Override public String signal() { return after; }
+    @Override public void unsolved() { if (after.isEmpty()) return;
+        laid = -1;
+        plan = null;
+    }
+
+    /** What it is as a high bridge, also while it is laid; null if it is none. */
+    public map.Decks.Deck deck() {
+        if (laid >= 0 && !isOpen()) return plan;
+        return gp.eHandler.secrets.decks.of(this);
+    }
     private map.DeckEnd end() {
         map.Decks.Deck d = deck();
         return d == null ? null : d.end;
@@ -169,7 +265,7 @@ public class IT_Bridge extends interactiveTile {
             while (n < wide && (rim == null || cut(n + BESIDE * P) == cut)) n += P;
             for (int k = 2; k > 0; k--) {
                 int a = e.dir > 0 ? cut - k * step : cut, size = k * step;
-                g2.setAlpha(clear * 0.2f);
+                g2.setAlpha(clear * shaded * 0.2f);
                 if (across) g2.fillRect(a - left, worldY + s - top, size, n - s);
                 else g2.fillRect(worldX + s - left, a - top, n - s, size);
             }
@@ -209,7 +305,7 @@ public class IT_Bridge extends interactiveTile {
     /** Null if nothing of it has to be drawn before the planks. */
     public entity.Entity ladder() {
         map.DeckEnd e = end();
-        if (e == null || e.rise < 0 || e.kind == map.DeckEnd.Kind.WALL || e.isOpen() && e.isHidden()) return null;
+        if (e == null || !isOpen() || e.rise < 0 || e.kind == map.DeckEnd.Kind.WALL || e.isOpen() && e.isHidden()) return null;
         ladder.worldX = e.artX() - gp.tileSize / 2;
         ladder.worldY = (e.isOpen() ? e.artTop() : e.rollY()) - gp.tileSize;
         return ladder;
@@ -299,7 +395,7 @@ public class IT_Bridge extends interactiveTile {
     /** All that is seen of it from above, with its rails; null while no plank is there, or if it is far away. */
     public Rect drawnBounds() {
         if (laid < 0 || !isInView()) return null;
-        int a = firstDrawn() * PLANK * P, b = lastDrawn() * PLANK * P, over = (TALL - 3) * P, side = 2 * P;
+        int a = from(0) * PLANK * P, b = to(0) * PLANK * P, over = (TALL - 3) * P, side = 2 * P;
         return across() ? new Rect(worldX + a - side, worldY - over, b - a + 2 * side, h + over + 9 * P) : new Rect(worldX - side, worldY + a - over, w + 2 * side, b - a + over + side);
     }
 
@@ -357,9 +453,9 @@ public class IT_Bridge extends interactiveTile {
     /** What holds it up. They are only seen: whoever walks there goes past them. */
     public java.util.List<? extends entity.Entity> legs() {
         map.Decks.Deck d = deck();
-        if (d == null || !isOpen() && !gp.mapEditor.isActive()) return java.util.List.of();
+        if (d == null) return java.util.List.of();
         lookBelow(d);
-        return legs;
+        return isAllThere() ? legs : legs.stream().filter(l -> l.age() >= 0).toList();
     }
 
     private final class Leg extends entity.Entity {
@@ -372,11 +468,15 @@ public class IT_Bridge extends interactiveTile {
             worldY = foot - gp.tileSize;
             solidArea.setBounds(0, gp.tileSize, 0, 0);
         }
+        /** It is let down once the planks above it lie. */
+        private float age() { return IT_Bridge.this.age((worldX - IT_Bridge.this.worldX) / P + POST / 2) - FALLS; }
         @Override public Rect artBounds() { return new Rect(worldX, IT_Bridge.this.worldY, POST * P, foot - IT_Bridge.this.worldY); }
         @Override public void draw(GdxRenderer g2) {
             Sprite art = SecretArt.frame(gp, style, "bridge_legs", 1, 0);
             if (art == null) return;
-            int x = worldX - gp.viewLeft(), from = IT_Bridge.this.worldY + h + 5 * P, to = foot - 2 * P, top = gp.viewTop();
+            int x = worldX - gp.viewLeft(), from = IT_Bridge.this.worldY + h + 5 * P, most = (foot - 2 * P - from) / P, long_ = Math.max(1, Math.round(most * Math.min(1f, (age() + 1) / 14f))), to = from + long_ * P, top = gp.viewTop();
+            boolean stands = long_ >= most;
+            if (stands) to = foot - 2 * P;
             int feet = gp.player.worldY + gp.tileSize;
             boolean hides = feet < foot + 4 && feet > from && Math.abs(gp.player.getCenterX() - worldX - POST * P / 2) < 22 && gp.eHandler.secrets.decks.on(gp.player) == null;
             clear += Math.max(-0.06f, Math.min(0.06f, (hides ? 0.45f : 1f) - clear));
@@ -386,13 +486,13 @@ public class IT_Bridge extends interactiveTile {
                 int rows = Math.min(16, (to - y) / P);
                 g2.drawImage(art, x, y - top, x + POST * P, y - top + rows * P, 0, 0, POST, rows);
             }
-            g2.drawImage(art, x - P, to - P - top, x + 7 * P, to + 3 * P - top, 0, 16, 8, 20);
-            if (to - from > 14 * P) { // braces up to the boards
+            if (stands) g2.drawImage(art, x - P, to - P - top, x + 7 * P, to + 3 * P - top, 0, 16, 8, 20);
+            if (stands && to - from > 14 * P) { // braces up to the boards
                 g2.drawImage(art, x - 8 * P, from - top, x + P, from + 10 * P - top, 8, 0, 17, 10);
                 g2.drawImage(art, x + 5 * P, from - top, x + 14 * P, from + 10 * P - top, 20, 0, 29, 10);
             }
             g2.setShade(1f);
-            if (gp.eHandler.isInWaterZone(worldX, foot - 8, POST * P, 8)) {
+            if (stands && gp.eHandler.isInWaterZone(worldX, foot - 8, POST * P, 8)) {
                 g2.setColor(new gfx.Color(222, 242, 255));
                 g2.setAlpha(0.5f);
                 g2.fillRect(x - 2 * P, foot - P - top, 10 * P, P);
@@ -420,6 +520,10 @@ public class IT_Bridge extends interactiveTile {
         g2.setColor(SHADE);
         if (!d.across) { // it hides most of its shadow itself
             int from = Math.max(d.gap0 - 14, worldY + firstPlank() * PLANK * P) + drop(d) / 4, to = Math.min(d.gap1, worldY + lastPlank() * PLANK * P + (d.end == null ? 0 : drop(d) / 4));
+            if (!isAllThere()) {
+                from = Math.max(from, worldY + from(FALLS) * PLANK * P);
+                to = Math.min(to, worldY + to(FALLS) * PLANK * P);
+            }
             if (to <= from) return;
             g2.setAlpha(strong);
             g2.fillRect(worldX - left, from - top, w + 2 * P + aside, to - from);
@@ -432,6 +536,7 @@ public class IT_Bridge extends interactiveTile {
         for (int i = 0; i < ends.length; i++) {
             int x = endsFrom + i * CELL, end = ends[i], wide = Math.min(CELL, d.gap1 + 14 - x);
             if (wide <= 0) break;
+            if (!isAllThere() && age(Math.floorDiv(x + CELL / 2 - worldX, P)) < FALLS) continue;
             strip(g2, x - left, wide, y0 - soft, y0, end, top, strong / 2);
             strip(g2, x - left, wide, y0, y1, end, top, strong);
             strip(g2, x - left, wide, y1, y1 + soft, end, top, strong / 2);
@@ -480,15 +585,16 @@ public class IT_Bridge extends interactiveTile {
     /** Below the boards, with the ends of the logs that lie across it. */
     private void beam(GdxRenderer g2, int x, int y) {
         Sprite art = SecretArt.frame(gp, style, "bridge_legs", 1, 0);
-        if (art == null || !isOpen() && !gp.mapEditor.isActive()) return;
+        if (art == null || laid < 0 && !gp.mapEditor.isActive()) return;
         int a = firstDrawn() * PLANK, b = lastDrawn() * PLANK;
-        for (int c = a; c < b; c += 8) {
-            int n = Math.min(8, b - c);
+        for (int c = from(FALLS) * PLANK, end = to(FALLS) * PLANK; c < end; c += 8) {
+            int n = Math.min(8, end - c);
             part(g2, art, x + c * P, y, x + (c + n) * P, y + 3 * P, 8, 12, 8 + n, 15);
         }
         int spans = Math.max(1, Math.round((b - a) / (float) SPAN));
         for (int i = 0; i < spans; i++) {
-            int at = x + (a + (b - a) * (2 * i + 1) / (2 * spans) - 3) * P;
+            int log = a + (b - a) * (2 * i + 1) / (2 * spans), at = x + (log - 3) * P;
+            if (age(log) < FALLS) continue;
             part(g2, art, at, y - P, at + 6 * P, y + 4 * P, 16, 12, 22, 17);
         }
     }
@@ -496,27 +602,27 @@ public class IT_Bridge extends interactiveTile {
     /** Logs with a post now and then: the far side, or the near one. One that leads down the screen has them on both sides, and its last posts in front. */
     private void rail(GdxRenderer g2, boolean near) {
         Sprite art = SecretArt.frame(gp, style, "bridge_posts", 1, 0);
-        if (art == null || !isOpen() && !gp.mapEditor.isActive()) return;
-        int x = worldX - gp.viewLeft(), y = worldY - gp.viewTop(), a = firstDrawn() * PLANK, b = lastDrawn() * PLANK;
+        if (art == null || laid < 0 && !gp.mapEditor.isActive()) return;
+        int x = worldX - gp.viewLeft(), y = worldY - gp.viewTop(), a = firstDrawn() * PLANK, b = lastDrawn() * PLANK, from = from(FALLS) * PLANK, to = to(FALLS) * PLANK;
         if (!across()) {
             int left = x - 2 * P, right = x + w - (POST - 2) * P, last = y + b * P + P;
             if (near) {
                 if (rim != null) return; // they are below the hill
-                post(g2, art, left, last);
-                post(g2, art, right, last);
+                post(g2, art, left, last, b - 1);
+                post(g2, art, right, last, b - 1);
                 return;
             }
-            for (int c = a; c < b; ) {
-                int src = Math.floorMod(c, ROUND), n = Math.min(b - c, ROUND - src), at = y + c * P;
+            for (int c = from; c < to; ) {
+                int src = Math.floorMod(c, ROUND), n = Math.min(to - c, ROUND - src), at = y + c * P;
                 part(g2, art, left, at, left + POST * P, at + n * P, 64, src, 64 + POST, src + n);
                 part(g2, art, right, at, right + POST * P, at + n * P, 72, src, 72 + POST, src + n);
                 c += n;
             }
             int spans = Math.max(1, Math.round((b - a) / (float) SPAN));
             for (int i = 0; i < spans; i++) {
-                int foot = y + (a + 5 + (b - a - 4) * i / spans) * P;
-                post(g2, art, left, foot);
-                post(g2, art, right, foot);
+                int at = a + (b - a - 4) * i / spans, foot = y + (at + 5) * P;
+                post(g2, art, left, foot, at);
+                post(g2, art, right, foot, at);
             }
             return;
         }
@@ -526,16 +632,23 @@ public class IT_Bridge extends interactiveTile {
             if (e.dir < 0) a += 13;
             else b -= 13;
         }
-        for (int c = a; c < b; ) {
-            int src = Math.floorMod(c, ROUND), n = Math.min(b - c, ROUND - src);
+        for (int c = Math.max(a, from), end = Math.min(b, to); c < end; ) {
+            int src = Math.floorMod(c, ROUND), n = Math.min(end - c, ROUND - src);
             part(g2, art, x + c * P, foot - LOG * P, x + (c + n) * P, foot, src, 0, src + n, LOG);
             c += n;
         }
         int spans = Math.max(1, Math.round((b - a) / (float) SPAN));
-        for (int i = rim != null && e.dir < 0 && a == firstDrawn() * PLANK ? 1 : 0, n = rim != null && e.dir > 0 && b == lastDrawn() * PLANK ? spans - 1 : spans; i <= n; i++) post(g2, art, x + (a - 1 + (b - a - POST + 2) * i / spans) * P, foot + P);
+        for (int i = rim != null && e.dir < 0 && a == firstDrawn() * PLANK ? 1 : 0, n = rim != null && e.dir > 0 && b == lastDrawn() * PLANK ? spans - 1 : spans; i <= n; i++) {
+            int at = a - 1 + (b - a - POST + 2) * i / spans;
+            post(g2, art, x + at * P, foot + P, at + POST / 2);
+        }
     }
 
-    private void post(GdxRenderer g2, Sprite art, int x, int foot) {
+    /** @param at where along the bridge: it is put there once the planks lie */
+    private void post(GdxRenderer g2, Sprite art, int x, int foot, int at) {
+        float age = age(at) - FALLS;
+        if (age < 0) return;
+        foot -= Math.max(0, 4 - Math.round(age)) * P;
         part(g2, art, x, foot - TALL * P, x + POST * P, foot, 0, 16, POST, 16 + TALL);
     }
 
@@ -547,7 +660,7 @@ public class IT_Bridge extends interactiveTile {
         if (across() && e != null && more != null) { // it is held at the rock
             int end = x + (e.dir > 0 ? lastPlank() : firstPlank()) * PLANK * P, a = e.dir > 0 ? end - 24 : end + 24;
             g2.setAlpha(seen);
-            if (rim == null) g2.drawImage(more, a, y + h + P, end, y + h + 9 * P, 22, 0, 28, 8);
+            if (rim == null && age((e.dir > 0 ? lastPlank() : firstPlank() + 1) * PLANK - 1) >= FALLS) g2.drawImage(more, a, y + h + P, end, y + h + 9 * P, 22, 0, 28, 8);
         }
         planks(g2, seen);
         g2.setAlpha(seen);
@@ -556,13 +669,13 @@ public class IT_Bridge extends interactiveTile {
         hillShade(g2, seen);
         g2.setAlpha(seen);
         if (e != null && e.isOpen()) ladder(g2, e, e.rise < 0 || e.isHidden() ? e.artTop() : worldY, Integer.MAX_VALUE);
-        else if (e != null && e.kind == map.DeckEnd.Kind.ROLLED && e.rise < 0) bundle(g2, e);
+        else if (e != null && isOpen() && e.kind == map.DeckEnd.Kind.ROLLED && e.rise < 0) bundle(g2, e);
         g2.setAlpha(1f);
     }
 
     @Override
     public void drawFlat(GdxRenderer g2) {
-        map.Decks.Deck high = gp.eHandler.secrets.decks.of(this);
+        map.Decks.Deck high = deck();
         if (high != null) highShadow(g2, high);
         else {
             planks(g2, 1f);
@@ -577,22 +690,23 @@ public class IT_Bridge extends interactiveTile {
         int x = worldX - gp.viewLeft(), y = worldY - gp.viewTop();
         if (x > gp.screenWidth / gp.viewZoom || y > gp.screenHeight / gp.viewZoom || x + w < 0 || y + h < 0) return;
         int first = firstDrawn() * PLANK, last = lastDrawn() * PLANK; // art pixels, like all here
-        int lies = plan ? last : Math.min(last, first + laid / EACH * PLANK), wide = (across() ? h : w) / P;
+        int lo = plan ? first : from(0) * PLANK, hi = plan ? last : to(0) * PLANK, wide = (across() ? h : w) / P;
         boolean high = deck() != null;
         g2.setColor(SHADE); // it lies a little above the water
         g2.setAlpha(0.34f);
-        if (!high && across()) g2.fillRect(x, y + h + P, lies * P, 3 * P);
+        if (!high && across()) g2.fillRect(x + lo * P, y + h + P, (hi - lo) * P, 3 * P);
         else if (!high) {
-            g2.fillRect(x + w + 2 * P, y, 2 * P, lies * P);
-            g2.fillRect(x, y + lies * P, w + 2 * P, 2 * P);
+            g2.fillRect(x + w + 2 * P, y + lo * P, 2 * P, (hi - lo) * P);
+            g2.fillRect(x, y + hi * P, w + 2 * P, 2 * P);
         }
         g2.setAlpha(clear);
         for (int from = Math.floorDiv(first, ROUND) * ROUND, i = 0; from < last; from += BOARDS[i], i = (i + 1) % BOARDS.length) {
             int a = Math.max(first, from), b = Math.min(last, from + BOARDS[i]);
             if (a >= b) continue;
-            int since = plan ? DONE : laid - (a - first) / PLANK * EACH;
-            if (since < 0) break;
-            int falls = Math.max(0, 4 - since) * P, src = Math.floorMod(a, ROUND); // it drops into place
+            float since = plan ? DONE : age(a);
+            if (since < 0) continue;
+            int falls = Math.max(across() ? -1 : 0, above(since)) * P, src = Math.floorMod(a, ROUND); // it drops into place
+            g2.setAlpha(clear * Math.min(1f, (since + 1) / 4f));
             for (int c = 0; c < wide; ) { // shaded on both sides, and as much between as needed
                 int left = wide - c, side = Math.min(16, wide / 2), part = c == 0 || left <= side ? Math.min(side, left) : Math.min(16, left - side);
                 int row = c == 0 ? 0 : left <= side ? 48 - left : 16;
@@ -602,9 +716,10 @@ public class IT_Bridge extends interactiveTile {
             }
             if (across()) part(g2, all, x + a * P, y + h - falls, x + b * P, y + h + 3 * P - falls, src, 48, src + b - a, 51);
         }
-        int[] ends = {first, lies >= last ? last - 1 : -1};
+        g2.setAlpha(clear);
+        int[] ends = {first, last - 1};
         for (int at : ends) { // a dark line where it begins and ends
-            if (at < 0 || laid <= 0 && !plan || rim != null && at == first == end().dir < 0) continue;
+            if (!plan && age(at) < FALLS + 3 || rim != null && at == first == end().dir < 0) continue;
             if (across()) g2.drawImage(all, x + at * P, y, x + (at + 1) * P, y + h, 112, 0, 113, 48);
             else g2.drawImage(all, x, y + at * P, x + w, y + (at + 1) * P, 0, 52, 48, 53);
         }

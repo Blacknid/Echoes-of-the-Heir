@@ -15,12 +15,15 @@ public final class Traces {
     private static final int DRIES = 7 * 60, PRINTS = 10;
 
     private static final class Print { int x, y, age; boolean flat; }
+    private static final class Scrape { int x, y, wide, age; boolean across; }
+    private static final int FADES = 4 * 60;
     private static final class Bit { float x, y, vx, vy; int age, falls; Color color; }
 
     private final GamePanel gp;
     private final Random random = new Random();
     private final List<Print> prints = new ArrayList<>();
     private final List<Bit> bits = new ArrayList<>();
+    private final List<Scrape> scrapes = new ArrayList<>();   // where something heavy was pushed over soft ground
     private Color what;
     private int wet, shakes;             // footprints to come; ticks in which something still falls off
     private boolean swam, other;
@@ -29,6 +32,7 @@ public final class Traces {
 
     public void clear() {
         prints.clear();
+        scrapes.clear();
         bits.clear();
         wet = shakes = 0;
     }
@@ -68,8 +72,22 @@ public final class Traces {
         prints.add(f);
     }
 
+    /** A big crate was pushed on a little: two grooves behind it. */
+    void scrape(Entity e, boolean across) {
+        int foot = e.worldY + e.solidArea.y + e.solidArea.height;
+        tile.TileManager.Ground on = gp.tileM.groundAt(e.getCenterX() / gp.tileSize, Math.max(0, foot - 4) / gp.tileSize);
+        if (on != tile.TileManager.Ground.GRASS && on != tile.TileManager.Ground.DIRT) return;
+        Scrape s = new Scrape();
+        s.x = e.getCenterX();
+        s.y = foot;
+        s.wide = e.solidArea.width / 2 - 6;
+        s.across = across;
+        scrapes.add(s);
+    }
+
     public void update() {
         Player p = gp.player;
+        scrapes.removeIf(s -> ++s.age > FADES);
         if (swam && !p.isSwimming && !p.playerDying) soak();
         swam = p.isSwimming;
         if (swam) wet = shakes = 0;
@@ -99,6 +117,14 @@ public final class Traces {
     public void drawOnGround(GdxRenderer g2) {
         int p = px();
         g2.setColor(PRINT);
+        for (Scrape s : scrapes) {
+            g2.setAlpha(0.3f * Math.round((1f - s.age / (float) FADES) * 4f) / 4f);
+            int x = Math.floorDiv(s.x, p) * p - gp.viewLeft(), y = Math.floorDiv(s.y, p) * p - gp.viewTop(), w = s.wide / p * p;
+            for (int side = -1; side <= 1; side += 2) {
+                if (s.across) g2.fillRect(x - 5, y - (side < 0 ? p : 5 * p), 12, p);
+                else g2.fillRect(x + side * w, y - 3 * p, p, 12);
+            }
+        }
         for (Print f : prints) {
             g2.setAlpha(0.45f * Math.round((1f - f.age / (float) DRIES) * 4f) / 4f);
             int x = Math.floorDiv(f.x, p) * p - gp.getCamWorldX() + gp.player.screenX, y = Math.floorDiv(f.y, p) * p - gp.getCamWorldY() + gp.player.screenY;

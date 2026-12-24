@@ -35,7 +35,7 @@ public class IT_Gate extends interactiveTile {
     public final String gateId;
     /** The mark that opens it, see EventHandler.mark; empty if only a lever does. */
     public String after = "";
-    private boolean trap;
+    private boolean trap, holding;          // holding: open only as long as its signal is held
     private final int drawW, drawH;
 
     private int frameIndex = 0;
@@ -81,6 +81,13 @@ public class IT_Gate extends interactiveTile {
         collision = false;
     }
 
+    @Override public String signal() { return after; }
+    @Override public void unsolved() {
+        opening = closing = holding = false;
+        frameIndex = trap ? FRAME_COUNT - 1 : 0;
+        collision = !trap;
+    }
+
     private boolean isFree() {
         Rect way = new Rect(worldX + solidArea.x - 6, worldY + solidArea.y - 6, solidArea.width + 12, solidArea.height + 12);
         if (stands(gp.player, way)) return false;
@@ -121,9 +128,19 @@ public class IT_Gate extends interactiveTile {
                 open();
                 gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
             }
-        } else if (!after.isEmpty() && frameIndex == 0 && !opening && gp.eHandler.secrets.arrived(after)) {
-            open();
-            if (gp.player.sinceArrival > 40) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+        } else if (!after.isEmpty()) {
+            boolean good = gp.eHandler.secrets.arrived(after), held = gp.eHandler.secrets.isHeld(after);
+            if ((good || held) && !opening && (frameIndex == 0 || closing)) {
+                open();
+                holding = !good;
+                if (gp.player.sinceArrival > 40) gp.playSE(audio.SFX.DOOR, 0.8f, 0.8f);
+            } else if (holding && good) {
+                holding = false;
+            } else if (holding && !held && !closing && isFree()) {
+                close();
+                holding = false;
+                gp.playSE(audio.SFX.DOOR, 0.8f, 0.65f);
+            }
         }
         if (opening) {
             frameTicks++;
@@ -164,7 +181,7 @@ public class IT_Gate extends interactiveTile {
     public void drawGroundShadowPass(GdxRenderer g2) {
         if (offscreen() || frameIndex > 2) return;
         int px = Math.max(1, drawW / NATIVE_W), foot = screenY() + 82 * drawH / NATIVE_H;
-        entity.GroundShadow.box(g2, screenX() + 14 * drawW / NATIVE_W, foot, 38, px);
+        entity.GroundShadow.box(g2, screenX() + 14 * drawW / NATIVE_W, foot, 38 * drawW / NATIVE_W, px);
     }
 
     @Override public Rect artBounds() { return new Rect(worldX, worldY, drawW, drawH); }

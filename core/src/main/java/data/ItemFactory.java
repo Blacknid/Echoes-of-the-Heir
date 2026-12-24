@@ -63,6 +63,14 @@ public class ItemFactory {
     /** The id in items.json, also for a fine piece. */
     public static String base(String id) { return isFine(id) ? id.substring(0, id.length() - FINE.length()) : id; }
 
+    /** Its type as it stands in items.json ("quest", "sword" ...), or "". */
+    public static String kindOf(String id) {
+        if (id == null) return "";
+        if (!loaded) loadDefinitions();
+        for (Map<String, String> def : itemDefs) if (base(id).equals(def.get("id"))) return def.getOrDefault("type", "");
+        return "";
+    }
+
     private static Entity createFine(GamePanel gp, String id) {
         Entity item = create(gp, base(id));
         if (item == null || item.type != Entity.TYPE_SWORD && item.type != Entity.TYPE_SHIELD) return null;
@@ -112,7 +120,7 @@ public class ItemFactory {
         Entity item = heals < 1 ? new Entity(gp) : new Entity(gp) {
             @Override public boolean use(Entity user) {
                 if (gp.player.life >= gp.player.maxLife) {
-                    gp.ui.addMessage("You are not hungry.", gfx.Color.WHITE);
+                    gp.ui.news.no("You are not hungry.");
                     return false;
                 }
                 gp.player.life = Math.min(gp.player.maxLife, gp.player.life + heals);

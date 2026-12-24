@@ -596,6 +596,22 @@ public class MapManager {
 
     public void broke(tile.Breakable b) { broken.computeIfAbsent(currentMapId, k -> new java.util.ArrayList<>()).add(b); }
 
+    /** Put back what was broken on this map, for the reset stone. There is no gold in it any more. */
+    public void mend(java.util.function.Predicate<tile.Breakable> which) {
+        java.util.List<tile.Breakable> all = broken.get(currentMapId);
+        if (all != null) all.removeIf(b -> {
+            if (!which.test(b)) return false;
+            for (int i = 0; i < gp.iTile.length; i++) {
+                if (gp.iTile[i] != null) continue;
+                b.goHome(true);
+                b.empty = true;
+                gp.iTile[i] = b;
+                return true;
+            }
+            return false;
+        });
+    }
+
     // ── What the player put down, on every map ───────────────────────────────
 
     private final Map<String, java.util.List<Entity>> left = new HashMap<>();
@@ -761,7 +777,10 @@ public class MapManager {
         }
 
         cut.remove(currentMapId);
-        if (!restart) gp.eHandler.reset(); // or every event of the map would be there twice
+        if (!restart) {
+            gp.eHandler.reset(); // or every event of the map would be there twice
+            gp.mapObjectLoader.lookAsBefore();
+        }
         gp.player.restoreLifeAndMana();
         gp.aSetter.setObject();
         gp.aSetter.setInteractiveTile();

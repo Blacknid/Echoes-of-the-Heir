@@ -299,7 +299,7 @@ public class Lightning {
         for (entity.Entity e : arr) {
             if (e == null || !e.lightSource || e.lightRadius <= 0) continue;
             h = h * 31 + ((e.worldX + ts / 2) / ts);
-            h = h * 31 + ((e.worldY + ts / 2) / ts);
+            h = h * 31 + ((e.worldY + ts / 2 - e.lightRise) / ts);
             h = h * 31 + e.lightRadius;
         }
         return h;
@@ -315,7 +315,7 @@ public class Lightning {
         for (entity.Entity e : arr) {
             if (e == null || !e.lightSource || e.lightRadius <= 0) continue;
             int cx = e.worldX + gp.tileSize / 2;
-            int cy = e.worldY + gp.tileSize / 2;
+            int cy = e.worldY + gp.tileSize / 2 - e.lightRise;
             int rPx = e.lightRadius * gp.tileSize;
             if (isLow) markTilesLitLowBFS(cx, cy, rPx);
             else       markTilesLit(cx, cy, rPx, useTileShadows, false);
@@ -336,7 +336,7 @@ public class Lightning {
             if (e == null || !e.lightSource || e.lightRadius <= 0) continue;
             int rWorld = e.lightRadius * gp.tileSize;
             int sx = e.worldX - playerWorldX + playerScreenX + gp.tileSize / 2;
-            int sy = e.worldY - playerWorldY + playerScreenY + gp.tileSize / 2;
+            int sy = e.worldY - playerWorldY + playerScreenY + gp.tileSize / 2 - e.lightRise;
             if (sx + rWorld < 0 || sx - rWorld > screenWidth
                     || sy + rWorld < 0 || sy - rWorld > screenHeight) continue;
             drawLight(g2, sx, sy, rWorld, Color.WHITE, punch);
@@ -888,9 +888,9 @@ public class Lightning {
             if (e == null || !e.lightSource || e.lightRadius <= 0) continue;
             int rWorld = e.lightRadius * gp.tileSize;
             int sx = e.worldX - playerWorldX + playerScreenX + gp.tileSize / 2;
-            int sy = e.worldY - playerWorldY + playerScreenY + gp.tileSize / 2;
+            int sy = e.worldY - playerWorldY + playerScreenY + gp.tileSize / 2 - e.lightRise;
             int wx = e.worldX + gp.tileSize / 2;
-            int wy = e.worldY + gp.tileSize / 2;
+            int wy = e.worldY + gp.tileSize / 2 - e.lightRise;
             // Entity torch color: warm, matches the reflective glow warmth.
             Color color = (e.type == entity.Entity.TYPE_MONSTER || e instanceof entity.NPC_Generic) && e.lightColor != null ? e.lightColor : TORCH_LIGHT_COLOR;
             count = addShaderLight(count, sx, sy, wx, wy, rWorld, color, SHADER_PUNCH_STRENGTH,

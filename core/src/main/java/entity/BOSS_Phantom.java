@@ -1,5 +1,6 @@
 package entity;
 
+import audio.SFX;
 import data.MonsterSheet;
 import data.MonsterSheet.Move;
 import main.GamePanel;
@@ -60,6 +61,7 @@ public class BOSS_Phantom extends Boss {
         phase2ChangeTicks = 60;
         phase2Name = "Echo";
         phase2FullHeal = true;
+        phase2Copies = 2;
         phase2AttackCooldownMultiplier = 0.5f; // 30% faster attacks once enraged
 
         summonMonsterId = "iceblot";
@@ -76,7 +78,8 @@ public class BOSS_Phantom extends Boss {
         teleportMinDistanceTiles = 3;
         teleportMaxDistanceTiles = 5;
 
-        dress(64, 9);
+        dress(64, 4);
+        lightRise = gp.tileSize;
     }
 
     @Override
@@ -87,6 +90,30 @@ public class BOSS_Phantom extends Boss {
     @Override
     public void setAction() {
         chaseAndAttack(attackRange);
+    }
+
+    @Override
+    protected void onShown(int tick) {
+        if (tick == 48) gp.playSE(SFX.WAIL, 0.8f, 1f);
+    }
+
+    @Override
+    protected void onChanging(int tick) {
+        switch (tick) {
+            case 2, 13 -> gp.playSE(SFX.CRACK + tick % 2, 0.9f, 1.7f);
+            case 28 -> {
+                gp.playSE(SFX.MASK_BREAKS, 1f, 1f);
+                gp.screenShake.shakeMedium();
+            }
+            case 36 -> gp.playSE(SFX.WAIL, 0.7f, 1.25f);
+            default -> { }
+        }
+    }
+
+    @Override
+    protected void onAttackHit() {
+        gp.playSE(SFX.BITE, 0.8f, 1f);
+        super.onAttackHit();
     }
 
     @Override

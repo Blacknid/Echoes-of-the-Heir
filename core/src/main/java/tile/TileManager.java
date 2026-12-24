@@ -1713,7 +1713,19 @@ public class TileManager {
             }
         }
 
+        if (beams().isOn()) {
+            for (VisibleTileDraw vt : depthVisibleTiles) if (isUnderBeam(vt)) drawTile(g2, vt);
+            for (VisibleTileDraw vt : foregroundVisibleTiles) if (isUnderBeam(vt)) drawTile(g2, vt);
+        }
         drawPathOverlay(g2);
+    }
+
+    private map.Beams beams() { return gp.eHandler.secrets.beams; }
+
+    /** The edge of a hill that a beam goes out over: it lies below it, whatever its layer says. */
+    private boolean isUnderBeam(VisibleTileDraw vt) {
+        return beams().isOn() && vt.image.getWidth() <= tileSize && vt.image.getHeight() <= tileSize && beams().isOver(vt.worldX, vt.screenBaseY, tileSize, tileSize)
+            && gp.renderPipeline != null && gp.renderPipeline.hillFront().isRock(vt.worldCol, vt.worldRow);
     }
 
     public void drawForeground(GdxRenderer g2) {
@@ -1727,7 +1739,7 @@ public class TileManager {
         }
         if (!hasFgImagesCache) {
             for (int i = 0, n = foregroundVisibleTiles.size(); i < n; i++) {
-                drawUpper(g2, foregroundVisibleTiles.get(i));
+                if (!isUnderBeam(foregroundVisibleTiles.get(i))) drawUpper(g2, foregroundVisibleTiles.get(i));
             }
             return;
         }
@@ -1751,7 +1763,7 @@ public class TileManager {
                 }
                 lastOrder = vtd.renderOrder;
             }
-            drawUpper(g2, vtd);
+            if (!isUnderBeam(vtd)) drawUpper(g2, vtd);
         }
         // Draw remaining foreground image layers
         while (imgCursor < numImg) {
@@ -1777,7 +1789,7 @@ public class TileManager {
     }
 
     public void drawDepthTile(GdxRenderer g2, int index) {
-        drawUpper(g2, depthVisibleTiles.get(index));
+        if (!isUnderBeam(depthVisibleTiles.get(index))) drawUpper(g2, depthVisibleTiles.get(index));
     }
 
     /**

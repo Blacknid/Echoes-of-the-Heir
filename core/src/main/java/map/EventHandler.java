@@ -210,6 +210,7 @@ public class EventHandler {
 
     public void reset() {
         secrets.clear();
+        gp.fall.clear();
         mapTransitions.clear();
         healingPools.clear();
         damageTraps.clear();
@@ -259,6 +260,12 @@ public class EventHandler {
         return gp.openedGates.contains(key(mark));
     }
 
+    /** One of several marks, with | between them. */
+    private boolean anyMarked(String marks) {
+        for (String m : marks.split("\\|")) if (!m.isBlank() && isMarked(m.trim())) return true;
+        return false;
+    }
+
     public void mark(String mark) {
         if (mark != null && !mark.isBlank()) gp.openedGates.add(key(mark));
     }
@@ -305,7 +312,8 @@ public class EventHandler {
         for (Entity e : gp.npc) {
             if (!(e instanceof entity.NPC_Generic n) || n.visit == null) continue;
             entity.NPC_Generic.Visit v = n.visit;
-            boolean here = (v.afterQuest().isBlank() || gp.questManager.isComplete(v.afterQuest())) && (v.untilQuest().isBlank() || !gp.questManager.isComplete(v.untilQuest()));
+            boolean here = (v.afterQuest().isBlank() || gp.questManager.isComplete(v.afterQuest())) && (v.untilQuest().isBlank() || !gp.questManager.isComplete(v.untilQuest()))
+                && isMarked(v.afterMark()) && !anyMarked(v.untilMark());
             boolean away = n.worldX < -9000;
             boolean seen = sinceLoad >= 30 && Math.abs(v.x() - gp.player.worldX) < gp.screenWidth && Math.abs(v.y() - gp.player.worldY) < gp.screenHeight;
             if (here != away || seen) continue; // nobody comes or goes before the player's eyes
@@ -319,6 +327,7 @@ public class EventHandler {
     private void tickScenery() {
         tickVisits();
         secrets.tick();
+        fallsDown();
         for (Entity e : gp.obj) if (e instanceof object.LightMarker light) light.tick();
         if (marks.isEmpty() && greyZones.isEmpty() && retries.isEmpty()) return;
         here.setBounds(gp.player.worldX + gp.player.solidArea.x, gp.player.worldY + gp.player.solidArea.y, gp.player.solidArea.width, gp.player.solidArea.height);
@@ -358,7 +367,7 @@ public class EventHandler {
     }
 
     /** Water, whatever lies over it. */
-    boolean isWaterThere(Rect r) {
+    public boolean isWaterThere(Rect r) {
         for (Shape zone : waterZones) if (zone.intersects(r.x, r.y, r.width, r.height)) return true;
         return false;
     }
@@ -370,6 +379,7 @@ public class EventHandler {
         for (var e : mapTransitions) if (near.intersects(e.hitbox)) return true;
         for (var e : memoryGates)    if (near.intersects(e.hitbox)) return true;
         for (var e : levelGates)     if (near.intersects(e.hitbox)) return true;
+        for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.Hole w && w.leadsAway() && near.intersects(w.mouth())) return true;
         for (entity.Entity o : gp.obj) {
             if (o instanceof object.OBJ_Door && near.intersects(new Rect(o.worldX, o.worldY, ts, ts))) return true;
         }
@@ -457,7 +467,51 @@ public class EventHandler {
         for (var e : mapTransitions) addExit(out, e.hitbox, e.data.mapId, true);
         for (var e : memoryGates)    addExit(out, e.hitbox, e.data.targetMap, opens(e.data));
         for (var e : levelGates)     addExit(out, e.hitbox, e.data.targetMap, opens(e.data));
+        for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.Hole w && w.leadsAway() && !w.covers()) out.add(hole(w));
+        for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.IT_CrackedFloor f && f.leadsAway() && f.isBroken()) out.add(pit(f, f.artBounds()));
         return out;
+    }
+
+    private WorldGuide.Exit hole(tile.Hole w) {
+        Rect box = w.mouth();
+        return new WorldGuide.Exit(w.map(), box.x + box.width / 2, box.y + box.height / 2, box, "hole", gp.mapManager.knows(w.map()), false, -1);
+    }
+
+    private WorldGuide.Exit pit(tile.IT_CrackedFloor f, Rect box) {
+        return new WorldGuide.Exit(f.map, box.x + box.width / 2, box.y + box.height / 2, box, "fall", gp.mapManager.knows(f.map), false, -1);
+    }
+
+    /** Into the hole that was broken into a wall, and out at the other place. */
+    private boolean goesIntoHole() {
+        if (gp.multiplayerMode || gp.bleSession != null && gp.bleSession.isActive()) return false;
+        for (tile.interactiveTile t : gp.iTile) {
+            if (!(t instanceof tile.Hole w) || !w.leadsAway() || !playerRect.intersects(w.mouth())) continue;
+            lastTriggerCol = t.worldX / gp.tileSize;
+            lastTriggerRow = t.worldY / gp.tileSize;
+            touchConsumed();
+            if (!gp.mapManager.knows(w.map())) return blocked(UNPAINTED);
+            gp.mapManager.nextSpawnId = w.spot();
+            gp.mapManager.startTransition(w.map(), w.col(), w.row(), hole(w));
+            return true;
+        }
+        return false;
+    }
+
+    /** Into the pit of a cracked floor; also where nothing else happens until one has gone a step. */
+    private boolean fallsDown() {
+        if (gp.multiplayerMode || gp.bleSession != null && gp.bleSession.isActive() || !gp.fall.mayTakeHero()) return false;
+        for (tile.interactiveTile t : gp.iTile) {
+            if (!(t instanceof tile.IT_CrackedFloor f) || !f.leadsAway() || secrets.decks.apart(f, gp.player)) continue;
+            Rect at = f.under(gp.player.ground());
+            if (at == null) continue;
+            if (!gp.mapManager.knows(f.map)) return false;
+            touchConsumed();
+            at = new Rect(at.x, at.y, at.width, f.edgeBelow(at.x + at.width / 2, at.y + at.height / 2) - at.y);
+            gp.mapManager.nextSpawnId = f.spot;
+            gp.mapManager.startTransition(f.map, f.col, f.row, pit(f, at));
+            return true;
+        }
+        return false;
     }
 
     private void addExit(List<WorldGuide.Exit> out, Rect box, String map, boolean open) {
@@ -575,11 +629,9 @@ public class EventHandler {
                 if (!zone.lootItem.isEmpty()) {
                     entity.Entity item = gp.mapObjectLoader.createEntityByName(zone.lootItem);
                     if (item != null && gp.player.canObtainItem(item)) {
-                        gp.ui.addMessage("You obtained " + item.name + "!",
-                            new Color(255, 230, 100));
+                        gp.ui.news.got(item, 1);
                     } else if (item != null) {
-                        gp.ui.addMessage("You found " + item.name + ", but your inventory is full!",
-                            new Color(255, 100, 100));
+                        gp.ui.news.no("Your bag is full: no room for the " + item.name + ".");
                     }
                 }
                 if (!zone.lootFragment.isEmpty() && gp.memoryJournal != null) {
@@ -663,7 +715,7 @@ public class EventHandler {
         }
     }
 
-    private static final int PUDDLE_TICKS = 50;
+    static final int PUDDLE_TICKS = 50;
     private static final Color INK = new Color(16, 10, 26), INK_RIM = new Color(74, 40, 110), INK_SHINE = new Color(150, 100, 210);
 
     private void crawlOut(SpawnZoneData zone) {
@@ -679,23 +731,29 @@ public class EventHandler {
 
     /** The puddles the next ones crawl out of. Lie on the ground, under everybody. */
     public void drawPuddles(GdxRenderer g2) {
-        for (SpawnZoneData zone : spawnZones) {
-            if (zone.puddle <= 0) continue;
-            int p = 4, cx = zone.puddleX * gp.tileSize + gp.tileSize / 2 - gp.getCamWorldX() + gp.player.screenX;
-            int cy = zone.puddleY * gp.tileSize + gp.tileSize * 3 / 4 - gp.getCamWorldY() + gp.player.screenY;
-            float grown = Math.min(1f, (PUDDLE_TICKS - zone.puddle) / 30f);
-            int half = Math.round(9 * grown), high = Math.round(4 * grown), beat = zone.puddle / 6 % 2;
-            for (int y = -high; y <= high; y++) {
-                int w = Math.round((half + beat) * (float) Math.sqrt(1 - y * y / (high * high + 1f)));
-                g2.setColor(INK_RIM);
-                g2.fillRect(cx - (w + 1) * p, cy + y * p, (2 * w + 2) * p, p);
-                g2.setColor(INK);
-                g2.fillRect(cx - w * p, cy + y * p, 2 * w * p, p);
-            }
-            g2.setColor(INK_SHINE);
-            g2.fillRect(cx - half * 2, cy - high * 2, p * 2, p);
-            g2.fillRect(cx + p * (beat + 1), cy - high * p - p * (2 + zone.puddle % 12 / 4), p, p); // a bubble
+        for (SpawnZoneData zone : spawnZones) if (zone.puddle > 0) drawPuddle(gp, g2, zone.puddleX, zone.puddleY, zone.puddle);
+        for (tile.interactiveTile t : gp.iTile) {
+            if (t instanceof tile.IT_FightArea f) f.drawPuddles(g2);
+            else if (t instanceof tile.IT_CrackedWall w) w.drawPuddles(g2);
         }
+    }
+
+    /** @param left ticks until somebody crawls out of it */
+    static void drawPuddle(GamePanel gp, GdxRenderer g2, int col, int row, int left) {
+        int p = 4, cx = col * gp.tileSize + gp.tileSize / 2 - gp.getCamWorldX() + gp.player.screenX;
+        int cy = row * gp.tileSize + gp.tileSize * 3 / 4 - gp.getCamWorldY() + gp.player.screenY;
+        float grown = Math.min(1f, (PUDDLE_TICKS - left) / 30f);
+        int half = Math.round(9 * grown), high = Math.round(4 * grown), beat = left / 6 % 2;
+        for (int y = -high; y <= high; y++) {
+            int w = Math.round((half + beat) * (float) Math.sqrt(1 - y * y / (high * high + 1f)));
+            g2.setColor(INK_RIM);
+            g2.fillRect(cx - (w + 1) * p, cy + y * p, (2 * w + 2) * p, p);
+            g2.setColor(INK);
+            g2.fillRect(cx - w * p, cy + y * p, 2 * w * p, p);
+        }
+        g2.setColor(INK_SHINE);
+        g2.fillRect(cx - half * 2, cy - high * 2, p * 2, p);
+        g2.fillRect(cx + p * (beat + 1), cy - high * p - p * (2 + left % 12 / 4), p, p); // a bubble
     }
 
     private void spawn(SpawnZoneData zone, int slot, int col, int row) {
@@ -825,6 +883,7 @@ public class EventHandler {
         // latter forcing a reconnect to the target map's server. Firing changeMap() locally here
         // too would load whatever TMX happens to be cached under that map id, which single-player
         // exploration may have already populated with a different (non-server) copy.
+        if (goesIntoHole()) return;
         for (PixelEvent<MapTransition> pe : mapTransitions) {
             if (playerRect.intersects(pe.hitbox)) {
                 // BLE co-op: the host owns which map the session is on, so route the transition
@@ -1072,7 +1131,7 @@ public class EventHandler {
     }
 
     private void triggerBossIntro(BossIntroData bi) {
-        entity.Boss boss = gp.findBossByName(bi.bossName);
+        Entity boss = gp.findBossByName(bi.bossName);
         if (boss == null) return; // boss not present/already defeated, skip silently, don't burn the trigger
         gp.bossIntroCutscene.start(boss);
         if (bi.oneShot) bi.triggered = true;

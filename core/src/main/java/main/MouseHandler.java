@@ -45,6 +45,7 @@ public class MouseHandler implements InputProcessor {
     @Override public boolean touchDragged(int screenX, int screenY, int pointer) {
         updatePos(screenX, screenY);
         if (dragItem()) return false;
+        if (leftPressed) gp.ui.bookDrag(gameX, gameY);
         handleHover();
         if (leftPressed && mapOpen()) gp.minimap.drag(gameX, gameY);
         else if (leftPressed) tryApplyVolumeSlider();
@@ -82,6 +83,7 @@ public class MouseHandler implements InputProcessor {
         updatePos(screenX, screenY);
         if (button == Input.Buttons.LEFT && gp.minimap != null) gp.minimap.release();
         if (button == Input.Buttons.LEFT) letGoOfItem();
+        if (button == Input.Buttons.LEFT) gp.ui.bookLetGo();
         if (button == Input.Buttons.LEFT)  { leftPressed  = false; gp.actions.setPhysical("mouse:left_click", false); }
         if (button == Input.Buttons.RIGHT) { rightPressed = false; gp.actions.setPhysical("mouse:right_click", false); }
         return false;
@@ -106,8 +108,8 @@ public class MouseHandler implements InputProcessor {
         }
         if (mapOpen()) {
             gp.minimap.zoom(-dir, gameX, gameY); // wheel up = closer
-        } else if (gp.gameState == GamePanel.journalState) {
-            scrollJournal(dir);
+        } else if (gp.gameState == GamePanel.journalState || gp.gameState == GamePanel.questState) {
+            if (amountY != 0) gp.ui.bookWheel(dir);
         } else if (gp.gameState == GamePanel.shopState) {
             gp.ui.shopWheel(gameX, gameY, dir);
         } else if (gp.gameState == GamePanel.skillTreeState) {
@@ -127,12 +129,6 @@ public class MouseHandler implements InputProcessor {
     @Override public boolean keyUp(int keycode)    { return false; }
     @Override public boolean keyTyped(char c)      { return false; }
 
-    private void scrollJournal(int dir) {
-        if (gp.memoryJournal == null) return;
-        int max = Math.max(0, gp.ui.journalSize() - 1);
-        gp.ui.journalSelectedIndex = Math.max(0, Math.min(max, gp.ui.journalSelectedIndex + dir));
-    }
-
     private void scrollSkillTree(int dir) {
         SkillTree st = gp.player.skillTree;
         if (st == null || st.getNodes().length == 0) return;
@@ -150,7 +146,6 @@ public class MouseHandler implements InputProcessor {
             case GamePanel.characterState -> hoverInventory();
             case GamePanel.dialogueState  -> hoverDialogue();
             case GamePanel.optionsState   -> hoverOptions();
-            case GamePanel.journalState   -> hoverJournal();
             case GamePanel.skillTreeState -> hoverSkillTree();
             case GamePanel.shopState      -> hoverShop();
         }
@@ -176,7 +171,7 @@ public class MouseHandler implements InputProcessor {
             case GamePanel.dialogueState  -> clickDialogue();
             case GamePanel.gameOverState  -> clickGameOver();
             case GamePanel.optionsState   -> clickOptions();
-            case GamePanel.journalState   -> {} // hover selects; no confirm action
+            case GamePanel.journalState, GamePanel.questState -> { if (leftPressed && !rightPressed) gp.ui.bookClick(gameX, gameY); }
             case GamePanel.skillTreeState -> clickSkillTree();
             case GamePanel.shopState      -> clickShop();
             case GamePanel.minigameState  -> gp.games.click(gameX, gameY);
@@ -574,6 +569,14 @@ public class MouseHandler implements InputProcessor {
     /** The item that is being dragged out of the bag, or null. */
     public entity.Entity draggedItem() { return dragging && gp.gameState == GamePanel.characterState ? held : null; }
 
+    /** Another screen opens: nothing goes along. */
+    void leavesScreen() {
+        held = null;
+        dragging = false;
+        leftClicked = rightClicked = middleClicked = false;
+        if (gp.minimap != null) gp.minimap.release();
+    }
+
     private void holdItem() {
         int[] slot = inventorySlotUnderMouse();
         held = null;
@@ -858,15 +861,6 @@ public class MouseHandler implements InputProcessor {
                 }
             }
         }
-    }
-
-    // ════════════════════════════════════════════════════════════════════════
-    // JOURNAL SCREEN
-    // ════════════════════════════════════════════════════════════════════════
-
-    private void hoverJournal() {
-        int row = gp.ui.journalRowAt(gameX, gameY);
-        if (row >= 0) gp.ui.journalSelectedIndex = row;
     }
 
     // ════════════════════════════════════════════════════════════════════════

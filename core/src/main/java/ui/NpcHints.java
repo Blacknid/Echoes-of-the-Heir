@@ -68,8 +68,9 @@ final class NpcHints {
             boolean speaks = n == speaker;
             if (n != target && !speaks && mark == null || !gp.isEntityInViewport(n, gp.tileSize)) continue;
 
-            int x = n.worldX + gp.tileSize / 2 - gp.getCamWorldX() + gp.player.screenX;
-            int y = headTop(n) - gp.getCamWorldY() + gp.player.screenY;
+            Rect head = HeadTop.of(n);
+            int x = head.x + head.width / 2 - gp.getCamWorldX() + gp.player.screenX;
+            int y = head.y - gp.getCamWorldY() + gp.player.screenY;
             px.origin(Math.round(gp.dlgX(x)), Math.round(gp.dlgY(y)));
             int up = -3;
             if (n == target) up = tag(n, up, (int) (now * 2) % 2);
@@ -226,16 +227,10 @@ final class NpcHints {
 
     private static final int FACE = 32;
 
-    /** The empty rows above the head, as a part of the picture, and the piece of the picture with the head in it. */
-    private record Look(float empty, Sprite face) { }
+    /** The piece of the picture with the head in it. */
+    private record Look(Sprite face) { }
 
     private final Map<Entity, Look> looks = new WeakHashMap<>();
-
-    /** The world height at which somebody's picture really begins. */
-    private int headTop(Entity n) {
-        Rect art = n.artBounds();
-        return art.y + Math.round(art.height * look(n).empty);
-    }
 
     /** For the dialogue: somebody without a painted portrait shows their own picture, pixel for pixel. */
     Sprite face(Entity n) { return n instanceof NPC_Generic ? look(n).face : null; }
@@ -243,7 +238,7 @@ final class NpcHints {
     private Look look(Entity n) {
         Look known = looks.get(n);
         if (known != null) return known;
-        Look look = new Look(0f, null);
+        Look look = new Look(null);
         Sprite s = n.portraitSprite();
         if (s == null) return look;                 // not loaded yet
         if (s.region() != null) {
@@ -266,9 +261,9 @@ final class NpcHints {
                 right = Math.max(right, x);
             }
         }
-        if (top < 0) return new Look(0f, null);
+        if (top < 0) return new Look(null);
         int side = Math.min(FACE, Math.min(w, h));
         int x = Math.max(0, Math.min(w - side, (left + right + 1 - side) / 2)), y = Math.max(0, Math.min(h - side, top - 2));
-        return new Look(top / (float) h, side < FACE ? null : s.getSubimage(x, y, side, side));
+        return new Look(side < FACE ? null : s.getSubimage(x, y, side, side));
     }
 }

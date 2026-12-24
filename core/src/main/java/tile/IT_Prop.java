@@ -68,6 +68,11 @@ public class IT_Prop extends interactiveTile {
         VARIANTS.put("Glow2", new Variant(
                 "/res/Interactive/Glow2_Tree.png",
                 4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
+        VARIANTS.put("Blossom", new Variant("/res/Interactive/Blossom_Tree.png", 4, 5, 1f, 2.2f, 0.6f, -0.12f, 0.8f));
+        VARIANTS.put("Roots", new Variant("/res/Interactive/Root_pillar.png", 2, 5, 0f, 1.6f, 0.6f, 0f, -0.75f));
+        rock("Moss rock", "Moss_rock", "lush", 4, 2.5f, 1.2f, -0.25f);
+        rock("Moss stone", "Moss_stone", "lush", 3, 1.8f, 0.9f, -0.3f);
+        rock("Moss pillar", "Moss_pillar", "lush", 3, 1.1f, 0.6f, -0.3f);
         rock("Rock", "Rock", "village", 4, 2.4f, 1.2f, -0.3f);
         rock("Small rock", "Small_rock", "village", 2, 1.25f, 0.6f, -0.15f);
         rock("Pale rock", "Pale_rock", "woods", 3, 1.9f, 1f, -0.15f);
@@ -131,7 +136,8 @@ public class IT_Prop extends interactiveTile {
     public Color leafColor() {
         if (ROCKS.containsKey(variantId)) return null;
         return switch (variantId) {
-            case "Statue" -> null;
+            case "Statue", "Roots" -> null;
+            case "Blossom" -> BLOSSOM;
             case "Yellow" -> YELLOW_LEAF;
             case "Pin" -> PINE_LEAF;
             case "Glow", "Glow2" -> GLOW_LEAF;
@@ -140,7 +146,7 @@ public class IT_Prop extends interactiveTile {
     }
 
     private static final Color GREEN_LEAF = new Color(104, 152, 66), YELLOW_LEAF = new Color(226, 178, 70),
-            PINE_LEAF = new Color(62, 108, 74), GLOW_LEAF = new Color(120, 190, 190);
+            PINE_LEAF = new Color(62, 108, 74), GLOW_LEAF = new Color(120, 190, 190), BLOSSOM = new Color(244, 154, 180);
 
     /** Everything this prop is made of, standing still, from back to front. */
     public void eachPiece(Piece out) {

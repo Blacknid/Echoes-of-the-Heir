@@ -26,7 +26,11 @@ public final class AmbientParticles {
         ASH    (32,  1, 1,  1, 2,   -5f,   13f,   7f, 10f,  0.60f, false, When.ALWAYS, new Color(190, 200, 225), new Color(125, 135, 165)),
         MIST   (26,  3, 6, 30, 64,   5f,    0f,   2f,  3f,  0.30f, false, When.ALWAYS, new Color(205, 230, 225)),
         DUST   (22,  1, 1,  1, 1,    2f,    1.5f, 4f,  0f,  0.70f, false, When.ALWAYS, new Color(255, 240, 210)),
-        EMBERS (26,  1, 2,  1, 2,    3f,  -16f,   9f,  0f,  0.90f, true,  When.ALWAYS, new Color(255, 150, 60), new Color(255, 95, 50));
+        EMBERS (26,  1, 2,  1, 2,    3f,  -16f,   9f,  0f,  0.90f, true,  When.ALWAYS, new Color(255, 150, 60), new Color(255, 95, 50)),
+        // leaves, and what they become while the Withered Tree changes
+        LEAVES (26,  3, 3,  4, 4,    7f,   14f,  13f, 12f,  0.95f, false, When.ALWAYS, new Color(186, 200, 84), new Color(132, 158, 62), new Color(222, 214, 112)),
+        AUTUMN (40,  3, 3,  4, 4,    8f,   16f,  14f, 12f,  0.95f, false, When.ALWAYS, new Color(242, 158, 56), new Color(214, 104, 44), new Color(250, 204, 96)),
+        BLIGHT (60,  3, 3,  4, 4,    9f,   19f,  15f, 14f,  0.95f, false, When.ALWAYS, new Color(150, 32, 62), new Color(96, 22, 54), new Color(206, 58, 74));
 
         final int count, minH, maxH, minW, maxW;
         final float right, down, sway, wind, alpha;
@@ -50,6 +54,8 @@ public final class AmbientParticles {
             this.when = when;
             this.colors = colors;
         }
+
+        boolean isLeaf() { return ordinal() >= LEAVES.ordinal(); }
     }
 
     private static final class Speck {
@@ -96,6 +102,21 @@ public final class AmbientParticles {
     public void set(String names) {
         specks.clear();
         guests.clear();
+        also = null;
+        add(names);
+    }
+
+    private Kind also;
+
+    /** One kind more until the map changes, or another one is called for; what is in the air changes in the wind, not all at once. */
+    public void also(String name) {
+        Kind before = also;
+        also = Kind.valueOf(name.toUpperCase());
+        if (before != null) specks.removeIf(s -> s.kind == before);
+        add(name);
+    }
+
+    private void add(String names) {
         if (names == null) return;
         for (String name : names.split(",")) {
             if (name.isBlank()) continue;
@@ -148,7 +169,7 @@ public final class AmbientParticles {
     public void draw(GdxRenderer g2) {
         if (specks.isEmpty() && guests.isEmpty()) return;
         float dark = Math.min(1f, gp.eManager.lastDarkness), t = ticks / 60f;
-        float day = Math.max(0f, 1f - dark / 0.4f);
+        float day = "lush".equals(tile.SecretArt.placeOf(gp)) ? 1f : Math.max(0f, 1f - dark / 0.4f); // there the light always falls in
         int px = Math.max(1, (int) Math.round(gp.scale)), left = gp.viewLeft(), top = gp.viewTop();
         int w = gp.screenWidth + MARGIN * 2, h = gp.screenHeight + MARGIN * 2;
         for (int i = 0; i < specks.size() + guests.size(); i++) {
@@ -159,7 +180,7 @@ public final class AmbientParticles {
             if (guest) a = Math.max(a, k == Kind.MIST ? 0f : 0.75f * k.alpha) * Math.min(1f, Math.min(s.age / 20f, (GUEST - s.age) / 70f));
             // Slow twinkle in four steps, so it changes like drawn frames.
             float twinkle = 0.5f + 0.5f * (float) Math.sin(t * s.blink * 2f + s.phase);
-            if (k != Kind.MIST && k != Kind.PETALS) a *= 0.25f + 0.75f * Math.round(twinkle * 3f) / 3f;
+            if (k != Kind.MIST && k != Kind.PETALS && !k.isLeaf()) a *= 0.25f + 0.75f * Math.round(twinkle * 3f) / 3f;
             if (a < 0.02f) continue;
 
             // What leaves one side of the view comes back on the other, so the air is never empty.
@@ -185,6 +206,19 @@ public final class AmbientParticles {
                 g2.fillRect(x, y + s.h * px, s.w * px, px);
             }
             g2.setAlpha(a);
+            if (k.isLeaf()) { // it turns over while it falls: to one side, flat, to the other, from its edge
+                int turn = Math.floorMod((int) (t * s.blink * 3f + s.phase), 4);
+                if (turn == 1) {
+                    g2.fillRect(x + px, y, 2 * px, px);
+                    g2.fillRect(x, y + px, 4 * px, px);
+                } else if (turn == 3) g2.fillRect(x + px, y, px, 3 * px);
+                else {
+                    g2.fillRect(x + (turn == 0 ? 0 : 2 * px), y, 2 * px, px);
+                    g2.fillRect(x + (turn == 0 ? px : 0), y + px, 3 * px, px);
+                    g2.fillRect(x + (turn == 0 ? 3 * px : 0), y + 2 * px, px, px);
+                }
+                continue;
+            }
             boolean edgeOn = k == Kind.PETALS && twinkle > 0.5f; // petals turn over as they fall
             g2.fillRect(x, y, s.w * px, (edgeOn ? 1 : k == Kind.PETALS ? 2 : s.h) * px);
         }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="3">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="3" nextobjectid="4">
  <properties>
   <property name="ambience" value="cave"/>
   <property name="footsteps" value="stone"/>
@@ -45,6 +45,13 @@
   <object id="2" name="Coming from Cave" type="SpawnPoint" x="640" y="544">
    <properties>
     <property name="id" value="coming_from_cave"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3" name="Arrival spot" type="SpawnPoint" x="704" y="512">
+   <properties>
+    <property name="id" value="from_canvas_village_rework"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
    </properties>
    <point/>
   </object>

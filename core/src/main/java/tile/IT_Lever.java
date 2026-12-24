@@ -106,6 +106,9 @@ public class IT_Lever extends interactiveTile {
         frameIndex = 0;
     }
 
+    @Override public String signal() { return puzzle; }
+    @Override public void unsolved() { reset(); }
+
     /** Back up, after a mistake. */
     public void release() { if (on) turn(false); }
 

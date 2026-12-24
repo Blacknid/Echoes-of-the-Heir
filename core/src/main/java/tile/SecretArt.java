@@ -8,7 +8,10 @@ import java.util.Map;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 
+import entity.GroundShadow;
+import gfx.GdxRenderer;
 import gfx.Sprite;
+import gfx.geom.Rect;
 import main.GamePanel;
 import util.ResourceCache;
 
@@ -18,7 +21,7 @@ import util.ResourceCache;
  */
 public final class SecretArt {
 
-    public static final List<String> PLACES = List.of("village", "lake", "woods", "cave");
+    public static final List<String> PLACES = List.of("village", "lake", "woods", "cave", "lush");
 
     private static final Map<String, Sprite[]> CACHE = new HashMap<>();
     private static JsonValue maps;
@@ -52,11 +55,41 @@ public final class SecretArt {
         return knownPlace;
     }
 
+    /** Below the ground, where neither rain nor wind comes. */
+    public static boolean isCave(GamePanel gp) { return List.of("cave", "lush").contains(placeOf(gp)); }
+
     /** One of {@code count} frames; null if there is no such picture. */
     public static Sprite frame(GamePanel gp, String style, String name, int count, int i) {
         Sprite s = frame(folder(gp, style) + name, count, i);
         return s != null ? s : frame("/res/Interactive/secrets/" + PLACES.get(0) + "/" + name, count, i);
     }
+
+    // ── Things that stand ────────────────────────────────────────────────────
+
+    /** From the middle of a tile up to the faces, the glass of a lamp and a crystal: there the light goes. */
+    public static final int FACE_HIGH = 66;
+
+    /** Screen pixels of an art pixel. The pictures were finer once (48 high, not up to 36): such a one keeps its size. */
+    static int px(Sprite s) { return s.getHeight() >= 48 ? 2 : 4; }
+
+    /** Its foot is in the middle of the lower edge of its tile. */
+    static Rect bounds(interactiveTile t, Sprite s) {
+        int ts = t.gp.tileSize, w = s == null ? ts : s.getWidth() * px(s), h = s == null ? ts : s.getHeight() * px(s);
+        return new Rect(t.worldX + ts / 2 - w / 2, t.worldY + ts - h, w, h);
+    }
+
+    static void stand(GdxRenderer g2, interactiveTile t, Sprite s) {
+        if (s == null || !t.gp.isEntityInViewport(t, t.gp.tileSize * 2)) return;
+        Rect r = bounds(t, s);
+        g2.drawImage(s, r.x - t.gp.viewLeft(), r.y - t.gp.viewTop(), r.width, r.height);
+    }
+
+    static void shadow(GdxRenderer g2, interactiveTile t, int wide) {
+        if (t.gp.isEntityInViewport(t, t.gp.tileSize)) GroundShadow.oval(g2, t.worldX - t.gp.viewLeft() + t.gp.tileSize / 2, t.worldY - t.gp.viewTop() + t.gp.tileSize - 8, wide, 0, 4, 1f);
+    }
+
+    /** The same, but null if this place has none of its own. */
+    static Sprite own(GamePanel gp, String style, String name, int count, int i) { return frame(folder(gp, style) + name, count, i); }
 
     /** One that looks the same everywhere. */
     static Sprite anywhere(String name) { return frame("/res/Interactive/secrets/" + name, 1, 0); }

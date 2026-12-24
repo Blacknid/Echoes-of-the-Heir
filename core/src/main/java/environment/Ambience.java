@@ -39,6 +39,10 @@ public final class Ambience {
         "cave", new Place(
             List.of(new Bed(SFX.CAVE, 0.6f, When.ALWAYS, false)),
             List.of(new Call(new int[] { SFX.DROP, SFX.DROP + 1, SFX.DROP + 2 }, 0.4f, 2, 9, When.ALWAYS, false))),
+        "lush", new Place(
+            List.of(new Bed(SFX.CAVE, 0.28f, When.ALWAYS, false), new Bed(SFX.BREEZE, 0.22f, When.ALWAYS, false)),
+            List.of(new Call(new int[] { SFX.DROP, SFX.DROP + 1, SFX.DROP + 2 }, 0.34f, 2, 8, When.ALWAYS, false),
+                    new Call(new int[] { SFX.BIRD, SFX.BIRD + 1, SFX.BIRD + 2 }, 0.09f, 9, 26, When.ALWAYS, false))),
         "woods", new Place(
             List.of(new Bed(SFX.COLD_WIND, 0.6f, When.ALWAYS, true)),
             List.of(new Call(new int[] { SFX.OWL }, 0.32f, 14, 38, When.ALWAYS, true),
@@ -115,6 +119,7 @@ public final class Ambience {
         if (leak > 0f && gp.gameState == GamePanel.playState) for (Place place : next) for (Bed bed : place.beds()) {
             if (!here.contains(place)) wanted.merge(bed.slot(), leak * bed.gain() * share(bed.when(), night), Math::max);
         }
+        if (state != GamePanel.titleState) wanted.merge(SFX.WATERFALL, falls(), Float::sum);
         for (int slot : wanted.keySet()) loud.putIfAbsent(slot, 0f);
         for (var e : loud.entrySet()) {
             float now = e.getValue() + (wanted.getOrDefault(e.getKey(), 0f) - e.getValue()) * SLOW;
@@ -132,6 +137,20 @@ public final class Ambience {
                     call.gain() * mood * (0.45f + 0.55f * random.nextFloat()), 0.9f + 0.2f * random.nextFloat(), random.nextFloat() * 1.5f - 0.75f);
         }
     }
+
+    /** How loud the nearest waterfall is here. */
+    private float falls() {
+        if (ticks % 10 == 0) {
+            rush = 0f;
+            for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.IT_Waterfall w) {
+                gfx.geom.Rect r = w.artBounds();
+                double dx = Math.max(0, Math.abs(gp.player.getCenterX() - r.x - r.width / 2) - r.width / 2), far = Math.hypot(dx, gp.player.getCenterY() - r.y - r.height) / gp.tileSize;
+                rush = Math.max(rush, w.flow() * 0.6f * (float) Math.max(0, 1 - far / 9));
+            }
+        }
+        return rush;
+    }
+    private float rush;
 
     private int wait(Call call) { return 60 * call.least() + random.nextInt(60 * (call.most() - call.least())); }
 

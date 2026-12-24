@@ -29,43 +29,57 @@ def spriteFolders = [
 // (desktop's fat jar) can pull in the whole "res/atlas/..." layout with a single `from`.
 ext.spriteAtlasRoot = new File(project.buildDir, 'spriteAtlas')
 
+def pageSize   = 2048
+def stagingDir = new File(project.buildDir, 'tmp/spritePackerInput')
+
+// A picture larger than a page would stop the packer (the sheets of bosses and other big monsters are
+// taller). Those stay loose files in the jar; ResourceCache finds them there when the atlas has none.
+def fitsOnPage = { File png ->
+    png.withInputStream { stream ->
+        def header = new DataInputStream(stream)
+        header.skipBytes(16)
+        int width = header.readInt(), height = header.readInt()
+        width <= pageSize && height <= pageSize
+    }
+}
+
+// TexturePacker packs one directory (recursively) into one atlas; mirror only the
+// sprite folders into a staging dir so res/tiles/, res/maps/, res/data/ etc. are excluded.
+tasks.register('stageSprites', Sync) {
+    group = 'assets'
+    description = 'Collect the sprite PNGs that go into the atlas.'
+    spriteFolders.each { folder ->
+        from(new File(resDir, folder)) {
+            into folder
+            include '**/*.png'
+            exclude { !it.directory && !fitsOnPage(it.file) }
+        }
+    }
+    into stagingDir
+}
+
 tasks.register('packSprites', JavaExec) {
+    dependsOn 'stageSprites'
     group = 'assets'
     description = 'Pack sprite PNGs (core/assets/res/{player,NPC,monster,...}) into a single atlas for packaged builds.'
     classpath = packerToolConfig
     mainClass = 'com.badlogic.gdx.tools.texturepacker.TexturePacker'
 
-    def stagingDir = new File(project.buildDir, 'tmp/spritePackerInput')
-
-    inputs.files(spriteFolders.collect { new File(resDir, it) }).skipWhenEmpty(false)
+    inputs.dir(stagingDir)
     outputs.dir(atlasOutDir)
 
     doFirst {
-        if (stagingDir.exists()) stagingDir.deleteDir()
-        stagingDir.mkdirs()
-        // TexturePacker packs one directory (recursively) into one atlas; mirror only the
-        // sprite folders into a staging dir so res/tiles/, res/maps/, res/data/ etc. are excluded.
-        spriteFolders.each { folder ->
-            def src = new File(resDir, folder)
-            if (src.exists()) {
-                project.copy {
-                    from(src)
-                    into(new File(stagingDir, folder))
-                    include '**/*.png'
-                }
-            }
-        }
         atlasOutDir.mkdirs()
         // Some sprite sheets (e.g. multi-frame run/attack strips) exceed the packer's default
         // 1024x1024 max page size, so raise it. GPUs from the last decade comfortably support
         // 2048x2048 textures; nearest-filter pixel art atlases at that size are still tiny.
         def settingsFile = new File(project.buildDir, 'tmp/spritePackerSettings.json')
-        settingsFile.text = '''{
-  "maxWidth": 2048,
-  "maxHeight": 2048,
+        settingsFile.text = """{
+  "maxWidth": ${pageSize},
+  "maxHeight": ${pageSize},
   "filterMin": "Nearest",
   "filterMag": "Nearest"
-}'''
+}"""
         args = [stagingDir.absolutePath, atlasOutDir.absolutePath, 'sprites', settingsFile.absolutePath]
     }
 }

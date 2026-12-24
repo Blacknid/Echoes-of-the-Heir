@@ -228,6 +228,7 @@ public class GamePanel {
     public final map.Travels travels = new map.Travels(this);
     public final map.WorldGuide worldGuide = new map.WorldGuide(this);
     public final map.Passage passage = new map.Passage(this);
+    public final entity.Fall fall = new entity.Fall(this);
     public final map.ExitSense exitSense = new map.ExitSense(this);
     public final entity.Traces traces = new entity.Traces(this);
     public final minigame.Games games = new minigame.Games(this);
@@ -307,6 +308,12 @@ public class GamePanel {
         gy = Math.max(0, Math.min(screenHeight - 1, gy));
         return new int[]{gx, gy};
     }
+    /** World position of the left and top edge of the screen that has this in its middle, as far as the map goes. The hero is not always there. */
+    public int camLeftFor(float x) { return edgeFor(x, screenWidth, tileM.currentMapCols * tileSize); }
+    public int camTopFor(float y)  { return edgeFor(y, screenHeight, tileM.currentMapRows * tileSize); }
+    private static int edgeFor(float middle, int screen, int map) {
+        return map <= screen ? (map - screen) / 2 : Math.max(0, Math.min(map - screen, Math.round(middle - screen / 2f)));
+    }
     public void lockCamera(int tileCol, int tileRow) {
         cameraWorldX = tileCol * tileSize;
         cameraWorldY = tileRow * tileSize;
@@ -315,11 +322,10 @@ public class GamePanel {
     public void unlockCamera() { cameraLocked = false; }
 
     /** Finds a live (alive, not dying) boss in gp.monster[] by its display name, used by BossIntroTrigger. */
-    public entity.Boss findBossByName(String bossName) {
+    public Entity findBossByName(String bossName) {
         for (Entity m : monster) {
-            if (m instanceof entity.Boss boss && boss.alive && !boss.dying && bossName.equals(boss.name)) {
-                return boss;
-            }
+            if (m == null || !m.alive || m.dying || !bossName.equals(m.name)) continue;
+            if (m instanceof entity.Boss || m.monsterId != null && data.MonsterFactory.isBoss(m.monsterId)) return m;
         }
         return null;
     }
@@ -362,6 +368,7 @@ public class GamePanel {
     public static final int journalState = 12;
     public static final int shopState = 13;
     public static final int minigameState = 14;
+    public static final int questState = 15;
 
     public boolean teleportation = false;
     public boolean bootsUnlocked = false;
@@ -496,6 +503,15 @@ public class GamePanel {
     memoryJournal.registerFragment("his_last_expression", "The Real Lake",
         new String[]{"A lake in summer, before it was painted.", "Two boys throw stones and count the jumps.", "One of them stops, looks at the other, and smiles.", "You had forgotten that he could smile."},
         3, "shattered_lake", 6f);
+    memoryJournal.registerFragment("a_mothers_warning", "A Mother's Warning",
+        new String[]{"A hand in your hair, and a voice that is never loud.", "\"Look after him. He will not tell you when it hurts.\"", "You nodded. You were already thinking of something else."},
+        4, "ashen_woods", 6f);
+    memoryJournal.registerFragment("frag_announcement", "The Announcement",
+        new String[]{"A court full of people, and it is very quiet.", "The king reads one name aloud. Everybody claps.", "A door closes at the back of the hall."},
+        4, "ashen_woods", 6f);
+    memoryJournal.registerFragment("frag_lantern", "The Lantern",
+        new String[]{"A light in the window, for two boys who are late.", "She counts the steps on the stairs.", "One pair. She leaves the lantern on."},
+        4, "ashen_woods", 6f);
     // [TEST] Register sample memory fragments (remove when real fragments are wired)
     memoryJournal.registerFragment("frag_prologue", "The Shattered Throne",
         new String[]{"The crown fell before the war ended.", "No one claimed it.", "No one dared."},
@@ -720,6 +736,9 @@ public class GamePanel {
     /** For so many ticks monsters and their shots only move every third tick. The player does not slow down. */
     public void slowWorld(int ticks) { slowWorldTicks = Math.max(slowWorldTicks, ticks); }
 
+    /** Whether something that is not moved by update() should go on in this tick: not during a hit-stop, and only now and then while the world is slow. */
+    public boolean timeMoves() { return globalHitstopTimer <= 0 && (slowWorldTicks <= 0 || slowWorldTicks % 3 == 0); }
+
     /** 0..1, for the cool light that goes with it. */
     public float worldSlowness() { return Math.min(1f, slowWorldTicks / 12f); }
 
@@ -799,7 +818,7 @@ public class GamePanel {
         // frame while dialogue or the inventory/character screen has their input. Player uses its own
         // sprite/idle-clip system (spriteNum + idleClip), not the generic Entity.tickAnimations()
         // idleFrames path, so it needs its own tick method.
-        if (gameState == dialogueState || gameState == characterState || gameState == shopState || gameState == minigameState) {
+        if (gameState == dialogueState || gameState == characterState || gameState == shopState || gameState == minigameState || eHandler.secrets.look().isActive()) {
             player.tickIdleWhileMenuOpen();
         }
         if (gameState == dialogueState) {
@@ -902,6 +921,10 @@ public class GamePanel {
             }
             for ( int i = 0 ; i < monster.length ; i++ ) {
                 if ( monster[i] != null ) {
+                    if (monster[i].flight != null) {
+                        if (!worldHolds) monster[i].flight.tick(this);
+                        continue;
+                    }
                     if ( monster[i].alive && !monster[i].dying ) {
                         // A BLE guest never owns mob AI, so its monsters are puppets from the
                         // moment the map loads — not merely from the first "M" line onward, which
@@ -1076,6 +1099,8 @@ public class GamePanel {
             }
     }
 
+    private static final Color BERRY_GLOW = new Color(255, 206, 112);
+
     private void collectLights() {
         if (eManager.lightning == null) return;
         eManager.lightning.clearLights();
@@ -1095,9 +1120,18 @@ public class GamePanel {
         for (tile.interactiveTile t : iTile) {
             if (t instanceof tile.IT_GrassPatch plant) plant.addLight(eManager.lightning);
             else if (t instanceof tile.IT_Target target) target.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_Vine vine) vine.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_Waterfall falls) falls.addLight(eManager.lightning);
+            else if (t instanceof tile.IT_Animal animal) animal.addLight(eManager.lightning);
+        }
+        int shines = player.shinesUntil - ticks();
+        if (shines > 0) { // it goes out slowly
+            eManager.lightning.addLight(player.getCenterX(), player.getCenterY(), tileSize * 13 / 2, BERRY_GLOW, 0.55f * Math.min(1f, shines / 300f));
+            if (shines % 45 == 0 && gameState == playState) entity.Bits.glints(this, player.getCenterX(), player.getCenterY(), BERRY_GLOW, 1);
         }
         player.addSwingLight(eManager.lightning);
         exitSense.addLights(eManager.lightning);
+        eHandler.secrets.beams.addLights(eManager.lightning);
         // Remote players (BLE "invite player" guests/host, or TCP multiplayer server peers)
         // broadcast the same warm glow as the local player's own torch light, see
         // RemotePlayerEntity and syncRemotePlayerEntities().
@@ -1119,7 +1153,7 @@ public class GamePanel {
             float flicker = 0.22f + 0.06f * MapShaderManager.fastSin(flickerBase + phaseOffset + i * 1.7);
             gfx.Color lc = (e.lightColor != null) ? e.lightColor : DEFAULT_TORCH_COLOR;
             eManager.lightning.addLight(
-                e.worldX + tileSize / 2, e.worldY + tileSize / 2,
+                e.worldX + tileSize / 2, e.worldY + tileSize / 2 - e.lightRise,
                 e.lightRadius * tileSize, lc, flicker);
         }
     }

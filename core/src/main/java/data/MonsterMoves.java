@@ -129,6 +129,15 @@ public final class MonsterMoves {
         return feet[side];
     }
 
+    /** Its blade or its claws are up. */
+    Sprite guarding() {
+        Sprite[] row = look.row(MonsterSheet.Act.ATTACK, me.direction);
+        return sinceShot >= 0 || still < STOPPED || row.length < 2 ? null : row[1];
+    }
+
+    /** How it stands, seen from the front. */
+    public Sprite standing() { return look.row(MonsterSheet.Act.STAND, Entity.DIR_DOWN)[0]; }
+
     public Sprite picture() {
         Sprite[] row;
         if (sinceShot >= 0) {

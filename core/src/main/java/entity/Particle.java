@@ -51,6 +51,15 @@ public class Particle extends Entity implements Poolable {
     int waits;           // STYLE_EXP: ticks before it sets off
     int wide, tall;      // STYLE_FLASH: size of the picture
     boolean big, light;
+    private boolean bounced;
+    boolean part, clay;  // STYLE_PIECE: cut out of the thing itself, see Bits.fallApart
+    float heavy, slides; // ... 0 to 1; how it turns while it slides over the ground
+    map.Brink brink;     // the hill it is up on
+    private map.Brink.Fall fell; // over its edge
+    private map.Brink behind; // the hill it fell behind
+    private int from, stuck; // ... and from how high; ticks in the wall at the foot
+    private boolean floats, deep;                               // on the water; in the pit of a cracked floor
+    java.util.List<Sprite[]> chips; // ... what splits off when it lands
 
     public Sprite image;
     public Sprite[] frames; // STYLE_IMPACT: optional flipbook, played once over the particle's life
@@ -114,7 +123,17 @@ public class Particle extends Entity implements Poolable {
 
     private boolean onTheGround() { return style == STYLE_SPOT || style == STYLE_RING || style == STYLE_FOAM; }
 
+    /** It has come down: under everybody, like the ground. */
+    private boolean lies() { return style == STYLE_PIECE && z <= 0f && vz == 0f && waits <= 0; }
+    /** In the air, above a point on the ground: sorted there. */
+    public boolean isAbove() { return falls(); }
+
     public void update() {
+        if (style == STYLE_PIECE && waits > 0) {                // the moment of the blow
+            waits--;
+            return;
+        }
+        if (lies() && life > 4) Bits.kicked(gp, this);
         if (falls()) {
             fall();
         } else {
@@ -148,20 +167,35 @@ public class Particle extends Entity implements Poolable {
             fy += dy / far * pace;
             return;
         }
+        if (deep) {
+            fx += velocityX *= 0.9f;
+            fy += velocityY *= 0.9f;
+            turn += spin;
+            return;
+        }
         boolean moves = velocityX != 0f || velocityY != 0f;
-        if (moves) {
+        if (fell != null && stuck < 60 && (blocked(gp, fx, fy) || brink == null && map.Brink.isRock(gp, (int) fx, (int) fy))) { // it came down at the wall: out of it
+            stuck++;
+            fx += fell.x() * 1.5f + velocityX * 0.3f;
+            fy += fell.y() * 1.5f;
+        } else if (moves) {
             if (style == STYLE_PIECE) {                         // off the walls
-                if (blocked(gp, fx + velocityX, fy)) velocityX *= -0.5f;
-                if (blocked(gp, fx, fy + velocityY)) velocityY *= -0.5f;
+                if (stops(fx + velocityX, fy)) velocityX *= -0.5f;
+                if (stops(fx, fy + velocityY)) velocityY *= -0.5f;
             }
             fx += velocityX;
             fy += velocityY;
+        }
+        if (brink != null) goesOver();
+        if (behind != null && (z <= 0f || behind.hides(fell, (int) fx, (int) (fy - z), (int) (from - z)))) {
+            alive = false;
+            return;
         }
         if (z > 0f || vz > 0f) {
             z += vz;
             vz -= light ? 0.07f : 0.26f;
             if (light) {                                        // a leaf sails from side to side
-                vz = Math.max(vz, -0.55f);
+                vz = Math.max(vz, fell == null ? -0.55f : -1.3f);
                 velocityX = velocityX * 0.96f + (float) Math.sin(life * 0.14) * 0.05f;
                 velocityY *= 0.94f;
             }
@@ -170,13 +204,68 @@ public class Particle extends Entity implements Poolable {
             z = 0f;
             land();
         } else if (moves) {
-            velocityX *= 0.8f;
-            velocityY *= 0.8f;
-            if (Math.hypot(velocityX, velocityY) < 0.08) velocityX = velocityY = 0f;
+            velocityX *= part ? 0.86f : 0.8f;
+            velocityY *= part ? 0.86f : 0.8f;
+            turn += slides;
+            slides *= 0.86f;
+            if (Math.hypot(velocityX, velocityY) < 0.08) velocityX = velocityY = slides = 0f;
         }
     }
 
+    /** Over the edge of the hill: the ground is so much further down now. On the screen it goes on from where it is. */
+    private void goesOver() {
+        for (int i = 0; i < 4 && brink != null; i++) {
+            map.Brink.Fall f = brink.beyond((int) fx, (int) fy);
+            if (f == null) return;
+            if (f.down() == 0) {                                // from a bridge to its hill
+                brink = f.next();
+                continue;
+            }
+            fell = f;
+            map.Brink was = brink;
+            behind = f.hidden() ? brink : null;
+            brink = f.next();
+            fy += f.down();
+            z += f.down();
+            worldX = (int) fx;
+            worldY = (int) fy;
+            was.left(this);
+            from = (int) z;
+            life += light ? 90 : 30;
+            initialLife = Math.max(initialLife, life);
+            bounced = false;
+            stuck = 0;
+            if (f.hidden()) return;
+        }
+    }
+
+    private boolean stops(float x, float y) {
+        boolean wall = blocked(gp, x, y);
+        if (brink != null) return brink.stops((int) x, (int) y, wall);
+        if (map.Brink.isRock(gp, (int) x, (int) y)) return true;
+        return wall && !gp.eHandler.isWaterThere(new gfx.geom.Rect((int) x - 1, (int) y - 1, 2, 2)) && !gp.weather.isWater(Math.floorDiv((int) x, gp.tileSize), Math.floorDiv((int) y, gp.tileSize)); // the shore
+    }
+
     private void land() {
+        if (style == STYLE_PIECE && gp.eHandler.secrets.openAt((int) fx, (int) fy) != null) { // smaller and darker until it is gone
+            deep = true;
+            life = initialLife = SHRINKS - 8;
+            chips = null;
+            vz = -1f;
+            return;
+        }
+        if (style == STYLE_PIECE && Bits.isWet(gp, this)) {     // clay sinks, wood and leaves swim
+            floats = !clay;
+            alive = floats;
+            chips = null;
+            vz = spin = slides = 0f;
+            velocityX *= 0.15f;
+            velocityY *= 0.15f;
+            if (heavy > 0.3f) Bits.plop(gp, (int) fx, (int) fy);
+            else Bits.ring(gp, (int) fx, (int) fy, 10);
+            return;
+        }
+        if (fell != null && !bounced && style == STYLE_PIECE && !light) Bits.fellDown(gp, this);
         switch (style) {
             case STYLE_BLOOD -> {
                 alive = false;
@@ -188,13 +277,16 @@ public class Particle extends Entity implements Poolable {
             }
             default -> {
                 float hit = -vz;
-                if (light || hit < 1.3f) {
+                if (chips != null) Bits.splits(gp, this);
+                if (light || hit < 1.3f || part && bounced) {
                     vz = spin = 0f;
                     velocityX *= 0.5f;
                     velocityY *= 0.5f;
-                    if (!light) turn = Math.round(turn / 8f) * 8 + (big ? 1 : 0); // nothing comes to rest on its edge
+                    if (part) turn = Math.round(turn);
+                    else if (!light) turn = Math.round(turn / 8f) * 8 + (big ? 1 : 0); // nothing comes to rest on its edge
                 } else {
-                    vz = hit * 0.42f;
+                    bounced = true;
+                    vz = hit * (part ? 0.38f - 0.12f * heavy : 0.42f);
                     spin *= -0.6f;
                     velocityX *= 0.6f;
                     velocityY *= 0.6f;
@@ -215,7 +307,13 @@ public class Particle extends Entity implements Poolable {
     @Override
     public void drawGroundShadowPass(GdxRenderer g2) {
         if (onTheGround()) paint(g2);
-        else if (falls() && px > 0 && !light && style != STYLE_SPLASH) {
+        else if (lies() && px > 0) {
+            if (!light && !floats) {                            // a thin dark line on the side away from the light
+                Sprite s = frames[shrunk() * PieceArt.TURNS + Math.floorMod(Math.round(turn), PieceArt.TURNS)];
+                g2.drawImageTinted(s, left(fx) - s.getWidth() / 2 * px, top(fy) - s.getHeight() / 2 * px, s.getWidth() * px, s.getHeight() * px, SHADOW, 0.28f);
+            }
+            paint(g2);
+        } else if (falls() && px > 0 && waits <= 0 && !light && !deep && style != STYLE_SPLASH) {
             float width = style == STYLE_PIECE ? (frames[0].getWidth() - 3) * 0.75f * PieceArt.SIZE[shrunk()] : style == STYLE_EXP ? 4 : 2;
             GroundShadow.oval(g2, left(fx), top(fy), width, z / px, px, 1f);
         }
@@ -223,8 +321,12 @@ public class Particle extends Entity implements Poolable {
 
     @Override
     public void draw(GdxRenderer g2) {
-        if (!onTheGround()) paint(g2);
+        if (onTheGround() || lies() && px > 0) return;
+        if (style == STYLE_IMPACT) gp.player.behindHills(g2, gp.tileSize * 7 / 2, () -> paint(g2)); // where the hero struck a wall
+        else paint(g2);
     }
+
+    private static final Color SHADOW = new Color(20, 24, 40);
 
     /** On screen, on the same raster as the rest of the world. */
     private int left(float x) { return Math.floorDiv((int) x, px) * px - gp.getCamWorldX() + gp.player.screenX; }
@@ -248,7 +350,7 @@ public class Particle extends Entity implements Poolable {
     private void paint(GdxRenderer g2) {
         if (px <= 0) px = Bits.pixel(gp);
         x0 = left(fx + size / 2f);
-        y0 = top(fy + size / 2f - z);
+        y0 = top(fy + size / 2f - z) + (floats && (initialLife - life + worldX) / 22 % 2 == 0 ? px : 0);
         float t = initialLife > 0 ? Math.max(0f, Math.min(1f, life / (float) initialLife)) : 1f; // 1 -> 0
         float steps = (float) Math.ceil(t * 4f) / 4f;
         Color c = color == null ? DUST : color;
@@ -257,7 +359,9 @@ public class Particle extends Entity implements Poolable {
             case STYLE_PIECE -> {
                 if (frames == null) break;
                 Sprite s = frames[shrunk() * PieceArt.TURNS + Math.floorMod(Math.round(turn), PieceArt.TURNS)];
+                if (deep) g2.setShade(Math.max(0.15f, steps));
                 g2.drawImage(s, x0 - s.getWidth() / 2 * px, y0 - (s.getHeight() / 2 + 1) * px, s.getWidth() * px, s.getHeight() * px);
+                if (deep) g2.setShade(1f);
             }
             case STYLE_FLASH -> {
                 if (life > 2) g2.drawImage(image, x0 - wide / 2, y0 - tall, wide, tall);
@@ -389,6 +493,7 @@ public class Particle extends Entity implements Poolable {
             gp.tileSize * 0.4, xd * speed * 0.55 + randomX * 2, yd * speed * 0.3 + randomY, style == STYLE_DUST ? 0 : 1.2 + Math.random() * 1.8,
             Math.max(30, maxLife * 2), Bits.pixel(gp));
         big = Math.random() < 0.4;
+        if (style != STYLE_DUST) brink = map.Brink.of(gp, positionEntity, positionEntity.worldX + gp.tileSize / 2, positionEntity.worldY + gp.tileSize - 8);
     }
 
     /** Static one-shot image stamp at a fixed world point (centered), fading out over lifeTicks. */
@@ -430,7 +535,7 @@ public class Particle extends Entity implements Poolable {
 
     @Override
     public void reset() {
-        alive = false;
+        alive = deep = false;
         generator = null;
         color = null;
         size = 0;
@@ -449,7 +554,13 @@ public class Particle extends Entity implements Poolable {
         frames = null;
         z = vz = turn = spin = 0;
         px = waits = 0;
-        big = light = false;
+        big = light = part = clay = bounced = floats = false;
+        brink = null;
+        fell = null;
+        behind = null;
+        from = stuck = 0;
+        heavy = slides = 0f;
+        chips = null;
         depthSortYOffset = 0;
         // setAsImpact() customizes solidArea for correct Y-sorting; restore the class default so a
         // pooled reuse for any other style (which never touches solidArea) isn't left with it.

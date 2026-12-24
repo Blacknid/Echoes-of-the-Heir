@@ -14,14 +14,14 @@ import java.util.Map;
  * Marks on the ground that show where a big attack is going to land. Everything is made of whole art
  * pixels, and drawn exactly as large as the attack reaches. Radii are in art pixels, px is the size of one.
  */
-final class GroundMarks {
+public final class GroundMarks {
 
     private static final Map<Integer, Sprite> DISCS = new HashMap<>();
 
     private GroundMarks() { }
 
     /** A dotted area with a solid edge, and a second edge that runs outwards: when they meet, it lands. */
-    static void area(GdxRenderer g2, int x, int y, int radius, float grown, int px, Color color) {
+    public static void area(GdxRenderer g2, int x, int y, int radius, float grown, int px, Color color) {
         Sprite disc = DISCS.computeIfAbsent(radius, GroundMarks::disc);
         int size = (2 * radius + 1) * px;
         g2.setAlpha(1f);
@@ -29,8 +29,22 @@ final class GroundMarks {
         ring(g2, x, y, Math.round(radius * Math.min(1f, grown)), 2, 0, px, color);
     }
 
+    /** The same for a blow straight ahead: x, y is its upper left corner, w and h are in art pixels. From the side {@code from} on it fills up: Entity.DIR_... */
+    public static void strip(GdxRenderer g2, int x, int y, int w, int h, float grown, int from, int px, Color color) {
+        g2.setAlpha(1f);
+        g2.setColor(color);
+        for (int row = 2; row < h - 1; row += 2) for (int col = 2 + row / 2 % 2 * 2; col < w - 1; col += 4) g2.fillRect(x + col * px, y + row * px, px, px);
+        g2.fillRect(x + px, y, (w - 2) * px, px);
+        g2.fillRect(x + px, y + (h - 1) * px, (w - 2) * px, px);
+        g2.fillRect(x, y + px, px, (h - 2) * px);
+        g2.fillRect(x + (w - 1) * px, y + px, px, (h - 2) * px);
+        float part = Math.min(1f, grown);
+        if (from == Entity.DIR_UP || from == Entity.DIR_DOWN) g2.fillRect(x + px, y + Math.round((h - 2) * (from == Entity.DIR_UP ? part : 1f - part)) * px, (w - 2) * px, 2 * px);
+        else g2.fillRect(x + Math.round((w - 2) * (from == Entity.DIR_LEFT ? part : 1f - part)) * px, y + px, 2 * px, (h - 2) * px);
+    }
+
     /** A ring of pixels. With gap n, only every n-th one is there. */
-    static void ring(GdxRenderer g2, int x, int y, int radius, int thick, int gap, int px, Color color) {
+    public static void ring(GdxRenderer g2, int x, int y, int radius, int thick, int gap, int px, Color color) {
         g2.setAlpha(1f);
         g2.setColor(color);
         for (int t = 0; t < thick; t++) {

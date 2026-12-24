@@ -39,6 +39,14 @@
     {"id": "blue_leaf", "name": "Blue leaf", "places": ["cave"], "kind": "glow", "looks": 2, "light": "#4aa0ff", "leaves": 4},
     {"id": "puff_mushroom", "name": "Puff mushroom", "places": ["cave"], "kind": "puff", "looks": 3},
     {"id": "white_mushrooms", "name": "White mushrooms", "places": ["cave"], "kind": "mushroom", "looks": 2, "item": "mushroom_bundle", "itemChance": 10},
+    {"id": "moss_cushion", "name": "Moss", "places": ["lush"], "kind": "mushroom", "looks": 3},
+    {"id": "cave_grass", "name": "Cave grass", "places": ["lush"], "kind": "tall", "looks": 4, "leaves": 4},
+    {"id": "moss_tuft", "name": "Moss tuft", "places": ["lush"], "kind": "soft", "looks": 4, "leaves": 6},
+    {"id": "sprout", "name": "Sprout", "places": ["lush"], "kind": "soft", "looks": 2, "leaves": 4},
+    {"id": "lush_fern", "name": "Moss fern", "places": ["lush"], "kind": "soft", "looks": 3, "sway": 0.6, "leaves": 6},
+    {"id": "lush_big_fern", "name": "Giant fern", "places": ["lush"], "kind": "bush", "looks": 2, "solid": [40, 29], "sway": 0.5, "leaves": 6},
+    {"id": "blossom_bush", "name": "Blossom bush", "places": ["lush"], "kind": "bush", "looks": 2, "solid": [35, 20], "leaves": 5},
+    {"id": "blue_bells", "name": "Blue bells", "places": ["lush"], "kind": "glow", "looks": 3, "light": "#8fc0f8", "leaves": 4},
     {"id": "leaves_green", "name": "Some green leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#689842"},
     {"id": "leaves_green_big", "name": "Many green leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#689842", "big": true},
     {"id": "leaves_yellow", "name": "Some yellow leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#e2b246"},
@@ -47,10 +55,10 @@
     {"id": "leaves_red_big", "name": "Many red leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#be4a30", "big": true},
     {"id": "leaves_brown", "name": "Some brown leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#8e603a"},
     {"id": "leaves_brown_big", "name": "Many brown leaves", "places": ["village", "woods"], "kind": "leaves", "color": "#8e603a", "big": true},
-    {"id": "lily_pad", "name": "Lily pad", "places": ["lake"], "kind": "lily", "looks": 2, "big": true},
-    {"id": "lily_small", "name": "Small lily pad", "places": ["lake"], "kind": "lily", "looks": 2},
-    {"id": "lily_pads", "name": "Two lily pads", "places": ["lake"], "kind": "lily", "looks": 1, "big": true},
-    {"id": "lily_white", "name": "White lily", "places": ["lake"], "kind": "lily", "looks": 1},
-    {"id": "lily_pink", "name": "Pink lily", "places": ["lake"], "kind": "lily", "looks": 1, "big": true}
+    {"id": "lily_pad", "name": "Lily pad", "places": ["lake", "lush"], "kind": "lily", "looks": 2, "big": true},
+    {"id": "lily_small", "name": "Small lily pad", "places": ["lake", "lush"], "kind": "lily", "looks": 2},
+    {"id": "lily_pads", "name": "Two lily pads", "places": ["lake", "lush"], "kind": "lily", "looks": 1, "big": true},
+    {"id": "lily_white", "name": "White lily", "places": ["lake", "lush"], "kind": "lily", "looks": 1},
+    {"id": "lily_pink", "name": "Pink lily", "places": ["lake", "lush"], "kind": "lily", "looks": 1, "big": true}
   ]
 }

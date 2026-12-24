@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="100" height="100" tilewidth="32" tileheight="32" infinite="0" nextlayerid="76" nextobjectid="389">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="100" height="100" tilewidth="32" tileheight="32" infinite="0" nextlayerid="76" nextobjectid="390">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
   <property name="ambience" value="village"/>
@@ -15143,6 +15143,13 @@
   <object id="173" name="Fisher_exterior" type="SpawnPoint" x="2784" y="1440">
    <properties>
     <property name="id" value="Fisher_exterior"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="389" name="Arrival spot" type="SpawnPoint" x="2816" y="1504">
+   <properties>
+    <property name="id" value="from_canvas_village_rework"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
    </properties>
    <point/>
   </object>

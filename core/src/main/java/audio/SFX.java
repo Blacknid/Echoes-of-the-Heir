@@ -92,6 +92,17 @@ public final class SFX {
 
     public static final int BRUSH          = 94; // a wide brush over canvas
 
+    // The bosses, res/sound/bosses
+    public static final int TREE_WAKES     = 95;
+    public static final int TREE_SPLITS    = 96;
+    public static final int TREE_FALLS     = 97;
+    public static final int WAIL           = 98;
+    public static final int MASK_BREAKS    = 99;
+    public static final int BITE           = 100;
+
+    public static final int WATERFALL      = 101; // goes round
+    public static final int BOING          = 102;
+
     /** What a monster sounds like when hit (monsters.json: hitSound), or -1. */
     public static int material(String name) {
         return switch (name == null ? "" : name.trim().toLowerCase()) {

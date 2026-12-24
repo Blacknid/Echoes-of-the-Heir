@@ -626,6 +626,44 @@
       {"id": "post_quest", "dialogue": "done", "stationary": true, "requiredQuestComplete": "the_right_edge"}
     ]
   },
+  "golden_guide": {
+    "solidArea": { "x": 10, "y": 4, "width": 44, "height": 30 },
+    "hurtArea": { "x": 0, "y": -42, "width": 64, "height": 76 },
+    "name": "Golden Woman",
+    "greetings": ["This way, dear.", "Stay in the light."],
+    "reactions": {
+      "hurt": ["You are bleeding. Come. Where I live, nothing hurts."],
+      "swing": ["Not in front of me, dear."],
+      "night": ["It is late. I left the lantern on for you."]
+    },
+    "lightColor": "#FFD27A",
+    "lightRadius": 4,
+    "idleSprite": "/res/NPC/Main/Golden_Guide",
+    "idleFramesPerRow": [4],
+    "idleDirection": 0,
+    "staticNPC": true,
+    "spriteScale": 3,
+    "interactRange": 96,
+    "idleAnimSpeed": 14,
+
+    "dialogues": {
+      "intro": [
+        "There you are. I left the lantern on.",
+        "You have grown. No, do not say anything. You are cold, and you have walked so far.",
+        "I know a place where nobody has to choose, and nobody has to leave.",
+        "Follow my light. Walk beside me, dear.",
+        "Beside me. Never behind me."
+      ],
+      "follow": [
+        "Do not look at the others. They only wanted to rest.",
+        "Come. It is not far."
+      ]
+    },
+    "states": [
+      {"id": "follow", "dialogue": "follow", "stationary": true}
+    ]
+  },
+
   "explorer": {
     "solidArea": { "x": 12, "y": 24, "width": 42, "height": 20 },
     "hurtArea": { "x": 12, "y": -14, "width": 36, "height": 64 },
@@ -1568,9 +1606,12 @@
         "He was a menace to our village for so long.\nThank you for your bravery, hero."
       ],
       "post_boss2": [
-        "I see you've defeated the Gilded Lie\nand claimed the golden locket.",
-        "The Fading Woods is now safe for everyone.",
-        "He used to lure travelers into the woods and trap them there.\nThank you for your bravery, hero."
+        "You are back. And that locket... give me a moment.",
+        "She wore it every day. The queen. There were two small pictures in it, one on each side.",
+        "I remember a morning. The whole court stood in the hall, and the king named his heir.",
+        "It was not the son of his blood.",
+        "She turned to me. I was his advisor, I could have said something. I looked at the floor.",
+        "You want to ask me who the other boy was. Please. Not today."
       ],
       "post_game": [
         "You're back. And the air feels different — lighter.",
@@ -1588,13 +1629,13 @@
         "I remember who I was. I remember what happened.",
         "I was the king's advisor. I was the one who warned him about his sons. I was the one who tried to stop him from making the choices he made.",
         "But I was too afraid. I was too afraid to speak up. Too afraid to go against the king.",
-        "I thought if I just stayed silent, maybe things would turn out okay. Maybe the king would see reason. Maybe the"
+        "I thought if I just stayed silent, maybe things would turn out okay. Maybe the king would see reason. Maybe the boys would forgive each other without us."
       ],
       "after_12fragments": [
         "I remember everything now. The good and the bad. The love and the pain.",
         "The king loved both his sons. One by blood. One by choice. But he made a terrible mistake. He chose the one by choice as his heir.",
         "The other son was heartbroken. He felt betrayed and abandoned. He became bitter and resentful.",
-        "The son by choice was confused and scared. He didn't understand why his father would choose someone else over him.",
+        "The son by choice was confused and scared. He had never asked for a crown. And he did not see what it did to his brother.",
         "The king's decision tore the family apart. It led to jealousy, rivalry, and ultimately tragedy."
       ],
       "after_all_fragments": [

@@ -99,6 +99,9 @@ public class IT_Target extends interactiveTile {
         gp.eHandler.secrets.send(signal);
     }
 
+    @Override public String signal() { return signal; }
+    @Override public void unsolved() { wasHit = false; }
+
     /** A sword only makes it shake. */
     @Override
     public void onAttackHit(entity.Entity player) {

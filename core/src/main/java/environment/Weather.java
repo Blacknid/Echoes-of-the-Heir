@@ -312,7 +312,7 @@ public final class Weather {
         return behind > 0f && behind < all ? g.strength * smooth(behind / 45f) * smooth((all - behind) / (g.width * 0.7f)) : 0f;
     }
 
-    private boolean inOpenAir() { return !gp.eManager.isIndoors() && !"cave".equals(tile.SecretArt.placeOf(gp)); }
+    private boolean inOpenAir() { return !gp.eManager.isIndoors() && !tile.SecretArt.isCave(gp); }
 
     /** Every few seconds a soft one runs over the land, mostly from the same side. */
     private void updateBreeze(boolean blows, int left, int top, int w, int h) {

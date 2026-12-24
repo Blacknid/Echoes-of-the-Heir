@@ -239,7 +239,7 @@ public final class ArrowShot extends Entity {
                     sticks(null);
                 }
                 return true;
-            } else if (e.collision && isIn(e, 3)) {
+            } else if (e.collision && !(e instanceof tile.IT_CrackedFloor) && isIn(e, 3)) {
                 sticks(e);
                 return true;
             }

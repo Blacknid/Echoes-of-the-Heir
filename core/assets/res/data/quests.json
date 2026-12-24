@@ -226,15 +226,33 @@
     "rewardCoins": 0,
     "rewardItemId": "",
     "rewardFragmentId": "",
-    "chainQuestId": "defeat_gilded_lie",
+    "chainQuestId": "the_golden_guide",
     "steps": [
       { "action": "go", "map": "ashen_woods", "description": "Reach the Ashen Woods." }
     ]
   },
   {
+    "id": "the_golden_guide",
+    "name": "The Golden Guide",
+    "description": "A golden woman with a lantern knows you. She wants to show you the way, and she never turns her back.",
+    "target": 1,
+    "autoStart": false,
+    "rewardCoins": 0,
+    "rewardItemId": "",
+    "rewardFragmentId": "",
+    "chainQuestId": "defeat_gilded_lie",
+    "steps": [
+      { "action": "talk", "npc": "golden_guide", "dialogue": "intro", "description": "Talk to the woman with the lantern." },
+      { "action": "mark", "mark": "ashen_woods#lantern1", "description": "Follow her to the first lantern." },
+      { "action": "mark", "mark": "ashen_woods#lantern2", "description": "Follow her to the second lantern." },
+      { "action": "mark", "mark": "ashen_woods#lantern3", "description": "Follow her to the last lantern." },
+      { "action": "go", "map": "golden_glade", "description": "Follow the golden light." }
+    ]
+  },
+  {
     "id": "defeat_gilded_lie",
     "name": "Defeat the Gilded Lie",
-    "description": "Defeat the Gilded Lie lurking in Fading Woods.",
+    "description": "The golden woman will not let you go. Her front is hard as metal. She never lets anybody behind her.",
     "target": 1,
     "autoStart": false,
     "rewardCoins": 1500,
@@ -242,7 +260,7 @@
     "rewardFragmentId": "a_mothers_warning",
     "chainQuestId": "report_to_elder_after_gilded",
     "steps": [
-      { "action": "defeat", "enemy": "gilded_lie", "description": "Defeat the Gilded Lie." }
+      { "action": "kill", "enemy": "gilded_lie", "map": "golden_glade", "description": "Defeat the Gilded Lie." }
     ]
   },
   {
@@ -286,7 +304,7 @@
     "rewardFragmentId": "a_name_that_wasnt_mine",
     "chainQuestId": "report_to_elder_after_green",
     "steps": [
-      { "action": "defeat", "enemy": "green_shade", "description": "Defeat the Green Shade." }
+      { "action": "kill", "enemy": "green_shade", "description": "Defeat the Green Shade." }
     ]
   },
   {
@@ -334,7 +352,7 @@
     "rewardFragmentId": "the_whole_truth",
     "chainQuestId": "",
     "steps": [
-      { "action": "defeat", "enemy": "brushstroke", "description": "Defeat the Brushstroke." }
+      { "action": "kill", "enemy": "brushstroke", "description": "Defeat the Brushstroke." }
     ]
   },
   {

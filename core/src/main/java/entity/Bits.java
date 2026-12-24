@@ -2,6 +2,8 @@ package entity;
 
 import gfx.Color;
 import gfx.Sprite;
+import java.util.ArrayList;
+import java.util.List;
 import main.GamePanel;
 
 /** Sends small things flying: pieces of what breaks, drops, light. How they fly and look is in {@link Particle}. */
@@ -33,6 +35,7 @@ public final class Bits {
         Sprite[][] art = PieceArt.of(key, picture, kind);
         if (art == null) return;
         boolean plant = kind == PieceArt.Kind.PLANT;
+        map.Brink brink = map.Brink.at(gp, middle, foot);
         for (int i = 0; i < count; i++) {
             double angle = away + (Math.random() - 0.5) * (i % 4 == 3 ? 5.5 : 2.2);
             double speed = plant ? 0.4 + Math.random() * 0.9 : 1.1 + Math.random() * 2.1;
@@ -40,11 +43,131 @@ public final class Bits {
                 Math.random() * height * 0.7, Math.cos(angle) * speed, Math.sin(angle) * speed * 0.75,
                 plant ? 1.4 + Math.random() * 1.4 : 2.6 + Math.random() * 2.6, px);
             p.light = plant;
+            p.brink = brink;
         }
         if (plant) return;
         for (int i = 0; i < 6; i++) {
             double a = i * Math.PI / 3 + Math.random() * 0.6;
             puff(gp, middle + Math.cos(a) * width * 0.3, foot - 4 + Math.sin(a) * 8, Math.cos(a) * 0.9, Math.sin(a) * 0.4 - 0.15, DUST, 18 + (int) (Math.random() * 10));
+        }
+    }
+
+    /** The floor there breaks and falls into the pit below it; only a few pieces jump out. */
+    public static void cavesIn(GamePanel gp, String key, Sprite picture, gfx.geom.Rect at, int px, int count) {
+        Sprite[][] art = gp.particlePool == null ? null : PieceArt.of(key, picture, PieceArt.Kind.CLAY);
+        if (art == null) return;
+        for (int i = 0; i < count; i++) {
+            boolean out = i % 6 == 5;
+            double angle = Math.random() * 2 * Math.PI, pace = out ? 1.2 + Math.random() * 0.8 : 0.3;
+            piece(gp, art[i % art.length], at.x + at.width * (0.2 + 0.6 * Math.random()), at.y + at.height * (0.35 + 0.5 * Math.random()), 2,
+                Math.cos(angle) * pace, Math.sin(angle) * pace * 0.75, out ? 2.4 + Math.random() : 0.2 + Math.random() * 1.1, px);
+        }
+        for (int i = 0; i < 3; i++) puff(gp, at.x + at.width * (i + 0.5) / 3, at.y + 8, (i - 1) * 0.4, -0.4, DUST, 18 + (int) (Math.random() * 10));
+    }
+
+    /**
+     * It falls apart into what it was made of, every part from its own place.
+     * @param x,y   where its picture is drawn, px the size of one art pixel
+     * @param front the first row of the picture that is not its lid, foot: the row where it stands
+     * @param away  the way the blow went
+     * @param stop  ticks until it goes
+     * @param who   what breaks
+     */
+    public static void fallApart(GamePanel gp, String key, Sprite picture, PieceArt.Kind kind, int x, int y, int front, int foot, int px, double away, int stop, Entity who) {
+        List<PieceArt.Part> parts = gp.particlePool == null ? null : PieceArt.parts(key, picture);
+        if (parts == null) {
+            int w = picture == null ? gp.tileSize : picture.nativeWidth() * px / 2;
+            breakUp(gp, key, picture, kind, x + (picture == null ? w : picture.nativeWidth() * px) / 2, y + foot * px, w, (foot - 4) * px, px, 8, away);
+            return;
+        }
+        boolean big = px > pixel(gp), clay = kind == PieceArt.Kind.CLAY;
+        float middle = picture.nativeWidth() / 2f, tall = (foot - front) * px;
+        map.Brink brink = map.Brink.of(gp, who, x + middle * px, y + foot * px);
+        List<Sprite[]> chips = new ArrayList<>();
+        for (PieceArt.Part p : parts) if (p.weight() == 0f) chips.add(p.turns());
+        for (PieceArt.Part p : parts) {
+            boolean chip = p.weight() == 0f;
+            for (int i = 0; i < (chip && big ? 2 : 1); i++) {
+                double z = p.lid() ? tall : Math.max(1, (foot - p.y()) * px), ground = y + p.y() * px + z - (p.lid() ? 0 : 2);
+                double angle = away + (Math.random() - 0.5) * (chip ? 3.2 : 1.9);
+                double speed = chip ? 1.8 + Math.random() * 2.2 : (2.5 - p.weight()) * (0.7 + Math.random() * 1.1);
+                double vx = Math.cos(angle) * speed + (p.x() - middle) * 0.13, vy = Math.sin(angle) * speed * 0.75 + (p.y() - (foot + front) / 2f) * 0.05;
+                double vz = chip ? 2.4 + Math.random() * 2.2 : (p.lid() ? 1.5 : 0.9) + Math.random() * (1.9 - p.weight());
+                if (big) { vx *= 1.25; vy *= 1.25; vz *= 1.15; }
+                Particle one = piece(gp, p.turns(), x + p.x() * px, ground, z, vx, vy, vz, px);
+                one.turn = 0f;
+                one.spin = (float) ((vx < 0 ? -1 : 1) * (chip ? 0.35 + Math.random() * 0.4 : (0.06 + Math.random() * 0.16) * (1.6 - p.weight())));
+                one.waits = stop;
+                one.part = true;
+                one.clay = clay;
+                one.brink = brink;
+                one.heavy = p.weight();
+                if (clay && p.weight() > 0.5f) one.chips = chips;
+                if (chip) one.life -= 50;
+            }
+        }
+        Color[] c = PieceArt.palette(picture);
+        Color dust = new Color((c[3].getRed() + 2 * DUST.getRed()) / 3, (c[3].getGreen() + 2 * DUST.getGreen()) / 3, (c[3].getBlue() + 2 * DUST.getBlue()) / 3);
+        for (int i = 0, n = big ? 6 : 3; i < n; i++) {
+            double side = i / (n - 1.0) - 0.5;
+            puff(gp, x + (middle + side * middle) * px, y + foot * px - 2, side * 1.6 + Math.cos(away) * 0.4, Math.sin(away) * 0.25, dust, 14 + (int) (Math.random() * 8) + stop);
+        }
+    }
+
+    /** A shard of clay lands and splits once more. */
+    static void splits(GamePanel gp, Particle shard) {
+        List<Sprite[]> chips = shard.chips;
+        shard.chips = null;
+        if (chips == null || chips.isEmpty() || Math.random() < 0.35) return;
+        for (int i = 0; i < 2; i++) {
+            double a = Math.random() * 2 * Math.PI, v = 0.5 + Math.random() * 0.8;
+            Particle p = piece(gp, chips.get((int) (Math.random() * chips.size())), shard.fx, shard.fy, 2, shard.velocityX * 0.5 + Math.cos(a) * v, shard.velocityY * 0.5 + Math.sin(a) * v * 0.7, 0.9 + Math.random() * 0.8, shard.px);
+            p.part = p.clay = true;
+            p.brink = shard.brink;
+            p.life -= 70;
+        }
+    }
+
+    private static int clinkAt = -100, fellAt = -100, heardAt = -100;
+
+    /** Open water under it, and no bridge. */
+    static boolean isWet(GamePanel gp, Particle p) {
+        int x = (int) p.fx, y = (int) p.fy, t = gp.tileSize;
+        if (p.brink != null || !gp.eHandler.secrets.decks.isEmpty() && gp.eHandler.secrets.decks.on(p) != null || gp.eHandler.secrets.hasWays() && gp.eHandler.secrets.isOnWay(x, y)) return false;
+        return gp.eHandler.isWaterThere(new gfx.geom.Rect(x - 1, y - 1, 2, 2)) || gp.weather.isWater(Math.floorDiv(x, t), Math.floorDiv(y, t));
+    }
+
+    /** From a hill: it comes down harder. */
+    static void fellDown(GamePanel gp, Particle p) {
+        if (p.heavy < 0.25f) return;
+        puff(gp, p.fx - 4, p.fy, -0.5, -0.1, DUST, 14);
+        puff(gp, p.fx + 4, p.fy, 0.5, -0.1, DUST, 15);
+        if (p.heavy > 0.5f && !(p.clay && p.px <= pixel(gp)) && Math.abs(gp.ticks() - heardAt) > 60) { // once for each thing
+            heardAt = gp.ticks();
+            for (Entity m : gp.monster) if (m instanceof data.DataDrivenMonster d) d.hears((int) p.fx, (int) p.fy);
+        }
+        if (Math.abs(gp.ticks() - fellAt) < 4 || !gp.isEntityInViewport(p, 0)) return;
+        fellAt = gp.ticks();
+        gp.playSE(p.clay ? audio.SFX.BREAK_CLAY : audio.SFX.WOOD, p.clay ? 0.16f : 0.24f, (float) (p.clay ? 1.5 + Math.random() * 0.3 : 1.1 - 0.25 * p.heavy + Math.random() * 0.2));
+    }
+
+    /** Somebody's feet, or a crate, go through what lies there. */
+    static void kicked(GamePanel gp, Particle p) {
+        for (tile.Plants.Feet f : tile.Plants.walkers(gp)) {
+            double fast = Math.hypot(f.vx(), f.vy());
+            if (fast < 0.5 || p.fx < f.at().x - 3 || p.fx > f.at().x + f.at().width + 3 || p.fy < f.at().y - 3 || p.fy > f.at().y + f.at().height + 5) continue;
+            if (gp.eHandler.secrets.apart(f.who(), p)) continue;
+            double aside = Math.signum((p.fx - f.at().x - f.at().width / 2.0) * -f.vy() + (p.fy - f.at().y - f.at().height / 2.0) * f.vx());
+            if (aside == 0) aside = Math.random() < 0.5 ? -1 : 1;
+            double push = Math.min(3.2, 0.5 + fast * 0.55) * (1.25 - 0.5 * p.heavy), nx = f.vx() / fast, ny = f.vy() / fast;
+            p.velocityX = (float) ((nx - ny * aside * 0.55) * push);
+            p.velocityY = (float) ((ny + nx * aside * 0.55) * push * 0.8);
+            p.slides = (float) ((p.velocityX < 0 ? -1 : 1) * (0.15 + Math.random() * 0.25));
+            if (p.heavy > 0.3f && gp.ticks() - clinkAt > 26 && f.who() == gp.player) {
+                clinkAt = gp.ticks();
+                gp.playSE(audio.SFX.WOOD, 0.12f, p.clay ? 1.9f : 1.25f);
+            }
+            return;
         }
     }
 
@@ -66,10 +189,13 @@ public final class Bits {
         int px = pixel(gp), middle = m.worldX + gp.tileSize / 2, foot = m.worldY + gp.tileSize - 4 * px;
         double away = Math.atan2(m.getCenterY() - gp.player.getCenterY(), m.getCenterX() - gp.player.getCenterX());
         int count = m instanceof Boss ? 34 : 11;
+        map.Brink brink = map.Brink.of(gp, m, middle, foot);
         for (int i = 0; i < count; i++) {
             double angle = i % 2 == 0 ? Math.random() * 2 * Math.PI : away + (Math.random() - 0.5) * 1.6, speed = 0.6 + Math.random() * 1.8;
-            piece(gp, art[i % art.length], middle + (Math.random() - 0.5) * 24, foot, 10 + Math.random() * 26,
-                Math.cos(angle) * speed, Math.sin(angle) * speed * 0.7, 1.6 + Math.random() * 2.4, px).life -= 40;
+            Particle p = piece(gp, art[i % art.length], middle + (Math.random() - 0.5) * 24, foot, 10 + Math.random() * 26,
+                Math.cos(angle) * speed, Math.sin(angle) * speed * 0.7, 1.6 + Math.random() * 2.4, px);
+            p.life -= 40;
+            p.brink = brink;
         }
     }
 
@@ -154,6 +280,15 @@ public final class Bits {
         if (gp.particlePool == null) return;
         for (int i = 0; i < count; i++) {
             puff(gp, x + (Math.random() - 0.5) * 22, y, (Math.random() - 0.5) * 0.8, -0.1, DUST, 14 + (int) (Math.random() * 10));
+        }
+    }
+
+    /** Light bursts apart where it hits something. */
+    public static void glints(GamePanel gp, int x, int y, Color color, int count) {
+        if (gp.particlePool == null) return;
+        for (int i = 0; i < count; i++) {
+            double a = Math.random() * 2 * Math.PI, fast = 0.6 + Math.random() * 1.2;
+            puff(gp, x, y, Math.cos(a) * fast, Math.sin(a) * fast, color, 11 + (int) (Math.random() * 9));
         }
     }
 

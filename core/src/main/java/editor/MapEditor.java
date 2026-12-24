@@ -91,13 +91,13 @@ public final class MapEditor {
         boolean isEvent() { return "Events".equals(group); }
 
         /** Nothing to see in the game itself; the editor draws a box around it. */
-        boolean isHidden() { return isEvent() || "IT_FightArea".equals(type) || "Door".equals(type) && "hidden".equals(value); }
+        boolean isHidden() { return isEvent() || Things.isArea(type) || "Door".equals(type) && "hidden".equals(value); }
 
         /** A fight area is taken by its rim: there are things in it. */
         boolean isAt(int x, int y) {
             Rect r = bounds();
             int rim = 14;
-            return r != null && r.contains(x, y) && (!"IT_FightArea".equals(type) || x < r.x + rim || y < r.y + rim || x >= r.x + r.width - rim || y >= r.y + r.height - rim);
+            return r != null && r.contains(x, y) && (!Things.isArea(type) || x < r.x + rim || y < r.y + rim || x >= r.x + r.width - rim || y >= r.y + r.height - rim);
         }
 
         /** Where to click on it, or null if it could not be made. */
@@ -193,7 +193,8 @@ public final class MapEditor {
     private boolean snap = true;      // objects land on the tile grid
     private int wallSnap = 1;         // index into WALL_SNAPS
     private int group = 1;            // monsters placed with one click
-    private String lastSignal = "1"; // what is placed next gets the same one
+    private String lastSignal, signalMap = ""; // what is placed next gets the same one
+    private static final int ONE_PUZZLE = 20;  // tiles: further away than that a finished puzzle does not go on
     private StringBuilder typing;     // the words that are being written, for this question
     private String question = "", questionHint = "";
     private java.util.function.Consumer<String> answer;
@@ -402,7 +403,7 @@ public final class MapEditor {
         gp.ui.clearMessages();
         gp.ui.closeAll();
         gp.audio.stopDialogueTyping();
-        if (elsewhere) showSettings(); // weather, light and sounds of this map again
+        showSettings(); // weather, light and sounds of this map again, also if a boss has changed them
         trial.putBack();
         if (elsewhere) {
             gp.windField.loadForMap(gp.mapManager.currentMapId, gp.tileM.currentMapCols, gp.tileM.currentMapRows);
@@ -552,9 +553,10 @@ public final class MapEditor {
             tile.SecretArt.forgetPlace();
             ResourceCache.invalidateXml(tmxPath); // so re-entering the map reads the new file
             gp.worldGuide.forget();
-            long open = objects.stream().filter(p -> Things.isWay(p.type) && Things.destination(p.type, p.block).isEmpty()).count();
+            long open = objects.stream().filter(p -> Things.isWay(p.type, p.block) && Things.destination(p.type, p.block).isEmpty()).count();
             long pieces = objects.stream().filter(p -> "IT_PaintingPiece".equals(p.type)).count();
-            String hint = open == 1 ? ". One exit leads nowhere yet" : open > 1 ? ". " + open + " exits lead nowhere yet"
+            boolean nobody = objects.stream().anyMatch(p -> "IT_FightArea".equals(p.type) && Things.comingTo(p.block) == 0 && monstersIn(p.bounds()) == 0);
+            String hint = nobody ? ". A fight area has no monsters yet" : open == 1 ? ". One exit leads nowhere yet" : open > 1 ? ". " + open + " exits lead nowhere yet"
                 : pieces > 0 && pieces < map.Secrets.PIECES ? ". The painting has " + pieces + " of " + map.Secrets.PIECES + " pieces" : lonelySignal();
             say("Saved" + (hint.isEmpty() ? " " + file.getName() : hint));
             System.out.println("[MapEditor] saved " + file + ": " + patched.summary);
@@ -1522,13 +1524,54 @@ public final class MapEditor {
         }
     }
 
+    /** The signal for a new piece here: that of the puzzle being built, or, for a new puzzle, one that nothing uses. */
+    private String signalFor(String type, String block) {
+        if (!signalMap.equals(gp.mapManager.currentMapId)) lastSignal = null;
+        signalMap = gp.mapManager.currentMapId;
+        if (lastSignal != null && !isFinishedElsewhere(lastSignal, block)) return lastSignal;
+        Set<String> used = signalsHere();
+        for (Placed p : objects) used.add(Things.property(p.block, "signal"));
+        used.addAll(main.QuestManager.signalsFor(gp.mapManager.currentMapId));
+        int n = 1;
+        while (used.contains("" + n)) n++;
+        lastSignal = "" + n;
+        gp.eHandler.secrets.forget(lastSignal);        // of a puzzle that is long gone
+        return lastSignal;
+    }
+
+    /** It has something that sends and something that waits, and none of it is near this one. */
+    private boolean isFinishedElsewhere(String signal, String block) {
+        boolean sent = false, heard = false;
+        double[] at = placeOf(block);
+        for (Placed p : objects) {
+            if (!signal.equals(Things.signalOf(p.type, p.block))) continue;
+            if (Things.sendsSignal(p.type)) sent = true; else heard = true;
+            double[] its = placeOf(p.block);
+            if (Math.hypot(its[0] - at[0], its[1] - at[1]) < ONE_PUZZLE * gp.tileSize / mapScale()) return false;
+        }
+        return sent && heard;
+    }
+
+    private static double[] placeOf(String block) {
+        try {
+            org.w3c.dom.Element e = TmxPatcher.parse(block);
+            return new double[] { Double.parseDouble(e.getAttribute("x")), Double.parseDouble(e.getAttribute("y")) };
+        } catch (IOException | NumberFormatException bad) {
+            return new double[] { 0, 0 };
+        }
+    }
+
     /** A new puzzle piece with what it needs to work: the signal used last, the next number. Null if there are enough. */
     String withStart(String type, String block) {
-        if (Things.signalKey(type) != null && !"IT_CrackedWall".equals(type)) block = TmxPatcher.withProperty(block, Things.signalKey(type), null, lastSignal);
+        if (Things.signalKey(type) != null && !"IT_CrackedWall".equals(type) && !"IT_CrackedFloor".equals(type) && !"IT_Lamp".equals(type) && !"IT_Waterfall".equals(type)) block = TmxPatcher.withProperty(block, Things.signalKey(type), null, signalFor(type, block));
         int next = 1;
         if ("IT_Lever".equals(type)) {
             for (Placed p : objects) if (p.type.equals(type) && lastSignal.equals(Things.signalOf(type, p.block))) next = Math.max(next, Things.orderOf(p.block) + 1);
             return TmxPatcher.withProperty(block, "order", "int", "" + Math.min(9, next));
+        }
+        if ("IT_FightArea".equals(type) && Things.property(block, "monster").isEmpty()) {
+            EditorPanel.Item who = panel.item(Tool.MONSTER);
+            return who == null ? block : TmxPatcher.withProperty(TmxPatcher.withProperty(block, "monster", null, who.value()), "count", "int", "3");
         }
         if (!"IT_PaintingPiece".equals(type)) return block;
         Set<Integer> used = new HashSet<>();
@@ -1561,7 +1604,7 @@ public final class MapEditor {
         return "Monster".equals(type) || "Door".equals(type) || "SpawnPoint".equals(type) || Things.SECRETS.contains(type) && !"Note".equals(type);
     }
 
-    private static final Set<String> BOXES = Set.of("IT_FightArea", "IT_Bridge", "IT_CrackedWall");
+    private static final Set<String> BOXES = Set.of("IT_FightArea", "IT_Current", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_Waterfall");
 
     private static boolean drawsBox(EditorPanel.Item item) {
         return BOXES.contains(item.type()) || "MapTransition".equals(item.type()) || "Door".equals(item.type()) && "hidden".equals(item.value());
@@ -1575,16 +1618,30 @@ public final class MapEditor {
             say("Too small: drag a bigger box");
             return;
         }
-        if ("IT_CrackedWall".equals(item.type()) && (r.width > ts * 4 || r.height > ts * 4)) {
+        if (item.type().startsWith("IT_Cracked") && (r.width > ts * 4 || r.height > ts * 4)) {
             say("Too big: 4 by 4 tiles at most");
             return;
         }
         String block = withStart(item.type(), Things.block(item, toMap(r.x), toMap(r.y), toMap(r.width), toMap(r.height), false));
         if ("IT_Bridge".equals(item.type())) block = TmxPatcher.withProperty(block, "from", null, startOf(r));
+        if ("IT_CrackedWall".equals(item.type()) && isRock(r)) block = TmxPatcher.withProperty(block, "behind", null, "hole"); // there is no floor behind a hill
         selected = add(item, block);
         if (strokeTool == Tool.SECRET) {
-            if ("IT_FightArea".equals(item.type())) say(monstersIn(r) + " monsters in it. Take it by its rim");
+            if ("IT_FightArea".equals(item.type())) say(Things.comingTo(block) + " come in. Take it by its rim");
+            else if ("IT_CrackedFloor".equals(item.type())) say("Choose what is below it, in the menu");
+            else if ("IT_Waterfall".equals(item.type())) say("Its lower edge is where the water comes down. The menu has a way behind it");
+            else if ("IT_Current".equals(item.type())) say("Crates and barrels drift in it. Set the way it flows in the menu");
         } else if (selected != null) say("Now choose where it leads, in the menu");
+    }
+
+    /** All of it is the front of a hill or the wall of a room, made with the Cliffs tool. */
+    private boolean isRock(Rect r) {
+        int ts = gp.tileSize;
+        for (int c = r.x / ts; c < (r.x + r.width) / ts; c++) for (int y = r.y / ts; y < (r.y + r.height) / ts; y++) {
+            map.Cliffs.Cliff on = gp.cliffs == null ? null : gp.cliffs.under(c, y);
+            if (on == null) return false;
+        }
+        return true;
     }
 
     /** The end of a bridge where its drawing began. */
@@ -1760,11 +1817,12 @@ public final class MapEditor {
             case "MapTransition" -> "Walk through";
             case "Door" -> "hidden".equals(selected.value) ? "Press to enter" : "Visible door";
             case "Chest" -> "Chest";
-            case "IT_FightArea" -> "Fight area: " + monstersIn(shownBounds(selected)) + " monsters";
+            case "IT_FightArea" -> "Fight area: " + (monstersIn(shownBounds(selected)) + Things.comingTo(selected.block)) + " monsters";
             case "IT_PaintingPiece" -> "Painting piece " + Things.pieceOf(selected.block) + " of " + map.Secrets.PIECES;
             case "Board" -> "Wish board";
             case "IT_GrassPatch", "IT_Grass" -> tile.Plants.of("IT_Grass".equals(selected.type) ? "blades" : selected.value).name();
-            case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall" ->
+            case "HiddenChest", "Note", "SwordStone", "IT_Gate", "IT_InkWall", "IT_Lever", "IT_Plate", "IT_Statue", "IT_Target", "IT_Bridge", "IT_CrackedWall", "IT_CrackedFloor", "IT_ResetStone", "IT_Current", "IT_Lamp", "IT_Crystal",
+                 "IT_Waterfall", "IT_Vine", "IT_BigLeaf", "IT_Bouncer", "IT_Animal" ->
                 Things.secrets().stream().filter(i -> i.type().equals(selected.type)).findFirst().orElseThrow().label();
             default -> Things.readable(selected.value);
         };
@@ -1775,7 +1833,10 @@ public final class MapEditor {
         Placed old = selected;
         if (old == null || block.equals(old.block)) return;
         String signal = Things.signalOf(old.type, block);
-        if (!signal.isEmpty()) lastSignal = signal;
+        if (!signal.isEmpty()) {
+            lastSignal = signal;
+            signalMap = gp.mapManager.currentMapId;
+        }
         Edit e = new Edit();
         e.removed.add(old);
         e.added.add(new Placed(block, old.type, old.value));
@@ -1785,7 +1846,7 @@ public final class MapEditor {
 
     /** True if the chosen exit leads to another map, so a spot to arrive at can be made there. */
     boolean canMakeSpot() {
-        if (selected == null || !Things.isWay(selected.type)) return false;
+        if (selected == null || !Things.isWay(selected.type, selected.block)) return false;
         String map = Things.destination(selected.type, selected.block);
         return !map.isEmpty() && !map.equals(gp.mapManager.currentMapId) && things.fileOf(map) != null;
     }
@@ -1825,7 +1886,7 @@ public final class MapEditor {
         gp.cameraWorldX = from.cameraX;
         gp.cameraWorldY = from.cameraY;
         for (Placed p : objects) {
-            if (!Things.isWay(p.type) || TmxPatcher.idOf(p.block) != from.exitId) continue;
+            if (!Things.isWay(p.type, p.block) || TmxPatcher.idOf(p.block) != from.exitId) continue;
             selected = p;
             break;
         }
@@ -2348,16 +2409,19 @@ public final class MapEditor {
 
     /** Exits and arrival spots are invisible in the game: a box for each. */
     private void drawMarkers(GdxRenderer g2) {
+        drawThrows(g2);
         for (Placed p : objects) {
             Rect r = isMarked(p) ? p.bounds() : null;
             if (r == null) continue;
-            if ("IT_FightArea".equals(p.type)) {
-                Color c = signalColor(Things.signalOf(p.type, p.block));
+            if (Things.isArea(p.type)) {
+                Color c = "IT_Current".equals(p.type) ? WAY : signalColor(Things.signalOf(p.type, p.block));
                 g2.setColor(c);
                 g2.setAlpha(0.13f);
                 g2.fillRect(sx(r.x), sy(r.y), r.width, r.height);
                 g2.setAlpha(1f);
                 frame(g2, r, c);
+                String who = "IT_FightArea".equals(p.type) ? Things.property(p.block, "monster") : "";
+                if (!who.isEmpty()) panel.drawMonster(g2, who, sx(r.x + r.width / 2), sy(r.y + r.height / 2));
                 continue;
             }
             boolean spot = "SpawnPoint".equals(p.type);
@@ -2367,10 +2431,22 @@ public final class MapEditor {
         }
     }
 
+    /** Where the bouncy mushrooms throw to; red: nobody could stand there. */
+    private void drawThrows(GdxRenderer g2) {
+        if (tool != Tool.SECRET || errand != null) return;
+        for (Placed p : objects) {
+            if (p == grabbed || !(p.live instanceof tile.IT_Bouncer b)) continue;
+            Rect to = b.landing();
+            Color c = b.hasRoom() ? WAY : RED;
+            dotted(g2, b.worldX + gp.tileSize / 2, b.worldY + gp.tileSize / 2, to.x + to.width / 2, to.y + to.height / 2, c);
+            frame(g2, to, c);
+        }
+    }
+
     /** Whether the current tool shows this as a box. */
     private boolean isMarked(Placed p) {
         if (!p.isHidden() || p == grabbed) return false;
-        boolean fight = "IT_FightArea".equals(p.type);
+        boolean fight = Things.isArea(p.type);
         return errand != null || tool == Tool.DOOR ? !fight : tool != Tool.SECRET || fight;
     }
 
@@ -2421,11 +2497,24 @@ public final class MapEditor {
 
     /** What is written on those boxes; the menu calls this, as it has the pixel font. */
     void labelMarkers() {
-        if (errand == null && tool == Tool.SECRET) labelSignals();
+        if (errand == null && tool == Tool.SECRET) {
+            labelSignals();
+            for (Placed p : objects) {
+                Rect r = p == grabbed ? null : p.bounds();
+                if (r == null) continue;
+                if ("IT_FightArea".equals(p.type) && Things.comingTo(p.block) > 0) {
+                    int waves = Things.wavesOf(p.block);
+                    tagAt(Things.comingTo(p.block) / waves + " come" + (waves > 1 ? ", " + waves + " times" : ""), r.x + r.width / 2, r.y + r.height / 2 + gp.tileSize, GOLD);
+                } else if (!Things.isWay(p.type) && Things.isWay(p.type, p.block)) {
+                    String to = Things.destination(p.type, p.block);
+                    tagAt(to.isEmpty() ? "To: ?" : "To: " + things.mapLabel(to), r.x + r.width / 2, r.y + r.height + gp.tileSize / 4, to.isEmpty() ? RED : WAY);
+                }
+            }
+        }
         if (errand == null) labelBridge();
         if (errand == null && tool != Tool.DOOR && tool != Tool.HAND) return;
         for (Placed p : objects) {
-            Rect r = isMarked(p) && !"IT_FightArea".equals(p.type) ? p.bounds() : null;
+            Rect r = isMarked(p) && !Things.isArea(p.type) ? p.bounds() : null;
             if (r == null) continue;
             int x = Math.round((sx(r.x) + r.width / 2) * gp.viewZoom), y = Math.round(sy(r.y) * gp.viewZoom);
             if (x < 0 || y < 0 || x > gp.screenWidth || y > gp.screenHeight) continue;

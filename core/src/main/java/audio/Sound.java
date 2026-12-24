@@ -42,7 +42,7 @@ public class Sound {
         return pitch;
     }
 
-    private final String[] soundPath = new String[95];
+    private final String[] soundPath = new String[103];
     private final com.badlogic.gdx.audio.Sound[] sfxCache = new com.badlogic.gdx.audio.Sound[soundPath.length];
 
     private Music currentMusic;     // active streamed track (if the current slot is a music slot)
@@ -123,6 +123,10 @@ public class Sound {
         soundPath[SFX.LUTE] = "res/sound/music/lute.wav";
         soundPath[SFX.BRUSH] = "res/sound/brush.wav";
         soundPath[SFX.SQUEAK] = "res/sound/music/squeak.wav";
+        String[] bosses = {"tree_wakes", "tree_splits", "tree_falls", "wail", "mask_breaks", "bite"};
+        for (int i = 0; i < bosses.length; i++) soundPath[SFX.TREE_WAKES + i] = "res/sound/bosses/" + bosses[i] + ".wav";
+        soundPath[SFX.WATERFALL] = "res/sound/ambience/waterfall.wav";
+        soundPath[SFX.BOING] = "res/sound/ambience/boing.wav";
         checkVolume();
     }
 

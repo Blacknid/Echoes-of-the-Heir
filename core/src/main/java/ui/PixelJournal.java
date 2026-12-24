@@ -1,13 +1,11 @@
 package ui;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import data.MemoryJournal.MemoryFragment;
 import gfx.Color;
 import gfx.GdxRenderer;
 import gfx.Sprite;
-import gfx.geom.Rect;
 import main.GamePanel;
 import main.input.InputBindings;
 import map.Secrets;
@@ -21,21 +19,16 @@ final class PixelJournal {
     private static final Color VEIL = new Color(15, 10, 8);
 
     private final GamePanel gp;
-    private final PixelUi px = new PixelUi(T);
-    private final List<Rect> rows = new ArrayList<>(); // where they were drawn, for the mouse
-    private int first;
+    final PixelUi px = new PixelUi(T);
+    final PixelList list = new PixelList(px);
 
     PixelJournal(GamePanel gp) { this.gp = gp; }
-
-    /** How many rows there are. */
-    int size() { return (gp.memoryJournal == null ? 0 : gp.memoryJournal.getAllSorted().size()) + gp.eHandler.secrets.tornPaintings().size() + (stone() ? 1 : 0) + (gp.games.any() ? 2 : 0); }
 
     private boolean stone() { return object.OBJ_SwordStone.wasTried(gp); }
 
     void draw(GdxRenderer g2) {
-        rows.clear();
         if (gp.memoryJournal == null) return;
-        px.begin(g2, gp.screenWidth, gp.screenHeight, -1, -1);
+        px.begin(g2, gp.screenWidth, gp.screenHeight, gp.mouseH.gameX, gp.mouseH.gameY);
         g2.setAlpha(0.8f);
         g2.setColor(VEIL);
         g2.fillRect(0, 0, gp.screenWidth, gp.screenHeight);
@@ -43,23 +36,20 @@ final class PixelJournal {
 
         List<MemoryFragment> all = gp.memoryJournal.getAllSorted();
         List<String> torn = gp.eHandler.secrets.tornPaintings();
-        int oath = stone() ? all.size() + torn.size() : -1, total = all.size() + torn.size() + (oath < 0 ? 0 : 1) + (gp.games.any() ? 2 : 0), chosen = Math.max(0, Math.min(total - 1, gp.ui.journalSelectedIndex));
+        int oath = stone() ? all.size() + torn.size() : -1, total = all.size() + torn.size() + (oath < 0 ? 0 : 1) + (gp.games.any() ? 2 : 0);
         int w = Math.min(410, px.w - 12), h = Math.min(222, px.h - 12), x = (px.w - w) / 2, y = (px.h - h) / 2;
-        int listW = 150;
+        int listW = 150, top = y + 25;
+        list.lay(total, x + 8, top, listW, h - 44, ROW);
+        int chosen = list.chosen(), rowW = list.rowW();
         px.window(x, y, w, h);
         px.text("Memory Journal", x + 12, y + 9, T.gold());
         String count = gp.memoryJournal.getCount() + " / " + gp.memoryJournal.getTotal();
         px.text(count, x + w - 12 - px.textWidth(count), y + 9, T.dim());
         px.rect(x + 8, y + 20, w - 16, 1, T.edgeLo());
 
-        int top = y + 25, fit = Math.max(1, (h - 44) / ROW);
-        first = Math.max(0, Math.min(first, total - fit));
-        if (chosen < first) first = chosen;
-        if (chosen >= first + fit) first = chosen - fit + 1;
-        for (int i = first; i < total && i < first + fit; i++) {
-            int ry = top + (i - first) * ROW;
-            rows.add(new Rect((x + 8) * px.p, ry * px.p, listW * px.p, ROW * px.p));
-            px.box(x + 8, ry, listW, ROW - 2, i == chosen ? T.buttonHi() : T.button(), i == chosen ? T.gold() : T.edgeLo());
+        for (int i = list.first(); i < list.end(); i++) {
+            int ry = list.top(i);
+            list.box(i, T);
             if (i == oath) {
                 Sprite s = ResourceCache.loadImageIfPresent("/res/weapons/Heirs Oath.png");
                 if (s != null) px.image(s, x + 7, ry - 6, 32, 32);
@@ -78,8 +68,8 @@ final class PixelJournal {
                 String map = torn.get(i - all.size());
                 torn(g2, map, x + 11, ry + 3, 24, 14);
                 String have = gp.eHandler.secrets.pieces(map) + "/" + Secrets.PIECES;
-                px.text(px.fit(gp.worldGuide.name(map), listW - 60), x + 39, ry + 6, T.text());
-                px.text(have, x + listW + 2 - px.textWidth(have), ry + 6, T.gold());
+                px.text(px.fit(gp.worldGuide.name(map), rowW - 60), x + 39, ry + 6, T.text());
+                px.text(have, x + rowW + 2 - px.textWidth(have), ry + 6, T.gold());
                 continue;
             }
             MemoryFragment f = all.get(i);
@@ -88,10 +78,9 @@ final class PixelJournal {
                 px.rect(x + 11, ry + 3, 24, 14, T.ink());
                 px.textCentered("?", x + 11, ry + 6, 24, T.edgeLo());
             }
-            px.text(px.fit(f.collected ? f.name : "Not found yet", listW - 36), x + 39, ry + 6, f.collected ? T.text() : T.dim());
+            px.text(px.fit(f.collected ? f.name : "Not found yet", rowW - 36), x + 39, ry + 6, f.collected ? T.text() : T.dim());
         }
-        if (first > 0) px.rect(x + listW / 2, top - 3, 16, 1, T.gold());
-        if (first + fit < total) px.rect(x + listW / 2, top + fit * ROW, 16, 1, T.gold());
+        list.bar(T);
 
         if (gp.games.any() && chosen == total - 2) fishPage(x + listW + 14, top, w - listW - 22);
         else if (gp.games.any() && chosen == total - 1) gamesPage(g2, x + listW + 14, top, w - listW - 22, h - 45);
@@ -267,11 +256,5 @@ final class PixelJournal {
             out.append(out.length() == 0 ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
         return out.length() == 0 ? "Unknown" : out.toString();
-    }
-
-    /** The memory under the mouse, or -1. */
-    int at(int screenX, int screenY) {
-        for (int i = 0; i < rows.size(); i++) if (rows.get(i).contains(screenX, screenY)) return first + i;
-        return -1;
     }
 }

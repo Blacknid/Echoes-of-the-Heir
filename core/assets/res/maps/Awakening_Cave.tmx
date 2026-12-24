@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="26" nextobjectid="331">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="40" height="30" tilewidth="32" tileheight="32" infinite="0" nextlayerid="26" nextobjectid="332">
  <properties>
   <property name="ambience" value="cave"/>
   <property name="ambientLight" type="float" value="1"/>
@@ -4979,6 +4979,13 @@ Keep searching.</property>
     <property name="message" value="Do not look for me. Please."/>
     <property name="voice" type="bool" value="true"/>
    </properties>
+  </object>
+  <object id="331" name="Arrival spot" type="SpawnPoint" x="576" y="416">
+   <properties>
+    <property name="id" value="from_canvas_village_rework"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
+   </properties>
+   <point/>
   </object>
  </objectgroup>
  <objectgroup id="25" name="InteractiveTiles">

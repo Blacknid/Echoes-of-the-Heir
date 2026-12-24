@@ -264,7 +264,7 @@ public class IT_GrassPatch extends interactiveTile {
     }
 
     private boolean isIn(Entity e, gfx.geom.Rect r) {
-        return e != null && r.intersects(new gfx.geom.Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height)) && !gp.eHandler.secrets.decks.apart(e, this);
+        return e != null && r.intersects(e == gp.player ? e.ground() : new gfx.geom.Rect(e.worldX + e.solidArea.x, e.worldY + e.solidArea.y, e.solidArea.width, e.solidArea.height)) && !gp.eHandler.secrets.decks.apart(e, this);
     }
 
     /** High enough to be seen as a whole one. */
@@ -428,7 +428,7 @@ public class IT_GrassPatch extends interactiveTile {
     private boolean reaches(gfx.geom.Rect r) {
         int ts = gp.tileSize, half = classic() ? ts / 2 : Math.max(ts / 5, Math.min(width, ts * 5 / 4) / 2) + (kind.blocks() ? 6 : 0);
         int mid = classic() ? worldX + ts / 2 : middle();
-        return r.x < mid + half && r.x + r.width > mid - half && r.y < worldY + ts + (classic() ? 0 : 4) && r.y + r.height > worldY + (classic() ? 0 : ts / 4);
+        return r.x < mid + half && r.x + r.width > mid - half && r.y < worldY + ts + (classic() ? 0 : 4) && r.y + r.height > worldY + (classic() ? ts / 8 : ts * 3 / 8);
     }
 
     /** The two blades of the first maps move as they always have. */
@@ -445,12 +445,19 @@ public class IT_GrassPatch extends interactiveTile {
 
     /** Each step on it presses it further down, the way they go; those who go up or down part it. */
     private void tread(Plants.Feet by) {
-        if (kind.blocks() || kind.nature() == Plants.Nature.MUSHROOM || kind.nature() == Plants.Nature.PUFF || by.speed() < 0.5) return;
+        if (kind.blocks() || kind.nature() == Plants.Nature.MUSHROOM || kind.nature() == Plants.Nature.PUFF) return;
+        if (by.speed() < 0.5) {
+            if (by.who() instanceof Breakable && trodden > 0f) { // as long as it stands there
+                trodden = flat();
+                troddenAt = gp.ticks();
+            }
+            return;
+        }
         gfx.geom.Rect r = by.at();
         int ts = gp.tileSize, x = r.x + r.width / 2, y = r.y + r.height / 2;
-        if (Math.abs(x - middle()) > Math.max(ts / 3, Math.min(width, ts) / 2) || y < worldY + ts / 8 || y > worldY + ts + ts / 8) return;
+        if (Math.abs(x - middle()) > Math.max(Math.max(ts / 3, Math.min(width, ts) / 2), by.who() instanceof Breakable ? r.width / 2 : 0) || y < worldY + ts / 8 || y > worldY + ts + ts / 8) return;
         float was = flat(), step = (float) by.speed() / ts;
-        trodden = Math.min(1f, was + step * PRESS);
+        trodden = Math.min(1f, was + step * PRESS * (by.who() instanceof Breakable b ? b.isHeavy() ? 5 : 3 : 1));
         troddenAt = gp.ticks();
         boolean along = Math.abs(by.vx()) > Math.abs(by.vy()) * 0.4;
         float turn = was < 0.05f ? 1f : Math.min(1f, step * 2.5f);

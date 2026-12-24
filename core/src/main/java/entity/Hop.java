@@ -4,26 +4,39 @@ import audio.SFX;
 import gfx.GdxRenderer;
 import gfx.geom.Rect;
 import main.GamePanel;
-import map.CliffShape;
-import map.Cliffs;
 import map.Cliffs.Cliff;
 
 /** Jumping down: from a cliff that was drawn with the Cliffs tool, from a high bridge, and from a higher hill onto a bridge. */
 final class Hop {
 
     private static final int LEAN = 18;          // ticks of walking against the edge before the hero dares
-    private static final int HIGHEST = 3;        // tiles
+    private static final int HIGHEST = map.Ledge.HIGHEST;
 
     private final GamePanel gp;
     private final Player hero;
+    private final map.Ledge ledge;
     private int leaning;
     private map.Decks.Deck onto;                 // the bridge they come down on, or null
     private int tick, ticks, drop;               // drop: how far the ground is below the edge, in tiles
+    private int high;                            // thrown: so many pixels at the most, else 0
     private int fromX, fromY, toX, toY, wasX, wasY;
 
     Hop(GamePanel gp, Player hero) {
         this.gp = gp;
         this.hero = hero;
+        ledge = new map.Ledge(gp);
+    }
+
+    /** Thrown by something to this place. */
+    void throwTo(int x, int y, int lasts, int high) {
+        fromX = wasX = hero.worldX;
+        fromY = wasY = hero.worldY;
+        toX = x;
+        toY = y;
+        onto = null;
+        drop = tick = leaning = 0;
+        ticks = lasts;
+        this.high = high;
     }
 
     boolean isOn() { return ticks > 0; }
@@ -35,11 +48,11 @@ final class Hop {
         int[] land = null;
         int deep = 0;
         map.Decks.Deck target = null;
-        Cliff c = up || gp.cliffs == null || gp.cliffs.isEmpty() ? null : standsOn();
+        Cliff c = up || gp.cliffs == null || gp.cliffs.isEmpty() ? null : ledge.standsOn(hero);
         if (c != null) {
-            if (down) land = below(c);
+            if (down) land = ledge.below(hero, c);
             if (land != null) deep = land[2];
-            else if (left != right) land = beside(c, left ? -1 : 1);
+            else if (left != right) land = ledge.beside(hero, c, left ? -1 : 1);
         }
         map.Decks decks = gp.eHandler.secrets.decks;
         map.Decks.Deck d = up || decks.isEmpty() ? null : decks.on(hero);
@@ -63,6 +76,7 @@ final class Hop {
         toX = land[0];
         toY = land[1];
         onto = target;
+        high = 0;
         drop = deep > 0 ? deep : d != null ? d.height : c.kind().height(c.height());
         tick = 0;
         ticks = 16 + 5 * drop;
@@ -70,49 +84,6 @@ final class Hop {
     }
 
     private Rect feet() { return new Rect(hero.worldX + hero.solidArea.x, hero.worldY + hero.solidArea.y, hero.solidArea.width, hero.solidArea.height); }
-
-    /** The hill whose top the feet are on, if one may jump off it. */
-    private Cliff standsOn() {
-        Cliff c = upOn(feet());
-        return c != null && c.jump() && c.kind().height(c.height()) >= 1 && c.kind().height(c.height()) <= HIGHEST ? c : null;
-    }
-
-    private Cliff upOn(Rect f) { return gp.cliffs.upOn(f.x + f.width / 2, f.y + f.height / 2, gp.tileSize); }
-
-    /** Where they land in front of it, and how many tiles that is down. */
-    private int[] below(Cliff c) {
-        CliffShape s = gp.cliffs.shape(c);
-        Rect f = feet();
-        int t = gp.tileSize, col = (f.x + f.width / 2) / t, row = (f.y + f.height / 2) / t, edge = row;
-        while (s.isTop(col, edge + 1)) if (++edge > row + 1) return null;
-        if (s.face(col, edge + 1) != 1 || !gp.cChecker.hitsWall(new Rect(f.x, f.y + 6, f.width, f.height))) return null;
-        for (int y = (edge + s.height) * t; y <= (edge + s.height + 2) * t; y += 4) {
-            Rect at = new Rect(f.x, y, f.width, f.height);
-            if (lands(c, at)) return new int[] { hero.worldX, y - hero.solidArea.y, s.height };
-        }
-        Cliff low = gp.cliffs.byId(gp.cliffs.ground(c)); // no room there, as the edge of the lower hill is right below: past that one too
-        int both = low == null ? 0 : s.height + gp.cliffs.shape(low).height;
-        if (low == null || !low.jump() || both > HIGHEST) return null;
-        for (int y = (edge + both) * t; y <= (edge + both + 2) * t; y += 4) {
-            Rect at = new Rect(f.x, y, f.width, f.height);
-            if (lands(low, at)) return new int[] { hero.worldX, y - hero.solidArea.y, both };
-        }
-        return null;
-    }
-
-    private int[] beside(Cliff c, int dir) {
-        CliffShape s = gp.cliffs.shape(c);
-        Rect f = feet();
-        int t = gp.tileSize, col = (f.x + f.width / 2) / t, row = (f.y + f.height / 2) / t, edge = col;
-        while (s.isTop(edge + dir, row)) if (Math.abs((edge += dir) - col) > 1) return null;
-        if (!gp.cChecker.hitsWall(new Rect(f.x + 6 * dir, f.y, f.width, f.height))) return null;
-        int out = dir < 0 ? edge * t + t / 4 - f.width : (edge + 1) * t - t / 4;
-        for (int up = 0; up <= t / 2; up += t / 4) for (int far = 0; far <= t; far += 4) {
-            Rect at = new Rect(out + far * dir, f.y + s.height * t - up, f.width, f.height);
-            if (lands(c, at)) return new int[] { at.x - hero.solidArea.x, at.y - hero.solidArea.y };
-        }
-        return null;
-    }
 
     /** From a higher hill down onto the planks that end at its edge. */
     private int[] ontoBridge(map.Decks.Deck d, boolean left, boolean right, boolean down) {
@@ -132,7 +103,7 @@ final class Hop {
             y = e.planks + 6;
         }
         if (!gp.cChecker.hitsWall(hero, new Rect(f.x + (e.across ? -6 * e.dir : 0), f.y + (e.across ? 0 : 6), f.width, f.height), true)) return null;
-        Cliff c = gp.cliffs == null ? null : upOn(f);
+        Cliff c = gp.cliffs == null ? null : ledge.upOn(f);
         if (c == null && gp.cliffs != null && gp.cliffs.under((f.x + f.width / 2) / t, (f.y + f.height / 2) / t) != null) return null; // only at its foot
         x -= hero.solidArea.x;
         y -= hero.solidArea.y;
@@ -171,12 +142,6 @@ final class Hop {
         return land;
     }
 
-    /** Free ground as high as what this hill stands on. */
-    private boolean lands(Cliff c, Rect at) {
-        Cliff on = upOn(at);
-        return (on == null ? 0 : on.id()) == gp.cliffs.ground(c) && !gp.cliffs.isStair((at.x + at.width / 2) / gp.tileSize, (at.y + at.height / 2) / gp.tileSize) && gp.cChecker.isFree(at) && !gp.eHandler.isInWaterZone(at.x, at.y, at.width, at.height);
-    }
-
     void update() {
         if (hero.worldX != wasX || hero.worldY != wasY) { // somebody put the hero elsewhere
             stop();
@@ -198,6 +163,7 @@ final class Hop {
         hero.step(1.2f + 0.2f * drop);
         if (drop > 1) gp.playSE(SFX.THUD, 0.5f, 1f);
         if (drop == HIGHEST) gp.screenShake.shakeLight();
+        gp.eHandler.secrets.landed(hero.ground());
     }
 
     /** How far above their place the hero is drawn. */
@@ -205,6 +171,7 @@ final class Hop {
         if (!isOn()) return 0;
         float t = tick / (float) ticks;
         int px = (int) gp.scale;
+        if (high > 0) return Flight.lift(t, high);
         return Math.round(4 * t * (1 - t) * (gp.tileSize * 0.4f + drop * 6) / px) * px;
     }
 

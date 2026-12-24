@@ -29,14 +29,15 @@ final class MapWindow {
 
     private static final Choice[] CHOICES = {
         new Choice("Music", "music", null, null, "As before", "0", "Main theme", "1", "Village", "2", "Awakening", "15", "Music box"),
-        new Choice("Sounds", "ambience", null, null, "None", "village", "Village", "woods", "Woods", "lake", "Lake", "cave", "Cave", "dungeon", "Dungeon"),
+        new Choice("Sounds", "ambience", null, null, "None", "village", "Village", "woods", "Woods", "lake", "Lake", "cave", "Cave", "lush", "Lush cave", "dungeon", "Dungeon"),
         new Choice("Weather", "weather", null, "CLEAR", "Dry", "SHOWERS", "Showers", "RAIN", "Rain", "STORM", "Storm", "SNOW", "Snow", "INDOORS", "Indoors"),
         new Choice("Light", "ambientLight", "float", null, "Day, night", "0", "Always day", "0.15", "Cloudy", "0.3", "Dim", "0.45", "Late", "0.6", "Evening",
             "0.75", "Night", "0.9", "Dark", "1", "Black"),
         new Choice("Nights", "nightDarkness", "float", null, "Black", "0.85", "Dark", "0.72", "Moonlit", "0.55", "Bright", "0.4", "Very bright"),
         new Choice("Air", "particles", null, null, "Nothing", "pollen", "Pollen", "petals", "Petals", "pollen, petals", "Pollen, petals", "spores", "Spores", "ash", "Ash",
-            "mist", "Mist", "dust", "Dust", "embers", "Embers", "dust, embers", "Dust, embers"),
-        new Choice("Beams", "lightBeams", null, null, "None", "sun", "Sun", "moon", "Moon", "cave", "Cave"),
+            "mist", "Mist", "dust", "Dust", "embers", "Embers", "dust, embers", "Dust, embers",
+            "leaves", "Leaves", "autumn", "Autumn leaves", "blight", "Blight leaves"),
+        new Choice("Beams", "lightBeams", null, null, "None", "sun", "Sun", "moon", "Moon", "cave", "Cave", "lush", "Lush cave"),
         new Choice("Clouds", "clouds", "bool", null, "Off", "true", "On"),
         new Choice("Fog", "fog", "bool", null, "Off", "true", "On"),
         new Choice("Fireflies", "fireflies", "bool", null, "Off", "true", "On"),
@@ -46,7 +47,7 @@ final class MapWindow {
 
     /** How a new map begins: as an empty copy of one that is there. {@code rim}: dark tiles around the floor. */
     private enum Kind {
-        VILLAGE("Village", "Canvas_Village_rework", 0), WOODS("Woods", "Ashen_Woods", 0), LAKE("Lake", "Shattered_Lake", 0), CAVE("Cave", "Cave", 3), HOUSE("House", "Tavern_interior", 3);
+        VILLAGE("Village", "Canvas_Village_rework", 0), WOODS("Woods", "Ashen_Woods", 0), LAKE("Lake", "Shattered_Lake", 0), CAVE("Cave", "Cave", 3), LUSH("Lush cave", "Lush_Cave", 3), HOUSE("House", "Tavern_interior", 3);
         final String title, from;
         final int rim;
         Kind(String title, String from, int rim) {

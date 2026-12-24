@@ -77,6 +77,8 @@ public class MonsterFactory {
 
     /** Only there while a quest is after it. */
     public static boolean isQuestOnly(String id) { return boolVal(def(id), "questOnly", false); }
+    /** It never touches the ground. */
+    public static boolean flies(String id) { return intVal(def(id), "hover", 0) > 0; }
     public static boolean isBoss(String id) { return boolVal(def(id), "isBoss", false); }
 
     /** The monsters that may leave this behind. */
@@ -146,10 +148,11 @@ public class MonsterFactory {
         m.hitSound = audio.SFX.material(def.get("hitSound"));
         m.lightRadius = intVal(def, "lightRadius", defaultRadius);
         m.lightSource = m.lightRadius > 0;
+        m.lightRise = intVal(def, "lightRise", m.lightRise);
         m.lightColor = DEFAULT_LIGHT;
         String color = def.get("lightColor");
         if (color == null || color.isBlank()) return;
-        try { m.lightColor = gfx.Color.decode(color.trim()); }
+        try { m.lightColor = gfx.Color.decode(color.split(",")[0].trim()); }
         catch (NumberFormatException e) { System.out.println("MonsterFactory: bad lightColor '" + color + "'"); }
     }
 
@@ -170,6 +173,7 @@ public class MonsterFactory {
             boss.worldY = row * gp.tileSize;
             applySoundAndLight(boss, def, 4);
             boss.setBase(intVal(def, "attack", boss.attack), intVal(def, "defense", boss.defense));
+            boss.setLights(def.get("lightColor"));
             readBoss(boss, def);
             return boss;
         }
@@ -267,6 +271,8 @@ public class MonsterFactory {
         // Store AI config in a behavior wrapper that overrides setAction/damageReaction
         DataDrivenMonster monster = new DataDrivenMonster(gp, m, monsterAI, fleeThreshold, shootCooldown, preferredDist, fleeDist);
         monster.readPoses(def, look);
+        monster.readStyle(def);
+        monster.readLines(def.get("lines"));
         monster.calls = def.get("calls");
         monster.callsHowMany = intVal(def, "callsCount", 2);
         return monster;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="100" height="100" tilewidth="32" tileheight="32" infinite="0" nextlayerid="20" nextobjectid="42">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="100" height="100" tilewidth="32" tileheight="32" infinite="0" nextlayerid="20" nextobjectid="43">
  <properties>
   <property name="actTitle" value="Ashen Woods"/>
   <property name="ambience" value="woods"/>
@@ -2158,6 +2158,13 @@
   <object id="41" name="Coming from Canvas" type="SpawnPoint" x="1024" y="736">
    <properties>
     <property name="id" value="coming_from_cave"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="42" name="Arrival spot" type="SpawnPoint" x="1056" y="768">
+   <properties>
+    <property name="id" value="from_canvas_village_rework"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
    </properties>
    <point/>
   </object>

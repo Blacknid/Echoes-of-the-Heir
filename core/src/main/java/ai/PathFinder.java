@@ -84,6 +84,7 @@ public class PathFinder {
         add(solid, gp.iTile, walks, left, top, right, bottom);
         add(solid, gp.obj, walks, left, top, right, bottom);
         add(solid, gp.npc, walks, left, top, right, bottom);
+        if (entity.Fall.canFall(walks)) gp.eHandler.secrets.addPits(solid, chases);
         add(crowd, gp.monster, walks, left, top, right, bottom);
         if (!chases && !decks.apart(walks, gp.player)) solid.add(boxOf(gp.player));
     }
@@ -143,7 +144,7 @@ public class PathFinder {
         return null;
     }
 
-    boolean fits(Entity walks, int x, int y) {
+    public boolean fits(Entity walks, int x, int y) {
         prepare(walks, x, y, x, y, gp.tileSize, true);
         return !shut(x, y, 0);
     }

@@ -37,7 +37,7 @@ public final class Critter extends Entity {
         int there = 0;
         for (Entity e : gp.particleList) if (e instanceof Critter) there++;
         if (there >= MOST) return;
-        boolean cave = from.growsIn("cave"), lake = from.growsIn("lake");
+        boolean cave = from.growsIn("cave") || from.growsIn("lush"), lake = from.growsIn("lake");
         gp.particleList.add(new Critter(gp, cave ? MOTH : Math.random() < (lake ? 0.6 : 0.2) ? FROG : (int) (Math.random() * 3), x, y));
     }
 
@@ -137,6 +137,16 @@ public final class Critter extends Entity {
         int px = Bits.pixel(gp), w = jumps ? W : 11, h = jumps ? H : 9;
         g2.drawImage(s, x - w / 2 * px, foot - h * px, w * px, h * px);
     }
+
+    /** A moth here on the screen. */
+    public static void drawMoth(GdxRenderer g2, GamePanel gp, int x, int y, int frame) {
+        Sprite s = picture(MOTH, frame);
+        int px = Bits.pixel(gp);
+        if (s != null) g2.drawImage(s, x - W / 2 * px, y - H * px, W * px, H * px);
+    }
+
+    /** For the map editor: the frog, or the moth. */
+    public static Sprite icon(boolean frog) { return frog ? pond(0) : picture(MOTH, 0); }
 
     private int left() { return Math.floorDiv(worldX, px) * px - gp.getCamWorldX() + gp.player.screenX; }
     private int top()  { return Math.floorDiv(worldY, px) * px - gp.getCamWorldY() + gp.player.screenY; }

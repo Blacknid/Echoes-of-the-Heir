@@ -82,6 +82,9 @@ public class CollisionChecker {
     /** One is on a high bridge and the other one below it. */
     private boolean apart(Entity a, Entity b) { return !decks().isEmpty() && decks().apart(a, b); }
 
+    /** The same, or a hill is between them: too high or too low for a blow. */
+    private boolean outOfReach(Entity a, Entity b) { return gp.eHandler.secrets.apart(a, b); }
+
     /**
      * Checks whether a Rect hits any collision shape using the spatial grid.
      * O(k) where k = shapes in nearby cells, vs the previous O(n) full scan.
@@ -470,6 +473,28 @@ public class CollisionChecker {
         return false;
     }
 
+    /** The hero meets all that stands on the ground with the feet, but walls and what belongs to them, people and monsters with the waist. */
+    private static boolean byFeet(Entity self, Entity e) { return self instanceof entity.Player && standsOnGround(e); }
+
+    public static boolean standsOnGround(Entity e) {
+        if (e instanceof tile.interactiveTile) return !(e instanceof tile.IT_Gate || e instanceof tile.IT_InkWall || e instanceof tile.Hole
+            || e instanceof tile.IT_Bridge || e instanceof tile.IT_FightArea || e instanceof tile.IT_Spike);
+        return e.type != Entity.TYPE_NPC && e.type != Entity.TYPE_MONSTER && !(e instanceof object.OBJ_Door);
+    }
+
+    /** Whether the feet of the hero would be in it at this place. Who is in it already may go out. */
+    private static boolean feetIn(entity.Player p, Entity e, int x, int y) {
+        if (!feetOver(p, e, x, y)) return false;
+        if (x == p.worldX && y == p.worldY || !feetOver(p, e, p.worldX, p.worldY)) return true;
+        double cx = e.worldX + e.solidArea.x + e.solidArea.width / 2.0 - p.feetArea.x - p.feetArea.width / 2.0, cy = e.worldY + e.solidArea.y + e.solidArea.height / 2.0 - p.feetArea.y - p.feetArea.height / 2.0;
+        return Math.hypot(cx - x, cy - y) <= Math.hypot(cx - p.worldX, cy - p.worldY);
+    }
+
+    private static boolean feetOver(entity.Player p, Entity e, int x, int y) {
+        Rect f = p.feetArea, s = e.solidArea;
+        return x + f.x < e.worldX + s.x + s.width && x + f.x + f.width > e.worldX + s.x && y + f.y < e.worldY + s.y + s.height && y + f.y + f.height > e.worldY + s.y;
+    }
+
     private boolean overlapsSolid(Entity self, Entity[] arr, int entityX, int entityY, int entityR, int entityB) {
         if (arr == null) return false;
         for (Entity e : arr) {
@@ -477,6 +502,10 @@ public class CollisionChecker {
             int dx = self.worldX - e.worldX;
             int dy = self.worldY - e.worldY;
             if (dx * dx + dy * dy > COLLISION_RANGE_SQ) continue;
+            if (byFeet(self, e)) {
+                if (feetIn((entity.Player) self, e, entityX - self.solidArea.x, entityY - self.solidArea.y) && !apart(self, e)) return true;
+                continue;
+            }
             int ex = e.worldX + e.solidArea.x;
             int ey = e.worldY + e.solidArea.y;
             if (entityX < ex + e.solidArea.width && entityR > ex &&
@@ -519,12 +548,13 @@ public class CollisionChecker {
                     case Entity.DIR_RIGHT -> entityX += entity.speed;
                 }
 
-                // Check intersection
-                if (entityX < objX + gp.obj[i].solidArea.width &&
+                // Check intersection; things can be used and picked up from the waist as well
+                boolean feet = byFeet(entity, gp.obj[i]), in = feet && feetIn((entity.Player) entity, gp.obj[i], entityX - entity.solidArea.x, entityY - entity.solidArea.y);
+                if ((in || entityX < objX + gp.obj[i].solidArea.width &&
                     entityX + entity.solidArea.width > objX &&
                     entityY < objY + gp.obj[i].solidArea.height &&
-                    entityY + entity.solidArea.height > objY && !apart(entity, gp.obj[i])) {
-                    if (gp.obj[i].collision) entity.collisionOn = true;
+                    entityY + entity.solidArea.height > objY) && !apart(entity, gp.obj[i])) {
+                    if (gp.obj[i].collision && (in || !feet)) entity.collisionOn = true;
                     if (player && !gp.obj[i].onlyDecoration) index = i;
                 }
             }
@@ -567,7 +597,7 @@ public class CollisionChecker {
                 }
 
                 // Something that flies hits the body; walking is about where they stand
-                boolean hit;
+                boolean hit, feet = byFeet(entity, target[i]), in = feet && feetIn((entity.Player) entity, target[i], entityX - entity.solidArea.x, entityY - entity.solidArea.y);
                 if (entity instanceof entity.Projectile && target[i].hurtPolygon != null) {
                     // Translate the local-space polygon to world space for this check
                     IntPolygon wp = target[i].hurtPolygon;
@@ -578,13 +608,13 @@ public class CollisionChecker {
                     hit = wp.intersects(attackRect);
                     wp.translate(-target[i].worldX, -target[i].worldY);
                 } else {
-                    hit = entityX < targetX + target[i].solidArea.width &&
+                    hit = in || entityX < targetX + target[i].solidArea.width &&
                           entityX + entity.solidArea.width > targetX &&
                           entityY < targetY + target[i].solidArea.height &&
                           entityY + entity.solidArea.height > targetY;
                 }
                 if (hit && !apart(entity, target[i])) {
-                    if (target[i].collision) {
+                    if (target[i].collision && (in || !feet)) {
                         entity.collisionOn = true;
                     }
                     index = i;
@@ -608,7 +638,7 @@ public class CollisionChecker {
 
     /** The first one an attack touches, or 999. */
     public int checkEntityCone(Entity by, gfx.geom.Cone cone, Entity[] target) {
-        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !apart(by, target[i])) return i;
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !outOfReach(by, target[i])) return i;
         return 999;
     }
 
@@ -617,7 +647,7 @@ public class CollisionChecker {
 
     public java.util.List<Integer> checkEntityConeAll(Entity by, gfx.geom.Cone cone, Entity[] target) {
         java.util.List<Integer> hits = new java.util.ArrayList<>();
-        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !apart(by, target[i])) hits.add(i);
+        for (int i = 0; i < target.length; i++) if (canBeHit(target[i]) && touches(cone, target[i]) && !outOfReach(by, target[i])) hits.add(i);
         return hits;
     }
 
@@ -647,7 +677,7 @@ public class CollisionChecker {
     private boolean hitsSolid(gfx.geom.Cone cone, Entity[] arr, Rect at) {
         if (arr == null) return false;
         for (Entity e : arr) {
-            if (e == null || !e.collision || !touches(cone, e) || apart(gp.player, e)) continue;
+            if (e == null || !e.collision || e instanceof tile.IT_CrackedFloor || !touches(cone, e) || outOfReach(gp.player, e)) continue;
             if (e instanceof tile.interactiveTile t && t.destructible && t.isCorrectItem(gp.player)) continue;
             return e.hurtPolygon != null ? meets(cone, e.hurtPolygon, e.worldX, e.worldY, at)
                                          : meets(cone, e.solidArea, e.worldX, e.worldY, at);
