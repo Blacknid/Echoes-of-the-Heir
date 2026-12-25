@@ -151,6 +151,7 @@ public class GamePanel {
     public environment.FireflyLayer fireflyLayer = new environment.FireflyLayer(this);
     public environment.AmbientParticles ambientParticles = new environment.AmbientParticles(this);
     public environment.LightBeams lightBeams = new environment.LightBeams(this);
+    public environment.LightCurtain lightCurtain = new environment.LightCurtain(this);
     public final environment.Drips drips = new environment.Drips(this);
     public final environment.Weather weather = new environment.Weather(this);
     public final environment.FallenLeaves fallenLeaves = new environment.FallenLeaves(this);

@@ -136,6 +136,7 @@ import util.ResourceCache;
  *   QuestDefinition questId (String), questName (String), questDesc (String), target (int)
  *   SpawnPoint      id (String) named spawn location referenced by door spawnId
  *                   arrivalOnly (bool) not where the map starts you by default; set by the map editor
+ *   LightCurtain    the great light between a cave (below it) and the land outside on the same map
  *   CameraShake     intensity: "light"|"medium"|"heavy"
  *   SpawnZone       monster (String, default "MON_monster"), maxAmount (int, default 5),
  *                   interval (int frames, default 300 = 5 s at 60 fps)
@@ -582,6 +583,7 @@ public class MapObjectLoader {
         gp.fireflyLayer.spawningEnabled = false;
         gp.ambientParticles.set(getStringProperty(mapEl, "particles", null));
         gp.lightBeams.set(getStringProperty(mapEl, "lightBeams", null));
+        gp.lightCurtain.forget();
         gp.drips.set(getBoolProperty(mapEl, "drips", false));
         gp.ambience.set(getStringProperty(mapEl, "ambience", null));
         tile.Plants.WhenHit plants = tile.Plants.WhenHit.of(getStringProperty(mapEl, "plants", null));
@@ -1500,6 +1502,7 @@ public class MapObjectLoader {
                 if (!bossName.isEmpty())
                     gp.eHandler.registerBossIntroTrigger(worldX, worldY, ew, eh, bossName, one);
             }
+            case "LightCurtain" -> gp.lightCurtain.set(worldX + ew / 2, worldY + eh / 2);
             case "SpawnPoint" -> {
                 // If this SpawnPoint has newGame=true it is the authoritative New Game spawn.
                 // Otherwise it only overwrites the default if no newGame spawn has been set yet.

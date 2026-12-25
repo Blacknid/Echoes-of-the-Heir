@@ -4862,8 +4862,8 @@ Keep searching.</property>
   <object id="109" name="Tutorial ( Done )" type="MemoryGate" x="480.333" y="-29.3333" width="128" height="32">
    <properties>
     <property name="requiredFragments" type="int" value="0"/>
-    <property name="spawnId" value="awakening_cave"/>
-    <property name="targetMap" value="canvas_village_rework"/>
+    <property name="spawnId" value="from_awakening_cave"/>
+    <property name="targetMap" value="harvest_road"/>
    </properties>
   </object>
   <object id="114" type="FragmentTrigger" x="0" y="416" width="96" height="96">

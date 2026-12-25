@@ -83,6 +83,7 @@ public class RenderPipeline {
                 gp.beginView(g2);
                 try {
                     drawWorldLayers(g2);
+                    gp.lightCurtain.draw(g2);
                     if (gp.mapEditor.isActive() && gp.gameState == GamePanel.playState) gp.mapEditor.drawWorld(g2);
                 } finally {
                     gp.endView(g2);

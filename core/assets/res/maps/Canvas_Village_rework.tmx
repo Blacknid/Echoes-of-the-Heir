@@ -29969,11 +29969,11 @@
    </properties>
    <point/>
   </object>
-  <object id="158" name="Awakening_Cave" type="MemoryGate" x="1824" y="3488" width="192" height="64">
+  <object id="158" name="Harvest_Road" type="MemoryGate" x="1824" y="3488" width="192" height="64">
    <properties>
     <property name="requiredFragments" type="int" value="0"/>
-    <property name="spawnId" value="Coming_from_canvas"/>
-    <property name="targetMap" value="awakening_cave"/>
+    <property name="spawnId" value="from_canvas_village_rework"/>
+    <property name="targetMap" value="harvest_road"/>
    </properties>
   </object>
   <object id="171" name="Tavern_exterior" type="SpawnPoint" x="1632" y="2048">

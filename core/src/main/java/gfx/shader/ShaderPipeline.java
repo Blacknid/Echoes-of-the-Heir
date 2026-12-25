@@ -426,6 +426,15 @@ public final class ShaderPipeline {
         return null;
     }
 
+    /** The light in the mouth of a cave, see {@link environment.LightCurtain}; null if it does not compile. */
+    public static ShaderProgram curtain() {
+        ShaderProgram.pedantic = false;
+        ShaderProgram p = compile(ShaderSources.BEAMS_VERT, ShaderSources.BEAMS_VERT, "res/shaders/curtain.frag", ShaderSources.CURTAIN_FRAG);
+        if (p.isCompiled()) return p;
+        p.dispose();
+        return null;
+    }
+
     /**
      * Diagnostic: compile every BAKED-IN fallback source (including the MED/cheap light variant) against
      * the current GL context and return a human-readable per-variant report, with "FAIL" appearing in it
@@ -460,6 +469,9 @@ public final class ShaderPipeline {
         ShaderProgram beams = new ShaderProgram(ShaderSources.BEAMS_VERT, ShaderSources.BEAMS_FRAG);
         sb.append("  baked BEAMS: ").append(beams.isCompiled() ? "PASS" : "FAIL — " + beams.getLog()).append('\n');
         beams.dispose();
+        ShaderProgram curtain = new ShaderProgram(ShaderSources.BEAMS_VERT, ShaderSources.CURTAIN_FRAG);
+        sb.append("  baked CURTAIN: ").append(curtain.isCompiled() ? "PASS" : "FAIL — " + curtain.getLog()).append('\n');
+        curtain.dispose();
         ShaderProgram flash = flash();
         sb.append("  baked FLASH: ").append(flash.isCompiled() ? "PASS" : "FAIL — " + flash.getLog()).append('\n');
         flash.dispose();

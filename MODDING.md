@@ -540,6 +540,8 @@ The hero walks out by themselves and walks in on the other side. This works for 
 
 If the target map does not exist yet, the way stays closed. Near an exit one already sees and hears the `particles` and `ambience` of the next map; the colours of the strokes are those of `landscapes.json`.
 
+**A cave and its land on one map.** An object `LightCurtain` (a rectangle in the layer `Events`) puts a great light into the mouth of a cave: inside one sees only light where the land begins, and outside only light where the cave begins. Its middle is where the light stands; the cave is below it on the map, the land above it. Leave about 4 tiles of straight way on both sides. There can be one on a map. The Harvest Road has it.
+
 ### After a crash
 
 What happened is in `crash_log.txt`. If the map had edits that were not saved, they are in the folder `rescue` (not in git), and the editor offers them the next time it opens this map. Taking them back writes them into the map; the old map is then `rescue/<map>_before.tmx`.

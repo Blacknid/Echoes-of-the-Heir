@@ -372,6 +372,74 @@ final class ShaderSources {
         "    gl_FragColor = vec4(v_color.rgb, v_color.a * texture2D(u_texture, v_uv).a);\n" +
         "}\n";
 
+    /** The light in the mouth of a cave; see res/shaders/curtain.frag, which explains each step. */
+    static final String CURTAIN_FRAG =
+        "#ifdef GL_ES\n" +
+        "  #ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
+        "    precision highp float;\n" +
+        "  #else\n" +
+        "    precision mediump float;\n" +
+        "  #endif\n" +
+        "#endif\n" +
+        "varying vec2 v_screen;\n" +
+        "uniform vec2  u_view;\n" +
+        "uniform vec2  u_hero;\n" +
+        "uniform float u_scale;\n" +
+        "uniform float u_time;\n" +
+        "const vec3 CORE = vec3(1.0, 0.975, 0.89);\n" +
+        "const vec3 GOLD = vec3(1.0, 0.74, 0.36);\n" +
+        "float hash(vec2 p) {\n" +
+        "    p = mod(p, 251.0);\n" +
+        "    vec3 q = fract(vec3(p.xyx) * 0.1031);\n" +
+        "    q += dot(q, q.yzx + 33.33);\n" +
+        "    return fract((q.x + q.y) * q.z);\n" +
+        "}\n" +
+        "float bell(float x) { return exp(-x * x); }\n" +
+        "vec4 cover(vec4 c, vec3 with, float k) { return vec4(mix(c.rgb, with, k), 1.0 - (1.0 - c.a) * (1.0 - k)); }\n" +
+        "vec4 glow(vec4 c, float k) { return vec4(c.rgb + (1.0 - c.rgb) * GOLD * k * (1.0 - 0.3 * c.a), 1.0 - (1.0 - c.a) * (1.0 - 0.72 * k)); }\n" +
+        "vec4 fromInside(vec2 p) {\n" +
+        "    float near = 1.0 - smoothstep(0.0, 768.0, abs(u_hero.y));\n" +
+        "    float s = 1.05 + 0.9 * near, d = max(0.0, p.y);\n" +
+        "    vec4 c = vec4(0.0, 0.0, 0.012, 0.25);\n" +
+        "    c = cover(c, vec3(0.05, 0.04, 0.055), 1.0 - smoothstep(38.0, 122.0, p.y));\n" +
+        "    float r = length(vec2(p.x / 1.1, d));\n" +
+        "    float above = bell(p.x / (250.0 * s)) * (1.0 - smoothstep(-110.0, 150.0, p.y));\n" +
+        "    float fan = bell(p.x / (170.0 * s + d * 0.5)) * exp(-d / (360.0 * s));\n" +
+        "    c = glow(c, clamp(0.5 * exp(-r / (300.0 * s)) + 0.42 * fan + 0.5 * above, 0.0, 1.0));\n" +
+        "    return cover(c, CORE, clamp(max(exp(-pow(r / (175.0 * s), 2.2)) * 1.15, above * 1.1), 0.0, 1.0));\n" +
+        "}\n" +
+        "vec4 fromOutside(vec2 p) {\n" +
+        "    float wave = 0.30 * sin(p.x / 71.0) + 0.2 * sin(p.x / 31.0 + 1.0), road = bell(p.x / 230.0), d = max(0.0, -p.y);\n" +
+        "    float fan = bell(p.x / (200.0 + d * 0.55)) * exp(-d / 215.0), wide = exp(-length(vec2(p.x / 1.9, d)) / 230.0);\n" +
+        "    vec4 c = glow(vec4(0.0), clamp(0.5 * fan + 0.42 * wide, 0.0, 1.0));\n" +
+        "    float k = smoothstep(-166.0 + wave * 50.0 * (1.0 - road) - road * 40.0, 38.0 - road * 80.0, p.y);\n" +
+        "    return cover(c, CORE, clamp(max(k, bell(length(vec2(p.x / 1.25, d)) / 165.0) * 1.02), 0.0, 1.0));\n" +
+        "}\n" +
+        "void main() {\n" +
+        "    vec2 p = floor((v_screen * u_scale + u_view) / 4.0) * 4.0 + 2.0;\n" +
+        "    float h = u_hero.y / 64.0;\n" +
+        "    float out1 = 1.0 - smoothstep(-3.1, 2.0, h);\n" +
+        "    vec2 q = p - u_hero;\n" +
+        "    float seen = out1 <= 0.0 || out1 >= 1.0 ? out1 : clamp(out1 * 2.3 - 0.05 - length(vec2(q.x / 1.4, q.y)) / 512.0, 0.0, 1.0);\n" +
+        "    vec4 c = vec4(0.0);\n" +
+        "    if (seen < 1.0) c = fromInside(p);\n" +
+        "    if (seen > 0.0) c = mix(c, fromOutside(p), seen);\n" +
+        "    float b = (1.0 - smoothstep(0.0, 3.1, h)) * smoothstep(-7.8, -1.1, h);\n" +
+        "    if (b > 0.0) {\n" +
+        "        float at = min(-u_hero.y, 40.0);\n" +
+        "        c = glow(c, exp(-length(vec2(p.x / 1.6, q.y - min(-u_hero.y, 70.0))) / 520.0) * b * 0.6);\n" +
+        "        c = cover(c, CORE, clamp(exp(-pow(length(vec2(p.x / 1.55, q.y - at)) / (330.0 + 260.0 * b), 1.6)) * b * 1.12, 0.0, 1.0));\n" +
+        "    }\n" +
+        "    vec2 cell = floor((p + vec2(0.0, u_time * 14.0)) / vec2(68.0, 60.0));\n" +
+        "    vec2 in1 = floor((p + vec2(0.0, floor(u_time * 14.0 / 4.0) * 4.0) - cell * vec2(68.0, 60.0)) / 4.0);\n" +
+        "    vec2 dot1 = floor(vec2(hash(cell + 3.0), hash(cell.yx + 17.0)) * vec2(15.0, 13.0)) + 1.0;\n" +
+        "    if (in1.x == dot1.x && in1.y == dot1.y && p.y > 40.0) {\n" +
+        "        float shines = bell(p.x / (200.0 + p.y * 0.4)) * (1.0 - out1) * (0.4 + 0.4 * sin(u_time * 2.0 + hash(cell + 41.0) * 6.3)) * (1.0 - smoothstep(420.0, 640.0, p.y));\n" +
+        "        c = cover(c, CORE, clamp(shines, 0.0, 1.0));\n" +
+        "    }\n" +
+        "    gl_FragColor = c;\n" +
+        "}\n";
+
     /** Light beams and drifting shade per map; see res/shaders/beams.frag, which explains each step. */
     static final String BEAMS_FRAG =
         PRECISION +

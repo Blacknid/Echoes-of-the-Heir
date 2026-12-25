@@ -202,6 +202,7 @@ public class GdxRenderer {
     public static final int BLEND_NORMAL   = 0; // SRC_OVER:  (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     public static final int BLEND_ADDITIVE = 1; // additive:  (GL_SRC_ALPHA, GL_ONE)
     public static final int BLEND_DSTOUT   = 2; // DstOut:    (GL_ZERO,      GL_ONE_MINUS_SRC_ALPHA)
+    public static final int BLEND_OVER_LIT = 3; // the source is multiplied already: (GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
 
     private int blendMode = BLEND_NORMAL;
 
@@ -230,6 +231,10 @@ public class GdxRenderer {
             }
             case BLEND_DSTOUT -> {
                 src = com.badlogic.gdx.graphics.GL20.GL_ZERO;
+                dst = com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA;
+            }
+            case BLEND_OVER_LIT -> {
+                src = com.badlogic.gdx.graphics.GL20.GL_ONE;
                 dst = com.badlogic.gdx.graphics.GL20.GL_ONE_MINUS_SRC_ALPHA;
             }
             default -> {
