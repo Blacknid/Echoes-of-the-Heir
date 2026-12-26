@@ -85,7 +85,10 @@ final class Things {
                 if ("Chest".equals(type)) return new Kind(property(el, "after").isEmpty() ? type : "HiddenChest", "");
                 return "Note".equals(type) || "Board".equals(type) || "SwordStone".equals(type) ? new Kind(type, "") : null;
             }
-            case "Events" -> { return "MapTransition".equals(type) || "SpawnPoint".equals(type) ? new Kind(type, "") : null; }
+            case "Events" -> {
+                if (WaterTool.ZONE.equals(type) && WaterTool.isOurs(el)) return new Kind(type, "");
+                return "MapTransition".equals(type) || "SpawnPoint".equals(type) ? new Kind(type, "") : null;
+            }
             default -> { return null; }
         }
     }
@@ -95,7 +98,7 @@ final class Things {
             case "NPC_Generic" -> "NPCs";
             case "Monster" -> "Monsters";
             case "Chest", "HiddenChest", "Note", "Item", "Door", "Board", "SwordStone" -> "Objects";
-            case "MapTransition", "SpawnPoint" -> "Events";
+            case "MapTransition", "SpawnPoint", WaterTool.ZONE -> "Events";
             default -> "InteractiveTiles";
         };
     }

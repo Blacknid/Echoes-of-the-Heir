@@ -65,7 +65,9 @@ public class EventHandler {
     final List<PixelEvent<FragmentTriggerData>> fragmentTriggers  = new ArrayList<>();
     final List<PixelEvent<BossIntroData>>    bossIntroTriggers = new ArrayList<>();
 
-    final List<Shape> waterZones = new ArrayList<>();
+    final List<Shape> waterZones = new ArrayList<>(), firmBanks = new ArrayList<>(); // the second: those of them where nobody slips in
+    private final Map<Integer, List<Rect>> flowing = new java.util.TreeMap<>();
+    private final List<tile.Flow> flows = new ArrayList<>();
 
     final List<SpawnZoneData> spawnZones = new ArrayList<>();
     final List<PixelEvent<String>> marks = new ArrayList<>(), greyZones = new ArrayList<>();
@@ -225,6 +227,10 @@ public class EventHandler {
         bossIntroTriggers.clear();
         namedSpawnPoints.clear();
         waterZones.clear();
+        firmBanks.clear();
+        flowing.clear();
+        flows.clear();
+        gp.shoreline.forget();
         spawnZones.clear();
         exitLooks.clear();
         lastExit = null;
@@ -348,12 +354,32 @@ public class EventHandler {
         grey += Math.max(-0.012f, Math.min(0.02f, (inGrey ? 1f : 0f) - grey));
     }
 
-    public void registerWaterZone(int wx, int wy, int w, int h) {
-        waterZones.add(new Rect(wx, wy, Math.max(1, w), Math.max(1, h)));
+    /** @param firm nobody slips in from its bank; @param way it flows, as Entity.DIR_, or -1 */
+    public void registerWaterZone(Shape shape, boolean firm, int way) {
+        waterZones.add(shape);
+        gp.shoreline.forget();
+        if (firm) firmBanks.add(shape);
+        if (way < 0) return;
+        flowing.computeIfAbsent(way, k -> new ArrayList<>()).add(shape.getBounds());
+        flows.clear();
+        flowing.forEach((d, parts) -> flows.add(new tile.Flow(gp, parts, d)));
     }
 
-    public void registerWaterZone(Shape shape) {
-        waterZones.add(shape);
+    public boolean waterZonesEmpty() { return waterZones.isEmpty(); }
+
+    public boolean isFirmAt(Rect feet) {
+        Rect near = new Rect(feet.x - 16, feet.y - 16, feet.width + 32, feet.height + 32);
+        for (Shape s : firmBanks) if (s.intersects(near)) return true;
+        return false;
+    }
+
+    public List<tile.Flow> flows() { return flows; }
+
+    /** What carries things along here, or null: a lake that flows, or a current of a puzzle. */
+    public tile.Flow flowAt(int x, int y) {
+        for (tile.Flow f : flows) if (f.isIn(x, y)) return f;
+        for (tile.interactiveTile t : gp.iTile) if (t instanceof tile.IT_Current c && c.flow.isIn(x, y)) return c.flow;
+        return null;
     }
 
     public boolean isInWaterZone(int x, int y, int w, int h) {

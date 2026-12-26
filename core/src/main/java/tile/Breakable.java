@@ -455,17 +455,15 @@ public class Breakable extends interactiveTile {
             worldY = Math.round(fromY + (toY - fromY) * down);
             if (moveTick >= moveTicks) arrives();
         } else if (state == State.FLOATS) {
-            for (interactiveTile o : gp.iTile) {
-                if (!(o instanceof IT_Current c) || !c.isIn(getMidX(), getMidY())) continue;
-                drifted += DRIFT;
-                if (drifted < 1) return;
-                drifted -= 1;
-                if (canStand(worldX + c.dx, worldY + c.dy)) {
-                    worldX += c.dx;
-                    worldY += c.dy;
-                } else comesAshore(c.dx, c.dy);
-                return;
-            }
+            Flow c = gp.eHandler.flowAt(getMidX(), getMidY());
+            if (c == null) return;
+            drifted += DRIFT;
+            if (drifted < 1) return;
+            drifted -= 1;
+            if (canStand(worldX + c.dx, worldY + c.dy)) {
+                worldX += c.dx;
+                worldY += c.dy;
+            } else comesAshore(c.dx, c.dy);
         }
     }
 

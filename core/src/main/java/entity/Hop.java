@@ -157,6 +157,10 @@ final class Hop {
         if (onto != null) gp.eHandler.secrets.decks.put(hero, onto);
         onto = null;
         hero.invincibleCounter = 61; // over at once, without blinking
+        if (gp.shoreline.under(hero.ground()).share() > 0.5f && gp.eHandler.secrets.decks.on(hero) == null) {
+            hero.swim.landed(toX - fromX, toY - fromY);
+            return;
+        }
         int x = hero.getCenterX(), y = hero.worldY + gp.tileSize - 6;
         Bits.dust(gp, x - 10, y, 2 + drop);
         Bits.dust(gp, x + 10, y, 2 + drop);

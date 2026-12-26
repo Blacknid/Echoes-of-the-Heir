@@ -152,6 +152,7 @@ public class GamePanel {
     public environment.AmbientParticles ambientParticles = new environment.AmbientParticles(this);
     public environment.LightBeams lightBeams = new environment.LightBeams(this);
     public environment.LightCurtain lightCurtain = new environment.LightCurtain(this);
+    public final map.Shoreline shoreline = new map.Shoreline(this);
     public final environment.Drips drips = new environment.Drips(this);
     public final environment.Weather weather = new environment.Weather(this);
     public final environment.FallenLeaves fallenLeaves = new environment.FallenLeaves(this);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="50" height="40" tilewidth="32" tileheight="32" infinite="0" nextlayerid="17" nextobjectid="9400">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="50" height="40" tilewidth="32" tileheight="32" infinite="0" nextlayerid="17" nextobjectid="9403">
  <properties>
   <property name="actTitle" value="Lush Cave"/>
   <property name="ambience" value="lush"/>
@@ -9995,13 +9995,6 @@
    </properties>
    <point/>
   </object>
-  <object id="100" name="Way out" type="MapTransition" x="736" y="1216" width="128" height="32">
-   <properties>
-    <property name="targetMap" value="cave"/>
-    <property name="targetCol" type="int" value="-1"/>
-    <property name="targetRow" type="int" value="-1"/>
-   </properties>
-  </object>
   <object id="101" name="Pond" type="WaterZone" x="496" y="304" width="192" height="32">
   </object>
   <object id="102" name="Pond" type="WaterZone" x="432" y="336" width="320" height="32">
@@ -10036,6 +10029,21 @@
     <property name="arrivalOnly" type="bool" value="true"/>
    </properties>
    <point/>
+  </object>
+  <object id="9400" name="Arrival spot" type="SpawnPoint" x="800" y="1152">
+   <properties>
+    <property name="id" value="from_harvest_road"/>
+    <property name="arrivalOnly" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="9402" name="Way out" type="MapTransition" x="736" y="1216" width="128" height="32">
+   <properties>
+    <property name="spawnId" value="from_lush_cave"/>
+    <property name="targetMap" value="harvest_road"/>
+    <property name="targetCol" type="int" value="-1"/>
+    <property name="targetRow" type="int" value="-1"/>
+   </properties>
   </object>
  </objectgroup>
  <objectgroup id="14" name="NPCs">

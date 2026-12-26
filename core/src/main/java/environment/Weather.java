@@ -117,7 +117,10 @@ public final class Weather {
     }
 
     /** The editor has painted: see where the water is again when somebody asks. */
-    public void groundChanged() { surface = null; }
+    public void groundChanged() {
+        surface = null;
+        gp.shoreline.forget();
+    }
 
     private static <T> void recycle(List<T> used, List<T> spare) { spare.addAll(used); used.clear(); }
 

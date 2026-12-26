@@ -294,6 +294,8 @@ public final class Cliffs {
     public static Cliffs load(String tmxPath, int cols, int rows) {
         String path = fileOf(tmxPath);
         java.io.File dev = ResourceCache.getDevSourceDir() == null ? null : new java.io.File(ResourceCache.getDevSourceDir(), path);
+        // All its hills were taken away: do not bring them back from the copy made when the game was built.
+        if (dev != null && !dev.isFile() && new java.io.File(ResourceCache.getDevSourceDir(), tmxPath).isFile()) return none(cols, rows);
         try (InputStream in = dev != null && dev.isFile() ? new java.io.FileInputStream(dev) : ResourceCache.openClasspathStream(path)) {
             return in == null ? none(cols, rows) : parse(new String(in.readAllBytes(), StandardCharsets.UTF_8), cols, rows);
         } catch (Exception e) {

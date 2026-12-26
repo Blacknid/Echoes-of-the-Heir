@@ -99,7 +99,12 @@ public final class AmbientParticles {
     public AmbientParticles(GamePanel gp) { this.gp = gp; }
 
     /** The kinds of the map just loaded, e.g. "pollen, petals"; null for none. */
+    private String asked;
+    /** What was set last. */
+    public String asked() { return asked; }
+
     public void set(String names) {
+        asked = names;
         specks.clear();
         guests.clear();
         also = null;

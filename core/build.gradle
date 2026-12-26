@@ -83,6 +83,14 @@ tasks.register('runEditorSelfTest', JavaExec) {
     workingDir = rootProject.projectDir
 }
 
+// Walk the hero into and out of a pond without a window. Usage: ./gradlew :core:runSwimSelfTest
+tasks.register('runSwimSelfTest', JavaExec) {
+    group = 'verification'
+    description = 'Check swimming: slipping in, diving, climbing out, currents.'
+    mainClass = 'entity.SwimSelfTest'
+    classpath = sourceSets.main.runtimeClasspath
+}
+
 // ── Authoritative gameplay engine as a single runnable jar. ──
 // This is the "gameplay" server the Python multiplayer server launches as a child process and
 // talks to over stdin/stdout (see server.EngineServer and SERVERS/multiplayer_server/game_engine.py).

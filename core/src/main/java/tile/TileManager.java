@@ -170,6 +170,20 @@ public class TileManager {
         return mapLayers.size() - 1;
     }
 
+    /** The same, but drawn right above this layer. In the lists it is still the last one, so that the numbers of the others stay. */
+    public int addLayerAbove(String name, int below) {
+        int order = layerGlobalIndex.get(below) + 1;
+        layerGlobalIndex.replaceAll(i -> i >= order ? i + 1 : i);
+        for (ImageLayerData image : imageLayers) if (image.globalLayerIndex >= order) image.globalLayerIndex++;
+        int l = addLayer(name);
+        layerGlobalIndex.set(l, order);
+        newLayerAbove.put(l, below);
+        return l;
+    }
+    private final Map<Integer, Integer> newLayerAbove = new HashMap<>();
+    /** The layer this new one was put above, or -1. */
+    public int isAbove(int layer) { return newLayerAbove.getOrDefault(layer, -1); }
+
     /** Change one cell of the live map. {@code rawGid} uses the TMX encoding (see getRawGid). */
     public void setRawGid(int layer, int col, int row, long rawGid) {
         mapLayers.get(layer)[col][row] = (int) (rawGid & GID_MASK);
@@ -613,6 +627,7 @@ public class TileManager {
                     getTilesetForeground(metaElement)
                 );
                 applyPerTileProperties(tilesets.get(tilesets.size() - 1), metaElement);
+                animateWater(tilesets.get(tilesets.size() - 1));
             }
 
             rebuildTileLookup();
@@ -754,6 +769,7 @@ public class TileManager {
             layerOpacity.clear();
             layerTint.clear();
             layerGlobalIndex.clear();
+            newLayerAbove.clear();
             layerOffsetX.clear();
             layerOffsetY.clear();
             imageLayers.clear();
@@ -2117,6 +2133,42 @@ public class TileManager {
                     }
                 }
             } catch (NumberFormatException ignored) {}
+        }
+    }
+
+    /** On the large sheets of coasts, the shore of earth is this many tiles right of the one of grass. */
+    public static final int EARTH_COAST = 11;
+    /** The sheets with glints on the water: this many columns, and rows for each picture of the movement. */
+    public static final int GLINT_COLUMNS = 37, GLINT_ROWS = 13;
+
+    public static boolean isGlintSheet(Tileset t) {
+        return t.columns == GLINT_COLUMNS && t.tileCount % (GLINT_COLUMNS * GLINT_ROWS) == 0 && t.source().toLowerCase().contains("water");
+    }
+
+    /** The maps do not say how glints and shores of earth move, though the pictures are there. */
+    private void animateWater(Tileset ts) {
+        if (isGlintSheet(ts)) {
+            int each = GLINT_COLUMNS * GLINT_ROWS, frames = ts.tileCount / each;
+            for (int id = 1; id < each && frames > 1; id++) {
+                if (id == GLINT_COLUMNS - 1 || gidToAnimation.containsKey(ts.firstGID + id)) continue; // that one, or 0, is plain water
+                TileAnimation a = new TileAnimation();
+                a.frameLocalIds = new int[frames];
+                a.frameDurationsMs = new int[frames];
+                for (int f = 0; f < frames; f++) a.frameLocalIds[f] = ts.firstGID + id + f * each;
+                java.util.Arrays.fill(a.frameDurationsMs, 1200 / frames);
+                gidToAnimation.put(ts.firstGID + id, a);
+                hasAnimatedTiles = true;
+            }
+        } else if (ts.columns == 39 && ts.tileCount == 1716 && ts.source().toLowerCase().contains("water")) {
+            for (int id = 0; id < 39 * 6; id++) {
+                TileAnimation grass = gidToAnimation.get(ts.firstGID + id);
+                int earth = ts.firstGID + id + EARTH_COAST;
+                if (grass == null || id % 39 > 11 || gidToAnimation.containsKey(earth)) continue;
+                TileAnimation a = new TileAnimation();
+                a.frameLocalIds = java.util.Arrays.stream(grass.frameLocalIds).map(g -> g + EARTH_COAST).toArray();
+                a.frameDurationsMs = grass.frameDurationsMs.clone();
+                gidToAnimation.put(earth, a);
+            }
         }
     }
 

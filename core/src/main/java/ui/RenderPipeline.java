@@ -176,6 +176,10 @@ public class RenderPipeline {
                 drawBridge(g2, b);
                 continue;
             }
+            if (e == gp.player && heroBelow) {
+                playerDrawn = true;
+                continue;
+            }
             swingBeforeEntity(g2, e);
             g2.setAlpha(1f);
             if (e == gp.player) {
@@ -397,7 +401,7 @@ public class RenderPipeline {
     /** Where a hill hides what somebody holds. */
     public environment.HillFront hillFront() { return hillFront; }
 
-    private boolean playerDrawn, swingDue, shadowDue;
+    private boolean playerDrawn, swingDue, shadowDue, heroBelow; // the last: they swim below a flat bridge
     private environment.CliffShadow cliffShadow;
     private environment.HillLight hillLight;
     private environment.HillFront hillFront;
@@ -448,6 +452,11 @@ public class RenderPipeline {
         gp.eHandler.drawPuddles(g2);
         hillLight.draw(g2);
         cliffShadow.draw(g2);
+        for (tile.Flow f : gp.eHandler.flows()) f.draw(g2);
+        heroBelow = false;
+        if (gp.gameState != GamePanel.titleState) for (tile.interactiveTile t : gp.iTile) heroBelow |= t instanceof tile.IT_Bridge b && gp.player.swimsBelow(b);
+        if (heroBelow) gp.player.draw(g2); // before the planks
+        g2.setAlpha(1f);
         if (gp.gameState != GamePanel.titleState) gp.games.drawOnWater(g2);
         if (gp.iTile != null) {
             for (tile.interactiveTile t : gp.iTile) if (t != null && (t instanceof tile.IT_Bridge || !isOnBridge(t))) t.drawFlat(g2);

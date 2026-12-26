@@ -32,13 +32,27 @@ public final class EditorSelfTest {
 
     private static int failures = 0;
 
+    private static int onlyShore = -1;
+    private static final String[] WATERS = { "harvest_road", "canvas_village_rework", "lush_cave", "shattered_lake" };
+
+    /** Without a word all is tested. To test parts at the same time: "files 1 3" is the first third of all but the water, and the name of a map is the water on that one, with a 1 or 2 behind it for one of its shores. */
     public static void main(String[] args) throws Exception {
+        String only = args.length > 0 ? args[0] : "";
+        if (List.of(WATERS).contains(only)) {
+            util.ResourceCache.setDevSourcePath(new File("core/assets").getAbsolutePath());
+            if (args.length > 1) onlyShore = Integer.parseInt(args[1]) - 1;
+            testWater(only);
+            System.out.println(failures == 0 ? "ALL PASSED (" + only + ")" : failures + " FAILURES");
+            System.exit(failures > 0 ? 1 : 0);
+        }
         File[] maps = new File("core/assets/res/maps").listFiles((d, n) -> n.endsWith(".tmx"));
         if (maps == null || maps.length == 0) throw new IllegalStateException("no maps found; run from the project root");
         Arrays.sort(maps);
         util.ResourceCache.setDevSourcePath(new File("core/assets").getAbsolutePath());
-        testCliffs(new File("cliffs.json"));
-        for (File map : maps) {
+        int part = args.length > 2 ? Integer.parseInt(args[1]) - 1 : 0, parts = args.length > 2 ? Integer.parseInt(args[2]) : 1;
+        if (part == 0) testCliffs(new File("cliffs.json"));
+        for (int i = part; i < maps.length; i += parts) {
+            File map = maps[i];
             int before = failures;
             try {
                 testMap(map);
@@ -47,8 +61,9 @@ public final class EditorSelfTest {
             }
             System.out.println((failures == before ? "ok    " : "FAIL  ") + map.getName());
         }
+        if (!only.equals("files")) testWater(WATERS);
         System.out.println(failures == 0 ? "ALL PASSED (" + maps.length + " maps)" : failures + " FAILURES");
-        if (failures > 0) System.exit(1);
+        System.exit(failures > 0 ? 1 : 0); // the game of the water test has threads of its own
     }
 
     private static void testMap(File map) throws Exception {
@@ -233,6 +248,446 @@ public final class EditorSelfTest {
             } else at = k + 1;
         }
         return lost <= 2;
+    }
+
+    // ── Water ────────────────────────────────────────────────────────────────
+
+    /** The water tool on the real maps, in a game without a window. Nothing is saved. */
+    private static void testWater(String... maps) throws Exception {
+        main.GamePanel gp = main.HeadlessGame.boot(1);
+        for (String id : maps) {
+            File map = new File(id);
+            int before = failures, strokes = 0;
+            if (!gp.mapManager.mapRegistry.containsKey(id)) {
+                check(map, "is a map", false);
+                continue;
+            }
+            gp.changeMap(id, 20, 20);
+            MapEditor editor = gp.mapEditor;
+            editor.beginTest();
+            WaterTool tool = editor.water;
+            int shores = tool.looks().size();
+            check(map, "has two shores (" + shores + ")", shores == 2);
+            Random random = new Random(5);
+            for (int shore = Math.max(0, onlyShore); shore < (onlyShore < 0 ? shores : onlyShore + 1); shore++) for (int width = 1; width <= PathTool.WIDEST; width++) for (int way = 0; way < 4; way++) {
+                editor.chooseShore(shore);
+                while (tool.width() != width) tool.widen(Integer.signum(width - tool.width()));
+                boolean swim = way % 2 == 0;
+                tool.set(swim, 3, false);
+                String what = tool.ground().name() + " shore, river of " + width + ", way " + way;
+                int ts = gp.tileSize, cols = gp.tileM.currentMapCols, rows = gp.tileM.currentMapRows, x = 6 + random.nextInt(cols - 12), y = 6 + random.nextInt(rows - 12);
+                List<int[]> corners = new ArrayList<>();
+                for (int k = 0; k < 24; k++) {
+                    int px = (x * 2 + (way == 1 ? 0 : k)) * ts / 2, py = (y * 2 + (way == 0 ? 0 : way == 3 ? -k : k)) * ts / 2;
+                    corners.addAll(tool.corners(px, py));
+                }
+                Water first = new Water(gp, editor);
+                int gaps = first.gaps();
+
+                MapEditor.Edit e = stroke(editor, corners, false);
+                if (e.isEmpty()) continue; // all of it on hills or walls
+                Water now = new Water(gp, editor);
+                check(map, what + ": no new gaps (" + gaps + " -> " + now.gaps() + ")", now.gaps() <= gaps);
+                boolean covered = true, zones = true, glints = true;
+                for (int[] c : corners) for (int k = 0; k < 4; k++) {
+                    int col = c[0] - k % 2, row = c[1] - k / 2;
+                    int points = editor.inMap(col, row) ? now.wet[col][row] : -1;
+                    if (points < 0) continue;
+                    covered &= bit(points, new int[] { 7, 1, 5, 3 }[k]) == 1;
+                    for (int q = 0; q < 4; q++) zones &= now.kind(col * 2 + q % 2, row * 2 + q / 2) == (bit(points, new int[] { 7, 1, 5, 3 }[q]) == 0 ? 0 : swim ? 1 : 2);
+                }
+                for (int l = 0; l < gp.tileM.layerNames.size(); l++) if (gp.tileM.layerNames.get(l).toLowerCase().matches("water_(glints|details)")) {
+                    for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) if (gp.tileM.mapLayers.get(l)[c][r] != 0 && first.tile(l, c, r) == 0) glints &= now.wet[c][r] == 255;
+                }
+                boolean clean = true; // nothing of the ground lies on new water
+                for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) if (now.wet[c][r] > 0 && first.wet[c][r] == 0) clean &= tool.isClean(c, r);
+                check(map, what + ": the water is clean", clean);
+                check(map, what + ": is wet where it was painted", covered);
+                check(map, what + ": one can " + (swim ? "swim" : "not go") + " exactly in the water", zones);
+                check(map, what + ": glints lie on open water", glints);
+                check(map, what + ": by hand made zones and walls stay", now.foreign.equals(first.foreign));
+
+                if (width == 5) { // what would be saved
+                    Element saved = TmxPatcher.parse(editor.textNow());
+                    NodeList layers = saved.getElementsByTagName("layer");
+                    boolean same = true;
+                    int above = -1;
+                    for (int i = 0; i < layers.getLength(); i++) {
+                        Element layer = (Element) layers.item(i);
+                        String name = layer.getAttribute("name");
+                        if (name.equals("Water")) above = i + 1;
+                        if (gp.tileM.layerNames.indexOf(name) != gp.tileM.layerNames.lastIndexOf(name)) continue;
+                        String[] csv = layer.getElementsByTagName("data").item(0).getTextContent().trim().split("\\s*,\\s*");
+                        int l = gp.tileM.layerNames.indexOf(name);
+                        for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) same &= Long.parseLong(csv[r * cols + c]) == gp.tileM.getRawGid(l, c, r);
+                        if (name.equals("Water_glints")) check(map, what + ": the glints are saved right above the water", i == above);
+                    }
+                    check(map, what + ": is saved as it is", same);
+                    int objects = 0;
+                    NodeList all = saved.getElementsByTagName("object");
+                    for (int i = 0; i < all.getLength(); i++) if (WaterTool.isOurs((Element) all.item(i))) objects++;
+                    check(map, what + ": the zones are saved", objects == now.ours && objects > 0 || corners.stream().allMatch(c -> !editor.inMap(c[0], c[1]) || now.wet[c[0]][c[1]] < 0));
+                }
+
+                editor.undo();
+                Water back = new Water(gp, editor);
+                check(map, what + ": undone", back.same(first));
+                editor.redo();
+                check(map, what + ": done again", new Water(gp, editor).same(now));
+
+                stroke(editor, corners, true); // rub it out
+                Water dry = new Water(gp, editor);
+                boolean gone = true;
+                for (int[] c : corners) if (editor.inMap(c[0], c[1]) && dry.wet[c[0]][c[1]] >= 0) gone &= bit(dry.wet[c[0]][c[1]], 7) == 0;
+                check(map, what + ": is land again", gone);
+                if (Arrays.stream(first.wet).flatMapToInt(Arrays::stream).noneMatch(v -> v > 0) || first.isDryAround(corners)) check(map, what + ": leaves no zone, wall or glint", dry.ours == first.ours && dry.glints <= first.glints);
+                editor.undo();
+                editor.undo();
+                check(map, what + ": all undone", new Water(gp, editor).same(first));
+                strokes++;
+            }
+            if (onlyShore <= 0) testNature(map, gp, editor, random);
+            int lakes = testLakes(map, gp, editor, random);
+            check(map, "has room for lakes", lakes > 0);
+            System.out.println((failures == before ? "ok    " : "FAIL  ") + strokes + " rivers and " + lakes + " lakes on " + id);
+        }
+    }
+
+    /** Every preset grows its own; a painted area holds it, can be made bigger and smaller, and is one step to undo. */
+    private static void testNature(File map, main.GamePanel gp, MapEditor editor, Random random) throws Exception {
+        Nature nature = editor.nature;
+        int cols = gp.tileM.currentMapCols, rows = gp.tileM.currentMapRows, ts = gp.tileSize;
+        for (int i = 0; i < Nature.Look.values().length; i++) {
+            int[] at = EditorPanel.lookAt(i);
+            check(map, "preset " + i + " is inside the menu", at[0] >= 0 && at[0] + EditorPanel.LOOK_W <= 150);
+        }
+        check(map, "the nature menu is not too high", 95 + EditorPanel.natureHigh(8) <= 240 - 12); // where it begins, and the lowest screen
+        // The place with the most open ground.
+        int bx = 1, by = 1, most = -1, w = Math.min(18, cols - 2), h = Math.min(14, rows - 2);
+        nature.set(true, false, 9, Nature.Look.MEADOW);
+        for (int k = 0; k < 14; k++) {
+            int x = 1 + random.nextInt(Math.max(1, cols - w - 1)), y = 1 + random.nextInt(Math.max(1, rows - h - 1));
+            nature.fill(new gfx.geom.Rect(x, y, w, h));
+            if (nature.seen().size() > most) {
+                most = nature.seen().size();
+                bx = x;
+                by = y;
+            }
+            nature.letGo();
+        }
+        check(map, "something grows", most > 10);
+        Water start = new Water(gp, editor);
+        for (Nature.Look look : Nature.Look.values()) {
+            String what = look.title + " preset";
+            nature.set(true, false, 9, look);
+            nature.fill(new gfx.geom.Rect(bx, by, w, h));
+            int own = 0;
+            java.util.Set<String> strange = new java.util.TreeSet<>();
+            for (Nature.Seen s : nature.seen()) {
+                boolean is = switch (s.type()) {
+                    case "IT_GrassPatch" -> tile.Plants.of(s.value()).growsIn(look.home) || s.value().startsWith("reed");
+                    case "IT_Prop" -> isOf(s.value(), look.home);
+                    default -> look == Nature.Look.LUSH;
+                };
+                if (is) own++; else strange.add(s.value());
+            }
+            check(map, what + ": only its own, not " + strange, strange.isEmpty() && own > 0);
+
+            // Painted
+            nature.set(true, true, 9, look);
+            java.util.Set<Long> cells = new java.util.HashSet<>(), more = new java.util.HashSet<>(), less = new java.util.HashSet<>();
+            for (int c = 0; c < w; c++) for (int r = 0; r < h; r++) {
+                long k = (long) (bx + c) << 32 | by + r;
+                if (Math.hypot(c - w * 0.35, r - h * 0.5) < h * 0.45) cells.add(k);
+                if (Math.hypot(c - w * 0.7, r - h * 0.5) < h * 0.4) more.add(k);
+                if (Math.hypot(c - w * 0.3, r - h * 0.3) < h * 0.2) less.add(k);
+            }
+            nature.add(cells);
+            List<Nature.Seen> first = nature.seen();
+            check(map, what + ": stays in what was painted", isIn(first, cells, ts));
+            nature.add(more);
+            List<Nature.Seen> second = nature.seen();
+            java.util.Set<Long> both = new java.util.HashSet<>(cells);
+            both.addAll(more);
+            check(map, what + ": more keeps the others", second.containsAll(first) && isIn(second, both, ts));
+            nature.take(less);
+            List<Nature.Seen> third = nature.seen(), left = new ArrayList<>(second);
+            left.removeIf(s -> less.contains((long) Math.floorDiv(s.x() + ts / 2, ts) << 32 | Math.floorDiv(s.y() + ts / 2, ts)));
+            check(map, what + ": takes away just those", third.size() == left.size() && third.containsAll(left));
+            check(map, what + ": nothing stands in a wall", third.stream().filter(s -> s.type().equals("IT_Prop") && !tile.IT_Prop.grownIn("lush", "wall").contains(s.value())).noneMatch(s -> {
+                gfx.geom.Rect f = tile.IT_Prop.footOf(gp, s.value());
+                return gp.cChecker.hitsWall(new gfx.geom.Rect(f.x + s.x(), f.y + s.y(), f.width, f.height));
+            }));
+            int before = editor.objects.size();
+            nature.keep();
+            check(map, what + ": is kept", editor.objects.size() == before + third.size() && !nature.isShowing());
+            if (!third.isEmpty()) editor.undo();
+            check(map, what + ": undone", new Water(gp, editor).same(start));
+        }
+        nature.set(false, false, 5, Nature.Look.CAVE);
+        nature.fill(new gfx.geom.Rect(bx, by, w, h));
+        String here = tile.SecretArt.placeOf(gp);
+        check(map, "\"This map\" grows what fits it", nature.seen().stream().filter(s -> s.type().equals("IT_GrassPatch")).allMatch(s -> tile.Plants.of(s.value()).growsIn(here) || tile.Plants.of(s.value()).growsIn("cave")));
+        nature.letGo();
+        nature.set(true, false, 5, Nature.Look.MEADOW);
+    }
+
+    private static boolean isOf(String prop, String place) {
+        return tile.IT_Prop.isFrom(prop, place) || switch (place) {
+            case "woods" -> List.of("Pin", "default").contains(prop);
+            case "cave" -> prop.startsWith("Glow");
+            case "lake" -> List.of("Pin", "default").contains(prop);
+            case "village" -> List.of("default", "Yellow", "Fruit").contains(prop);
+            default -> false;
+        };
+    }
+
+    private static boolean isIn(List<Nature.Seen> all, java.util.Set<Long> cells, int ts) {
+        // hanging plants begin above the cell they belong to
+        return all.stream().filter(s -> !s.type().equals("IT_Vine")).filter(s -> !tile.IT_Prop.grownIn("lush", "wall").contains(s.value()))
+            .allMatch(s -> cells.contains((long) Math.floorDiv(s.x() + ts / 2, ts) << 32 | Math.floorDiv(s.y() + ts / 2, ts)));
+    }
+
+    /** Choose a lake with a click and change it; another one stays as it is. */
+    private static int testLakes(File map, main.GamePanel gp, MapEditor editor, Random random) throws Exception {
+        WaterTool tool = editor.water;
+        int done = 0, ts = gp.tileSize;
+        for (int round = 0; round < 6; round++) {
+            Water empty = new Water(gp, editor);
+            int[][] at = new int[2][];
+            for (int n = 0; n < 2; n++) for (int tries = 0; tries < 4000 && at[n] == null; tries++) {
+                int c = 6 + random.nextInt(empty.wet.length - 12), r = 6 + random.nextInt(empty.wet[0].length - 12);
+                boolean free = n == 0 || Math.max(Math.abs(c - at[0][0]), Math.abs(r - at[0][1])) > 12;
+                for (int a = c - 5; a <= c + 5; a++) for (int b = r - 5; b <= r + 5; b++) free &= empty.wet[a][b] == 0;
+                if (free) at[n] = new int[] { c, r };
+            }
+            if (at[1] == null) continue;
+            done++;
+            int shore = round % 2;
+            editor.chooseShore(shore);
+            while (tool.width() != 5) tool.widen(Integer.signum(5 - tool.width()));
+            tool.letGo();
+            tool.set(true, 3, false);
+            stroke(editor, tool.corners(at[1][0] * ts + 8, at[1][1] * ts + 8), false);
+            tool.letGo();
+            stroke(editor, tool.corners(at[0][0] * ts + 8, at[0][1] * ts + 8), false);
+            tool.letGo();
+            String what = "lake " + round;
+            java.util.Set<Long> its = tool.lakeAt(at[0][0], at[0][1]), other = tool.lakeAt(at[1][0], at[1][1]);
+            Water start = new Water(gp, editor);
+            int fresh = 0;
+            for (int c = 0; c < start.wet.length; c++) for (int r = 0; r < start.wet[0].length; r++) if (start.wet[c][r] > 0 && empty.wet[c][r] == 0) fresh++;
+            check(map, what + ": the two lakes are all new water", its != null && other != null && its.size() + other.size() == fresh);
+
+            MapEditor.Edit click = new MapEditor.Edit();
+            tool.press(at[0][0] * ts + 20, at[0][1] * ts + 20, true);
+            check(map, what + ": a click waits", tool.waits(at[0][0] * ts + 24, at[0][1] * ts + 20));
+            tool.complete(click, false);
+            check(map, what + ": a click chooses it and paints nothing", click.isEmpty() && its.equals(tool.lake()));
+
+            List<String> kindsOther = kinds(editor, other, gp);
+            for (String[] step : new String[][] { { "Walk in", "block" }, { "Walk in", "swim  " }, { "Bank", "swim firm " }, { "Flow", "swim firm left" }, { "Flow", "swim firm right" }, { "Bank", "swim  right" } }) {
+                Water was = new Water(gp, editor);
+                press(tool, step[0]);
+                List<String> now = kinds(editor, its, gp);
+                check(map, what + ": " + step[0] + " makes it \"" + step[1] + "\", not " + now, now.equals(List.of(step[1].trim())));
+                check(map, what + ": the other one stays", kinds(editor, other, gp).equals(kindsOther));
+                editor.undo();
+                check(map, what + ": " + step[0] + " undone", new Water(gp, editor).same(was));
+                editor.redo();
+            }
+            String text = editor.textNow();
+            check(map, what + ": flow is saved", text.contains("name=\"flows\" value=\"right\""));
+            check(map, what + ": painting next to it keeps its settings", keeps(tool, editor, gp, its));
+
+            Water before = new Water(gp, editor);
+            tool.choose(at[0][0], at[0][1]);
+            editor.chooseShore(1 - shore);
+            tool.onShoreChanged();
+            Water turned = new Water(gp, editor);
+            boolean all = true, same = Arrays.deepEquals(turned.wet, before.wet);
+            for (long k : its) {
+                int c = (int) (k >> 32), r = (int) k;
+                if (turned.wet[c][r] != 255) all &= tool.ground().points().containsKey(tool.shoreTile(c, r));
+            }
+            for (long k : other) all &= turned.tilesAt((int) (k >> 32), (int) k).equals(before.tilesAt((int) (k >> 32), (int) k));
+            check(map, what + ": its whole shore is another, and only its", all);
+            check(map, what + ": the water stays where it is", same);
+            editor.undo();
+            check(map, what + ": shore undone", new Water(gp, editor).same(before));
+
+            tool.choose(at[0][0], at[0][1]);
+            press(tool, "Glints"); // from many to none
+            Water dull = new Water(gp, editor);
+            boolean none = true;
+            for (int l = 0; l < dull.names.size(); l++) if (dull.names.get(l).toLowerCase().matches("water_(glints|details)")) for (long k : its) none &= dull.tile(l, (int) (k >> 32), (int) k) == 0;
+            check(map, what + ": no glints left", none);
+            if (!dull.same(before)) editor.undo(); // a small one may never have had any
+
+            tool.choose(at[0][0], at[0][1]);
+            tool.delete();
+            Water gone = new Water(gp, editor);
+            boolean land = true;
+            for (long k : its) land &= gone.wet[(int) (k >> 32)][(int) k] == 0;
+            check(map, what + ": is taken away", land && kinds(editor, its, gp).equals(List.of("none")) && !tool.hasLake());
+            check(map, what + ": but not the other", kinds(editor, other, gp).equals(kindsOther) && other.equals(tool.lakeAt(at[1][0], at[1][1])));
+            editor.undo();
+            check(map, what + ": and is back", new Water(gp, editor).same(before));
+            for (int i = 0; i < 8; i++) editor.undo();
+            check(map, what + ": all undone", new Water(gp, editor).same(empty));
+            tool.letGo();
+        }
+        return done;
+    }
+
+    private static void press(WaterTool tool, String label) {
+        List<MapEditor.Setting> all = new ArrayList<>();
+        tool.addSettings(all);
+        for (MapEditor.Setting s : all) if (s.label().equals(label)) {
+            s.step().accept(1);
+            return;
+        }
+        throw new IllegalStateException("no setting " + label);
+    }
+
+    /** A little water with other settings that touches nothing of the lake, one tile away. */
+    private static boolean keeps(WaterTool tool, MapEditor editor, main.GamePanel gp, java.util.Set<Long> its) throws Exception {
+        List<String> was = kinds(editor, its, gp);
+        int right = 0, row = 0;
+        for (long k : its) if ((int) (k >> 32) > right) { right = (int) (k >> 32); row = (int) k; }
+        tool.letGo();
+        tool.set(false, 0, false);
+        stroke(editor, List.of(new int[] { right + 3, row }), false);
+        boolean ok = kinds(editor, its, gp).equals(was);
+        editor.undo();
+        tool.letGo();
+        tool.set(true, 3, false);
+        return ok;
+    }
+
+    /** What the wet quarters of these cells are, each kind once. */
+    private static List<String> kinds(MapEditor editor, java.util.Set<Long> cells, main.GamePanel gp) throws Exception {
+        List<Object[]> boxes = new ArrayList<>();
+        double k = gp.tileM.getMapTileSize() / 2.0;
+        for (MapEditor.Placed p : editor.objects) if (WaterTool.ZONE.equals(p.type)) {
+            Element e = TmxPatcher.parse(p.block);
+            boxes.add(new Object[] { Double.parseDouble(e.getAttribute("x")) / k, Double.parseDouble(e.getAttribute("y")) / k, Double.parseDouble(e.getAttribute("width")) / k, Double.parseDouble(e.getAttribute("height")) / k,
+                "swim " + Things.property(e, "bank") + " " + Things.property(e, "flows") });
+        }
+        for (MapEditor.Wall w : editor.walls) if (WaterTool.BLOCK.equals(w.element.getAttribute("name"))) {
+            String[] far = ((Element) w.element.getElementsByTagName("polygon").item(0)).getAttribute("points").split(" ")[2].split(",");
+            boxes.add(new Object[] { Double.parseDouble(w.element.getAttribute("x")) / k, Double.parseDouble(w.element.getAttribute("y")) / k, Double.parseDouble(far[0]) / k, Double.parseDouble(far[1]) / k, "block" });
+        }
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (long key : cells) for (int q = 0; q < 4; q++) {
+            int points = editor.water.wetAt((int) (key >> 32), (int) key);
+            if (points > 0 && bit(points, new int[] { 7, 1, 5, 3 }[q]) == 0) continue;
+            double x = (int) (key >> 32) * 2 + q % 2, y = (int) key * 2 + q / 2;
+            String is = "none";
+            for (Object[] b : boxes) if (x >= (double) b[0] && y >= (double) b[1] && x < (double) b[0] + (double) b[2] && y < (double) b[1] + (double) b[3]) is = (String) b[4];
+            out.add(is.trim());
+        }
+        return new ArrayList<>(out);
+    }
+
+    private static MapEditor.Edit stroke(MapEditor editor, List<int[]> corners, boolean off) {
+        MapEditor.Edit e = new MapEditor.Edit();
+        WaterTool tool = editor.water;
+        tool.startStroke();
+        for (int i = 0; i < corners.size(); i += 40) { // bit by bit, as with the mouse
+            List<int[]> some = corners.subList(i, Math.min(corners.size(), i + 40));
+            tool.touch(some);
+            tool.lay(e, tool.result(some, tool.layer(), off), tool.layer());
+        }
+        tool.complete(e, off);
+        editor.finish(e);
+        return e;
+    }
+
+    /** All that the water tool may change on a map. */
+    private static final class Water {
+        final int[][] wet;
+        final List<int[][]> tiles = new ArrayList<>();
+        final List<byte[][]> flips = new ArrayList<>();
+        final java.util.Set<Object> all = new java.util.HashSet<>(), foreign = new java.util.HashSet<>();
+        final List<double[]> boxes = new ArrayList<>(); // of the tool, in halves of tiles, and their kind
+        final List<String> names;
+        int ours, glints;
+
+        Water(main.GamePanel gp, MapEditor editor) throws Exception {
+            int cols = gp.tileM.currentMapCols, rows = gp.tileM.currentMapRows;
+            names = new ArrayList<>(gp.tileM.layerNames);
+            wet = new int[cols][rows];
+            for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) wet[c][r] = editor.water.wetAt(c, r);
+            for (int l = 0; l < names.size(); l++) {
+                int[][] layer = gp.tileM.mapLayers.get(l).clone();
+                byte[][] flip = gp.tileM.mapFlipLayers.get(l).clone();
+                for (int c = 0; c < layer.length; c++) {
+                    layer[c] = layer[c].clone();
+                    flip[c] = flip[c].clone();
+                }
+                if (names.get(l).toLowerCase().matches("water_(glints|details)")) for (int[] column : layer) for (int gid : column) if (gid != 0) glints++;
+                tiles.add(layer);
+                flips.add(flip);
+            }
+            for (MapEditor.Placed p : editor.objects) {
+                if (WaterTool.ZONE.equals(p.type)) add(p, TmxPatcher.parse(p.block), gp);
+                else if (all.add(p)) foreign.add(p);
+            }
+            for (MapEditor.Wall w : editor.walls) add(w, w.element, gp);
+        }
+
+        private void add(Object o, Element e, main.GamePanel gp) {
+            all.add(o);
+            if (!WaterTool.isOurs(e)) {
+                foreign.add(o);
+                return;
+            }
+            ours++;
+            double k = gp.tileM.getMapTileSize() / 2.0;
+            boolean wall = WaterTool.BLOCK.equals(e.getAttribute("name"));
+            String[] far = wall ? ((Element) e.getElementsByTagName("polygon").item(0)).getAttribute("points").split(" ")[2].split(",") : new String[] { e.getAttribute("width"), e.getAttribute("height") };
+            boxes.add(new double[] { Double.parseDouble(e.getAttribute("x")) / k, Double.parseDouble(e.getAttribute("y")) / k, Double.parseDouble(far[0]) / k, Double.parseDouble(far[1]) / k, wall ? 2 : 1 });
+        }
+
+        int kind(int x, int y) {
+            for (double[] b : boxes) if (x >= b[0] && y >= b[1] && x < b[0] + b[2] && y < b[1] + b[3]) return (int) b[4];
+            return 0;
+        }
+
+        List<Integer> tilesAt(int c, int r) {
+            List<Integer> out = new ArrayList<>();
+            for (int l = 0; l < tiles.size(); l++) out.add(tile(l, c, r));
+            return out;
+        }
+
+        int tile(int l, int c, int r) { return l < tiles.size() ? tiles.get(l)[c][r] : 0; }
+
+        /** A layer that has come since then may be there, but empty. */
+        boolean same(Water o) {
+            for (int l = 0; l < Math.max(tiles.size(), o.tiles.size()); l++) {
+                if (l < tiles.size() && l < o.tiles.size()) {
+                    if (!Arrays.deepEquals(tiles.get(l), o.tiles.get(l)) || !Arrays.deepEquals(flips.get(l), o.flips.get(l))) return false;
+                } else for (int[] column : (l < tiles.size() ? tiles : o.tiles).get(l)) for (int gid : column) if (gid != 0) return false;
+            }
+            return all.equals(o.all);
+        }
+
+        boolean isDryAround(List<int[]> corners) {
+            for (int[] at : corners) for (int c = at[0] - 3; c <= at[0] + 3; c++) for (int r = at[1] - 3; r <= at[1] + 3; r++) if (c >= 0 && r >= 0 && c < wet.length && r < wet[0].length && wet[c][r] > 0) return false;
+            return true;
+        }
+
+        int gaps() {
+            int n = 0;
+            for (int c = 0; c < wet.length; c++) for (int r = 0; r < wet[0].length; r++) {
+                int here = wet[c][r];
+                if (here < 0) continue;
+                if (c + 1 < wet.length && wet[c + 1][r] >= 0 && !(bit(here, 1) == bit(wet[c + 1][r], 7) && bit(here, 2) == bit(wet[c + 1][r], 6) && bit(here, 3) == bit(wet[c + 1][r], 5))) n++;
+                if (r + 1 < wet[0].length && wet[c][r + 1] >= 0 && !(bit(here, 5) == bit(wet[c][r + 1], 7) && bit(here, 4) == bit(wet[c][r + 1], 0) && bit(here, 3) == bit(wet[c][r + 1], 1))) n++;
+            }
+            return n;
+        }
     }
 
     // ── Roads ────────────────────────────────────────────────────────────────

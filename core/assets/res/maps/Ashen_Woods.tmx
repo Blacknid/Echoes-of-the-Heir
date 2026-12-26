@@ -10,7 +10,7 @@
   <property name="music" value="0"/>
   <property name="nightColor" value="#141b3a"/>
   <property name="particles" value="ash"/>
-  <property name="weather" value="CLEARs"/>
+  <property name="weather" value="CLEAR"/>
   <property name="weatherCycle" type="bool" value="true"/>
  </properties>
  <tileset firstgid="1" name="Ground_grass" tilewidth="32" tileheight="32" tilecount="651" columns="21">

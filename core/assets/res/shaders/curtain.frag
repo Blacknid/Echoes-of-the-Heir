@@ -30,15 +30,15 @@ vec4 cover(vec4 c, vec3 with, float k) { return vec4(mix(c.rgb, with, k), 1.0 - 
 vec4 glow(vec4 c, float k) { return vec4(c.rgb + (1.0 - c.rgb) * GOLD * k * (1.0 - 0.3 * c.a), 1.0 - (1.0 - c.a) * (1.0 - 0.72 * k)); }
 
 vec4 fromInside(vec2 p) {
-    float near = 1.0 - smoothstep(0.0, 768.0, abs(u_hero.y));
-    float s = 1.05 + 0.9 * near, d = max(0.0, p.y);
+    float near = 1.0 - smoothstep(0.0, 560.0, abs(u_hero.y));
+    float s = 1.0 + 0.4 * near, d = max(0.0, p.y);
     vec4 c = vec4(0.0, 0.0, 0.012, 0.25);                                     // a little darker than the map
     c = cover(c, vec3(0.05, 0.04, 0.055), 1.0 - smoothstep(38.0, 122.0, p.y)); // nothing beyond the mouth
     float r = length(vec2(p.x / 1.1, d));
-    float above = bell(p.x / (250.0 * s)) * (1.0 - smoothstep(-110.0, 150.0, p.y));
-    float fan = bell(p.x / (170.0 * s + d * 0.5)) * exp(-d / (360.0 * s));
-    c = glow(c, clamp(0.5 * exp(-r / (300.0 * s)) + 0.42 * fan + 0.5 * above, 0.0, 1.0));
-    return cover(c, CORE, clamp(max(exp(-pow(r / (175.0 * s), 2.2)) * 1.15, above * 1.1), 0.0, 1.0));
+    float above = bell(p.x / (200.0 * s)) * (1.0 - smoothstep(-110.0, 150.0, p.y));
+    float fan = bell(p.x / (120.0 * s + d * 0.4)) * exp(-d / (230.0 * s));
+    c = glow(c, clamp(0.4 * exp(-r / (170.0 * s)) + 0.4 * fan + 0.5 * above, 0.0, 1.0));
+    return cover(c, CORE, clamp(max(exp(-pow(r / (125.0 * s), 2.2)) * 1.15, above * 1.1), 0.0, 1.0));
 }
 vec4 fromOutside(vec2 p) {
     float wave = 0.30 * sin(p.x / 71.0) + 0.2 * sin(p.x / 31.0 + 1.0), road = bell(p.x / 230.0), d = max(0.0, -p.y);
@@ -61,8 +61,8 @@ void main() {
     float b = (1.0 - smoothstep(0.0, 3.1, h)) * smoothstep(-7.8, -1.1, h);
     if (b > 0.0) {
         float at = min(-u_hero.y, 40.0);
-        c = glow(c, exp(-length(vec2(p.x / 1.6, q.y - min(-u_hero.y, 70.0))) / 520.0) * b * 0.6);
-        c = cover(c, CORE, clamp(exp(-pow(length(vec2(p.x / 1.55, q.y - at)) / (330.0 + 260.0 * b), 1.6)) * b * 1.12, 0.0, 1.0));
+        c = glow(c, exp(-length(vec2(p.x / 1.6, q.y - min(-u_hero.y, 70.0))) / mix(260.0, 520.0, out1)) * b * 0.6);
+        c = cover(c, CORE, clamp(exp(-pow(length(vec2(p.x / 1.55, q.y - at)) / mix(190.0, 330.0 + 260.0 * b, smoothstep(0.1, 0.5, out1)), 1.6)) * b * 1.12, 0.0, 1.0));
     }
     // dust rises in the light of the cave
     vec2 cell = floor((p + vec2(0.0, u_time * 14.0)) / vec2(68.0, 60.0));

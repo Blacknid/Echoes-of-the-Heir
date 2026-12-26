@@ -111,6 +111,7 @@ public class EnvironmentManager {
             }
             filterAlpha = nightLevel * nightDarkness;
         }
+        if (gp.lightCurtain.isThere()) filterAlpha = gp.lightCurtain.darkness(pinnedFilterAlpha >= 0f ? pinnedFilterAlpha : nightLevel * nightDarkness);
 
         if (--skyTimer <= 0) {
             boolean wet = sky != WEATHER_CLEAR;

@@ -15,13 +15,13 @@ import ui.PixelUi;
  * The path tool: how wide it paints, and paths drawn from point to point. What it would paint shows before the click.
  * It works on the corners between tiles, see {@link Terrain#paintCorners}: as many rows of corners as the path is wide.
  */
-final class PathTool {
+class PathTool {
 
     static final int WIDEST = 12;
     private static final String[] WAYS = { "Free", "Line", "Curve" };
 
-    private final GamePanel gp;
-    private final MapEditor editor;
+    final GamePanel gp;
+    final MapEditor editor;
     private int width = 2, way = 0;
     private boolean erase = false;
 
@@ -38,6 +38,23 @@ final class PathTool {
         this.editor = editor;
     }
 
+    // What the water tool does in another way
+    /** What it paints with, or null. */
+    Terrain.Ground ground() { return editor.ground(); }
+    int layer() { return editor.pathLayer(); }
+    /** Why nothing can be painted now, or null. */
+    String whyNot() { return editor.layers.isUsable(layer()) ? null : editor.layers.whyNot(layer()); }
+    /** Put these tiles into the map. */
+    void lay(MapEditor.Edit e, Map<Long, Integer> tiles, int layer) {
+        tiles.forEach((key, gid) -> editor.change(e, layer, (int) (key >> 32), (int) (long) key, gid));
+    }
+    /** These are about to be painted from point to point. */
+    void keepCorners(Collection<int[]> corners) { }
+    void drawTile(GdxRenderer g2, int gid, int x, int y) {
+        tile.Tile t = gid == 0 ? null : gp.tileM.getTileByGID(gid);
+        if (t != null && t.image != null) g2.drawImage(t.image, x, y - t.drawOffsetY);
+    }
+
     void addSettings(List<MapEditor.Setting> out) {
         out.add(new MapEditor.Setting("Width", width() == 1 ? "1 tile" : width() + " tiles", this::widen));
         out.add(new MapEditor.Setting("Draw", WAYS[way], d -> { letGo(); way = Math.floorMod(way + d, 3); }));
@@ -46,12 +63,12 @@ final class PathTool {
 
     /** Never thinner than what there are tiles for. */
     int width() {
-        Terrain.Ground g = editor.ground();
+        Terrain.Ground g = ground();
         return g == null ? width : Math.max(width, Terrain.narrowest(g));
     }
 
     void widen(int dir) {
-        Terrain.Ground g = editor.ground();
+        Terrain.Ground g = ground();
         int least = g == null ? 1 : Terrain.narrowest(g);
         if (width() + dir < least && least > 1) editor.say("This ground has no tiles for a path of " + (least - 1));
         width = EditorPanel.clamp(width() + dir, least, WIDEST);
@@ -67,9 +84,9 @@ final class PathTool {
     /** A click at this place of the world; on the last point again it is finished. */
     void click(int wx, int wy) {
         if (points.isEmpty()) {
-            pointLayer = editor.pathLayer();
-            if (!editor.layers.isUsable(pointLayer)) {
-                editor.say(editor.layers.whyNot(pointLayer));
+            pointLayer = layer();
+            if (whyNot() != null) {
+                editor.say(whyNot());
                 return;
             }
         }
@@ -110,12 +127,17 @@ final class PathTool {
 
     /** Paint the whole path as one step. */
     void keep() {
-        if (points.isEmpty() || editor.ground() == null) return;
+        if (points.isEmpty() || ground() == null) return;
         MapEditor.Edit e = new MapEditor.Edit();
-        result(along(points), pointLayer, erase).forEach((key, gid) -> editor.change(e, pointLayer, (int) (key >> 32), (int) (long) key, gid));
+        Collection<int[]> corners = along(points);
+        keepCorners(corners);
+        lay(e, result(corners, pointLayer, erase), pointLayer);
         points.clear();
-        editor.finish(e);
+        finish(e, erase);
     }
+
+    /** The last of a step, and the step is one to undo. */
+    void finish(MapEditor.Edit e, boolean off) { editor.finish(e); }
 
     // ── What it covers ───────────────────────────────────────────────────────
 
@@ -173,13 +195,13 @@ final class PathTool {
         return new double[] { (b[0] - a[0]) / far, (b[1] - a[1]) / far };
     }
 
-    private static long key(int col, int row) { return (long) col << 32 | row & 0xFFFFFFFFL; }
+    static long key(int col, int row) { return (long) col << 32 | row & 0xFFFFFFFFL; }
 
     /** The tiles that would change, and to what. */
-    private Map<Long, Integer> result(Collection<int[]> corners, int layer, boolean off) {
+    Map<Long, Integer> result(Collection<int[]> corners, int layer, boolean off) {
         Map<Long, Integer> out = new LinkedHashMap<>();
         int[][] tiles = gp.tileM.mapLayers.get(layer);
-        Terrain.paintCorners(editor.ground(), editor.grounds(), new Terrain.Grid() {
+        Terrain.paintCorners(ground(), editor.grounds(), new Terrain.Grid() {
             @Override public int get(int col, int row) {
                 if (!editor.inMap(col, row)) return -1;
                 Integer now = out.get(key(col, row));
@@ -195,17 +217,17 @@ final class PathTool {
 
     /** @param off erasing now, whatever is set */
     void draw(GdxRenderer g2, int wx, int wy, boolean onMap, boolean off, boolean busy) {
-        if (editor.ground() == null) return;
+        if (ground() == null) return;
         boolean line = !busy && isDrawing();
         off |= erase;
-        int layer = line ? pointLayer : editor.pathLayer(), ts = gp.tileSize;
+        int layer = line ? pointLayer : layer(), ts = gp.tileSize;
         int ox = editor.layerShiftX(layer), oy = editor.layerShiftY(layer);
         List<double[]> way = new ArrayList<>();
         if (line) way.addAll(points);
         if (onMap) way.add(line ? place(wx, wy) : new double[] { wx - ox, wy - oy });
         if (way.isEmpty()) return;
 
-        StringBuilder key = new StringBuilder().append(editor.ground().name()).append(layer).append(' ').append(width()).append(this.way).append(off).append(editor.tileEdits());
+        StringBuilder key = new StringBuilder().append(ground().name()).append(layer).append(' ').append(width()).append(this.way).append(off).append(editor.tileEdits());
         for (double[] p : way) key.append(' ').append((int) p[0]).append(',').append((int) p[1]);
         if (!key.toString().equals(shownKey)) {
             shownKey = key.toString();
@@ -215,14 +237,12 @@ final class PathTool {
         for (Map.Entry<Long, Integer> e : shown.entrySet()) {
             int x = editor.sx((int) (e.getKey() >> 32) * ts + ox), y = editor.sy((int) (long) e.getKey() * ts + oy);
             if (x + ts < 0 || y + ts < 0 || x > gp.screenWidth / gp.viewZoom || y > gp.screenHeight / gp.viewZoom) continue;
-            tile.Tile t = e.getValue() == 0 ? null : gp.tileM.getTileByGID(e.getValue());
             if (off) {
                 g2.setColor(OFF);
                 g2.fillRect(x, y, ts, ts);
             }
-            if (t == null || t.image == null) continue;
             g2.setAlpha(0.8f);
-            g2.drawImage(t.image, x, y - t.drawOffsetY);
+            drawTile(g2, e.getValue(), x, y);
             g2.setAlpha(1f);
         }
         editor.outline(g2, new ArrayList<>(shownCorners), ox - ts / 2, oy - ts / 2, off ? PixelUi.RED : PixelUi.GOLD, CLEAR);
@@ -240,7 +260,7 @@ final class PathTool {
             g2.fillRect(x, y, dot, dot);
         }
     }
-    private static final Color OFF = new Color(238, 75, 75, 90), CLEAR = new Color(0, 0, 0, 0);
+    static final Color OFF = new Color(238, 75, 75, 90), CLEAR = new Color(0, 0, 0, 0);
 
     /** What the mouse buttons do now: left and right. */
     String[] hints() {

@@ -325,9 +325,11 @@ public final class PixelUi {
     }
 
     /** An inventory slot; the caller draws what is in it. */
-    public void slot(int x, int y, int size, boolean chosen, Runnable click) {
-        box(x, y, size, size, chosen ? CHOSEN : hover(x, y, size, size) ? theme.slotHi : theme.slot, chosen ? Color.WHITE : theme.edge);
-        hot(x, y, size, size, click, null);
+    public void slot(int x, int y, int size, boolean chosen, Runnable click) { slot(x, y, size, size, chosen, click); }
+
+    public void slot(int x, int y, int w, int h, boolean chosen, Runnable click) {
+        box(x, y, w, h, chosen ? CHOSEN : hover(x, y, w, h) ? theme.slotHi : theme.slot, chosen ? Color.WHITE : theme.edge);
+        hot(x, y, w, h, click, null);
     }
 
     /** {@code Label [<] value [>]}, first arrow labelW from the left; the wheel works on the whole row. */

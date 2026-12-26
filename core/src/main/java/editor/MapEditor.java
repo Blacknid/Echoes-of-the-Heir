@@ -102,6 +102,7 @@ public final class MapEditor {
 
         /** Where to click on it, or null if it could not be made. */
         Rect bounds() {
+            if (WaterTool.ZONE.equals(type)) return null; // it comes and goes with the water
             if (isEvent()) return area;
             if (live == null) return null;
             if (!"Door".equals(type)) return live.artBounds();
@@ -153,6 +154,7 @@ public final class MapEditor {
     final Nature nature;
     final MapWindow mapWindow;
     final PathTool path;
+    final WaterTool water;
     final CliffTool cliff;
     private final Trial trial;
     private final Random random = new Random();
@@ -233,6 +235,7 @@ public final class MapEditor {
         this.layers = new LayerList(gp, this);
         this.nature = new Nature(gp, this);
         this.path = new PathTool(gp, this);
+        this.water = new WaterTool(gp, this);
         this.cliff = new CliffTool(gp, this);
         this.mapWindow = new MapWindow(gp, this);
         this.trial = new Trial(gp, this);
@@ -409,6 +412,7 @@ public final class MapEditor {
             gp.windField.loadForMap(gp.mapManager.currentMapId, gp.tileM.currentMapCols, gp.tileM.currentMapRows);
             gp.minimap.mapChanged();
         }
+        gp.shoreline.forget();
         tile.SecretArt.forgetPlace();
         gp.eManager.lightning.clearShadowCaches();
         gp.renderPipeline.invalidateWorldCache();
@@ -473,7 +477,9 @@ public final class MapEditor {
         loadedLayers = gp.tileM.mapLayers.get(0);
         chosenLayer = -1;
         things.forget();
-        grounds = Terrain.read(TmxPatcher.parse(text));
+        Element map = TmxPatcher.parse(text);
+        grounds = Terrain.read(map);
+        water.begin(map);
         cliff.begin(gp.cliffs);
         layers.reset();
         selection.onMapChanged();
@@ -487,6 +493,7 @@ public final class MapEditor {
     private void endSession() {
         nature.forget();
         path.letGo();
+        water.letGo();
         cliff.letGo();
         file = null;
         loadedLayers = null;
@@ -608,6 +615,16 @@ public final class MapEditor {
         final Map<Integer, Integer> layerIds = new java.util.TreeMap<>(); // of layers that are new
     }
 
+    /** The file as it would be saved now, and a session without the window: both for the self test. */
+    String textNow() throws IOException { return patch(TmxPatcher.read(file)).text; }
+
+    void beginTest() throws IOException {
+        beginSession();
+        panel.refreshItems(grounds);
+    }
+
+    void chooseShore(int i) { panel.selectItem("Water", String.valueOf(i)); }
+
     private Patched patch(String text) throws IOException {
         Patched out = new Patched();
         List<TmxPatcher.TileEdit> tiles = new ArrayList<>();
@@ -617,7 +634,8 @@ public final class MapEditor {
             if (id < 0 && !out.layerIds.containsKey(l)) { // both of the pair, so that they come back in this order
                 for (int i = 0; i < gp.tileM.layerIds.size(); i++) if (gp.tileM.layerIds.get(i) < 0) {
                     out.layerIds.put(i, TmxPatcher.nextLayerId(text));
-                    text = TmxPatcher.withLayer(text, gp.tileM.layerNames.get(i));
+                    int above = gp.tileM.isAbove(i);
+                    text = TmxPatcher.withLayer(text, gp.tileM.layerNames.get(i), above < 0 ? -1 : gp.tileM.layerIds.get(above));
                 }
             }
             tiles.add(new TmxPatcher.TileEdit(id < 0 ? out.layerIds.get(l) : id, col, row, gp.tileM.getRawGid(l, col, row)));
@@ -870,6 +888,7 @@ public final class MapEditor {
     String nameOf(String map) { return things.mapLabel(map); }
 
     private void apply(Edit e, boolean forward) {
+        steps++;
         applySettings(e, forward);
         for (int i = 0; i < e.cells.size(); i++) {
             CellChange c = e.cells.get(forward ? i : e.cells.size() - 1 - i);
@@ -920,15 +939,19 @@ public final class MapEditor {
         boolean grow = action == Action.GROW;
         if (action == Action.MOVE_PART) selection.moveBy(stroke, lastWorldX - startX, lastWorldY - startY);
         Edit e = stroke;
+        boolean wet = strokeTool == Tool.WATER;
+        if (wet) water.complete(e, action == Action.UNGROUND);
         stroke = null;
         action = null;
         finish(e);
+        if (wet) water.plant();
         if (grow) finishGrow();
     }
 
     /** This was done to the map just now: one step to undo. */
     void finish(Edit e) {
         if (e.isEmpty()) return;
+        steps++;
         undo.add(e);
         if (undo.size() > MAX_UNDO) undo.remove(0);
         redo.clear();
@@ -1093,9 +1116,10 @@ public final class MapEditor {
                 case BRUSH, BUCKET -> Action.SWEEP_TILES;
                 case WALL -> Action.SWEEP_WALLS;
                 case FLOWER, TREE, CRATE, HAND, PERSON, MONSTER, CHEST, DOOR, SECRET -> Action.SWEEP_THINGS;
-                case PATH -> path.isDrawing() ? null : Action.UNGROUND;
+                case PATH, WATER -> line().isDrawing() ? null : Action.UNGROUND;
                 case CLIFF -> Action.CLIFF;
-                case BROOM, DROPPER, SELECT, NATURE -> null;
+                case NATURE -> nature.brushes() && nature.isShowing() ? Action.GROW : null;
+                case BROOM, DROPPER, SELECT -> null;
             };
         }
         return switch (tool) {
@@ -1103,7 +1127,7 @@ public final class MapEditor {
             case BUCKET -> Action.FILL;
             case FLOWER, TREE, CRATE, PERSON, MONSTER, CHEST -> Action.PLACE;
             case DOOR, SECRET -> drawsBox(panel.item(tool)) ? Action.BOX : Action.PLACE;
-            case PATH -> path.erases() ? Action.UNGROUND : Action.GROUND;
+            case PATH, WATER -> line().erases() ? Action.UNGROUND : Action.GROUND;
             case CLIFF -> Action.CLIFF;
             case WALL -> Action.WALL;
             case HAND -> Action.MOVE;
@@ -1124,9 +1148,14 @@ public final class MapEditor {
             if (!left) selection.letGo();
             if (!left || selection.isPasting()) return;
         }
-        if (!left && tool == Tool.NATURE) nature.letGo();
-        if (tool == Tool.PATH && path.byPoints() && !grounds.isEmpty() && (left || path.isDrawing())) {
-            if (left) path.click(wx, wy); else path.takeBack();
+        if (tool == Tool.NATURE && nature.brushes()) nature.startPainting(!left);
+        else if (!left && tool == Tool.NATURE) nature.letGo();
+        if (tool == Tool.WATER && nature.isShowing()) { // the plants on its shore
+            if (left) nature.keep(); else nature.letGo();
+            return;
+        }
+        if (line() != null && line().ground() != null && line().byPoints() && (left || line().isDrawing())) {
+            if (left) line().click(wx, wy); else line().takeBack();
             return;
         }
         if (tool == Tool.CLIFF) {
@@ -1146,7 +1175,11 @@ public final class MapEditor {
             Placed p = thingAt(wx, wy, tool);
             selected = canBeCut(p) ? p : null;
         }
-        if ((next == Action.GROUND || next == Action.UNGROUND) && grounds.isEmpty()) {
+        if (tool == Tool.WATER && water.whyNot() != null) {
+            say(water.whyNot());
+            return;
+        }
+        if (tool == Tool.PATH && grounds.isEmpty()) {
             say("This map has no terrain sets yet");
             return;
         }
@@ -1154,7 +1187,8 @@ public final class MapEditor {
             say("Choose a tile in the menu first");
             return;
         }
-        strokeLayer = layer();
+        strokeLayer = tool == Tool.WATER ? water.layer() : layer();
+        if (tool == Tool.WATER) water.press(wx, wy, left);
         if (next == Action.SWEEP_TILES && chosenLayer < 0) {
             strokeLayer = topLayerAt(wx, wy); // rub out what is visible, and only that layer
             if (strokeLayer < 0) return;
@@ -1211,7 +1245,8 @@ public final class MapEditor {
                 case CLIFF -> cliff.drag(stroke, x, y);
                 case SWEEP_THINGS -> sweepThings(x, y);
                 case SWEEP_WALLS -> sweepWall(x, y);
-                case FILL, WALL, BOX, MOVE, SELECT, MOVE_PART, GROW -> { } // decided by where the drag starts and ends
+                case GROW -> { if (nature.brushes()) nature.paint(x, y); }
+                case FILL, WALL, BOX, MOVE, SELECT, MOVE_PART -> { } // decided by where the drag starts and ends
             }
         }
         lastWorldX = wx;
@@ -1249,6 +1284,9 @@ public final class MapEditor {
     /** The layer tiles are painted on. */
     int pathLayer() { return action == Action.GROUND || action == Action.UNGROUND ? strokeLayer : layer(); }
     int tileEdits() { return tileEdits; }
+    private int steps;
+    /** Another number after each step, done or undone. */
+    int steps() { return steps; }
 
     private int layer() { return chosenLayer >= 0 ? chosenLayer : tool == Tool.PATH ? groundLayer : autoLayer; }
 
@@ -1425,12 +1463,24 @@ public final class MapEditor {
         if (groundLayer < 0) groundLayer = decorationLayer("path");
     }
 
+    /** The tool that draws lines from point to point, if it is one of them. */
+    private PathTool line() { return tool == Tool.WATER ? water : tool == Tool.PATH ? path : null; }
+
+    EditorPanel.Item waterItem() { return panel.item(Tool.WATER); }
+
     private void dabGround(int wx, int wy) {
+        PathTool with = strokeTool == Tool.WATER ? water : path;
+        if (with == water && water.waits(wx, wy)) return;
         List<int[]> corners = new ArrayList<>();
-        for (int[] c : path.corners(wx - layerShiftX(strokeLayer), wy - layerShiftY(strokeLayer))) {
+        for (int[] c : with.corners(wx - layerShiftX(strokeLayer), wy - layerShiftY(strokeLayer))) {
             if (strokeCells.add((long) c[0] << 32 | c[1] & 0xFFFFFFFFL)) corners.add(c);
         }
         if (corners.isEmpty()) return;
+        if (with == water) {
+            water.touch(corners);
+            water.lay(stroke, water.result(corners, strokeLayer, action == Action.UNGROUND), strokeLayer);
+            return;
+        }
         int[][] tiles = gp.tileM.mapLayers.get(strokeLayer);
         Terrain.paintCorners(ground(), grounds, new Terrain.Grid() {
             @Override public int get(int col, int row) { return inMap(col, row) ? tiles[col][row] : -1; }
@@ -2018,6 +2068,7 @@ public final class MapEditor {
         if (next == tool) return;
         nature.letGo();
         path.letGo();
+        water.letGo();
         cliff.letGo();
         tool = next;
         selection.select(null);
@@ -2038,6 +2089,7 @@ public final class MapEditor {
         }
         if (tool == Tool.SELECT) out.add(new Setting("Layer", selection.layerName(), selection::stepLayer));
         if (tool == Tool.PATH && !grounds.isEmpty()) path.addSettings(out);
+        else if (tool == Tool.WATER) { if (water.isHere()) water.addSettings(out); }
         else if (hasSize()) out.add(new Setting("Size", String.valueOf(size()), this::changeSize));
         if (amounts.containsKey(tool) && (size() > 1 || tool == Tool.BUCKET)) { // a single tile always gets its one object
             int i = amounts.get(tool);
@@ -2061,11 +2113,11 @@ public final class MapEditor {
     }
 
     private boolean hasSize() {
-        return tool == Tool.BRUSH || tool == Tool.PATH || tool == Tool.CLIFF || tool.placesObjects() || tool == Tool.BROOM && broomTarget != 2;
+        return tool == Tool.BRUSH || tool == Tool.PATH || tool == Tool.WATER || tool == Tool.CLIFF || tool.placesObjects() || tool == Tool.BROOM && broomTarget != 2;
     }
 
     private void changeSize(int dir) {
-        if (tool == Tool.PATH) path.widen(dir);
+        if (line() != null) line().widen(dir);
         else if (tool == Tool.CLIFF) cliff.widen(dir);
         else sizes.put(tool, clamp(size() + dir, 1, MAX_SIZE));
     }
@@ -2073,6 +2125,7 @@ public final class MapEditor {
     /** Where the tool's work goes, when that is not obvious from looking. */
     String targetText() {
         if (tool == Tool.NATURE) return nature.look.title;
+        if (tool == Tool.WATER) return nature.isShowing() ? "R: other plants" : water.isHere() ? water.help() : null;
         if (tool == Tool.PATH && path.isDrawing()) return path.help();
         if (tool == Tool.CLIFF) return cliff.target();
         return tool.paintsTiles() || tool == Tool.PATH && !grounds.isEmpty() ? "On: " + gp.tileM.layerNames.get(layer()) : null;
@@ -2154,7 +2207,7 @@ public final class MapEditor {
             switch (code) {
                 case Input.Keys.E -> close();
                 case Input.Keys.S -> save();
-                case Input.Keys.Z -> { if (path.isDrawing()) path.takeBack(); else if (cliff.isDrawing()) cliff.takeBack(); else if (shiftDown()) redo(); else undo(); }
+                case Input.Keys.Z -> { if (line() != null && line().isDrawing()) line().takeBack(); else if (cliff.isDrawing()) cliff.takeBack(); else if (shiftDown()) redo(); else undo(); }
                 case Input.Keys.Y -> redo();
                 case Input.Keys.C -> { if (stroke == null) selection.copyBox(); }
                 case Input.Keys.X -> { if (stroke == null) selection.cut(); }
@@ -2172,11 +2225,11 @@ public final class MapEditor {
             }
             return;
         }
-        if (tool == Tool.PATH && path.isDrawing()) {
+        if (line() != null && line().isDrawing()) {
             switch (code) {
-                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> { path.keep(); return; }
-                case Input.Keys.BACKSPACE -> { path.takeBack(); return; }
-                case Input.Keys.ESCAPE -> { path.letGo(); return; }
+                case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> { line().keep(); return; }
+                case Input.Keys.BACKSPACE -> { line().takeBack(); return; }
+                case Input.Keys.ESCAPE -> { line().letGo(); return; }
                 default -> { }
             }
         }
@@ -2187,7 +2240,7 @@ public final class MapEditor {
                 default -> { }
             }
         }
-        if (tool == Tool.NATURE && nature.isShowing() && stroke == null) {
+        if ((tool == Tool.NATURE || tool == Tool.WATER) && nature.isShowing() && stroke == null) {
             switch (code) {
                 case Input.Keys.ENTER, Input.Keys.NUMPAD_ENTER -> { nature.keep(); return; }
                 case Input.Keys.R -> { nature.other(); return; }
@@ -2203,7 +2256,7 @@ public final class MapEditor {
         switch (code) {
             case Input.Keys.ESCAPE -> {
                 if (selected != null) letGo();
-                else if (tool == Tool.CLIFF && cliff.letGo()) return;
+                else if (tool == Tool.CLIFF && cliff.letGo() || tool == Tool.WATER && water.letGo()) return;
                 else if (!panel.showTool() && !selection.letGo()) close();
             }
             case Input.Keys.F -> panel.find();
@@ -2213,7 +2266,7 @@ public final class MapEditor {
             case Input.Keys.T -> seeThrough = !seeThrough;
             case Input.Keys.F1 -> helpOpen = true;
             case Input.Keys.X -> { if (stroke == null) selection.turn(); }
-            case Input.Keys.FORWARD_DEL -> { if (stroke == null) selection.delete(); }
+            case Input.Keys.FORWARD_DEL -> { if (stroke == null) { if (tool == Tool.WATER) water.delete(); else selection.delete(); } }
             case Input.Keys.TAB -> panel.open = !panel.open;
             case Input.Keys.L -> fullBright = !fullBright;
             case Input.Keys.G -> showGrid = !showGrid;
@@ -2225,8 +2278,10 @@ public final class MapEditor {
     public void scroll(int dir) {
         if (panel.ui.covers(gp.mouseH.gameX, gp.mouseH.gameY)) {
             panel.wheel(gp.mouseH.gameX, gp.mouseH.gameY, dir, shiftDown());
-        } else if (tool == Tool.NATURE && nature.isShowing() && !ctrlDown()) {
+        } else if ((tool == Tool.NATURE || tool == Tool.WATER) && nature.isShowing() && !ctrlDown()) {
             nature.thicker(-dir);
+        } else if (tool == Tool.NATURE && nature.brushes() && errand == null && !ctrlDown()) {
+            nature.widen(-dir);
         } else if (tool == Tool.CLIFF && shiftDown() && !ctrlDown() && stroke == null) {
             cliff.higher(-dir);
         } else if (hasSize() && errand == null && !ctrlDown()) {
@@ -2250,8 +2305,13 @@ public final class MapEditor {
     /** A click keeps what has grown, a drag fills another box. */
     private void finishGrow() {
         boolean click = Math.hypot(lastWorldX - startX, lastWorldY - startY) < gp.tileSize / 2.0;
-        if (click && nature.isIn(cell(startX), cell(startY))) {
+        if (click && strokeWithLeft && nature.isIn(cell(startX), cell(startY))) {
+            nature.startPainting(false);
             nature.keep();
+            return;
+        }
+        if (nature.brushes()) {
+            nature.endPainting();
             return;
         }
         Rect r = wallRect(startX, startY, lastWorldX, lastWorldY, gp.tileSize);
@@ -2377,7 +2437,7 @@ public final class MapEditor {
                 for (Wall w : walls) drawWall(g2, w);
             }
             nature.draw(g2);
-            if (tool == Tool.PATH) path.draw(g2, worldX(mx), worldY(my), stroke != null || !panel.ui.covers(mx, my), action == Action.UNGROUND, stroke != null);
+            if (line() != null && !(tool == Tool.WATER && nature.isShowing())) line().draw(g2, worldX(mx), worldY(my), stroke != null || !panel.ui.covers(mx, my), action == Action.UNGROUND, stroke != null);
             if (tool == Tool.CLIFF) cliff.draw(g2, worldX(mx), worldY(my), stroke != null || !panel.ui.covers(mx, my), stroke != null);
             if (tool == Tool.SELECT) {
                 selection.draw(g2, worldX(mx), worldY(my), !panel.ui.covers(mx, my), action == Action.MOVE_PART ? new int[] { lastWorldX - startX, lastWorldY - startY } : null);
@@ -2624,7 +2684,9 @@ public final class MapEditor {
                 else if (!selection.isPasting() && !selection.isIn(wx, wy) && inMap(cell(wx), cell(wy))) frame(g2, new Rect(cell(wx) * ts, cell(wy) * ts, ts, ts), GOLD);
             }
             case GROW -> {
-                if (action != null) frame(g2, wallRect(startX, startY, wx, wy, ts), GOLD);
+                if (nature.brushes()) {
+                    if (action != null || !nature.isIn(cell(wx), cell(wy))) outline(g2, nature.brush(wx, wy), 0, 0, action != null && !strokeWithLeft ? RED : GOLD, PathTool.CLEAR);
+                } else if (action != null) frame(g2, wallRect(startX, startY, wx, wy, ts), GOLD);
                 else if (!nature.isIn(cell(wx), cell(wy)) && inMap(cell(wx), cell(wy))) frame(g2, new Rect(cell(wx) * ts, cell(wy) * ts, ts, ts), GOLD);
             }
             case MOVE_PART -> { } // the selection draws itself

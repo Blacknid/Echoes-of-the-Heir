@@ -81,6 +81,7 @@ public class Lightning {
     private Color nightColor = DEFAULT_NIGHT_COLOR;
 
     public void setNightColor(Color color) { nightColor = color != null ? color : DEFAULT_NIGHT_COLOR; }
+    public Color nightColor() { return nightColor; }
     public void resetNightColor() { nightColor = DEFAULT_NIGHT_COLOR; }
 
     // Baked unit "falloff" texture: white center → transparent edge. Scaled per light when drawn.

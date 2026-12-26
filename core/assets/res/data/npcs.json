@@ -657,10 +657,27 @@
       "follow": [
         "Do not look at the others. They only wanted to rest.",
         "Come. It is not far."
+      ],
+      "follow_first": [
+        "You always walked too fast. Your brother had to run to keep up.",
+        "...Did I say brother? I meant you, dear. Only you."
+      ],
+      "follow_second": [
+        "Are your feet cold? They were always cold.",
+        "I counted your steps on the stairs, every night. I can hear them now.",
+        "One pair. Good. One pair is enough."
+      ],
+      "follow_third": [
+        "Why do you look at my back? There is nothing there.",
+        "There is nothing there. There is nothing there.",
+        "Smile, dear. We are almost home."
       ]
     },
     "states": [
-      {"id": "follow", "dialogue": "follow", "stationary": true}
+      {"id": "follow", "dialogue": "follow", "stationary": true},
+      {"id": "follow_third", "dialogue": "follow_third", "stationary": true, "once": "guide_third"},
+      {"id": "follow_second", "dialogue": "follow_second", "stationary": true, "once": "guide_second"},
+      {"id": "follow_first", "dialogue": "follow_first", "stationary": true, "once": "guide_first"}
     ]
   },
 
@@ -1560,7 +1577,7 @@
         "I don't know how I know that. But I do."
       ],
       "waiting_hollow_king": [
-        "There is a presence at the heart of that lake. A hollow thing on a sunken throne.",
+        "Something stands at the heart of that lake. A tree, where nothing should grow.",
         "Until it's gone, I can tell you nothing more."
       ],
       "waiting_fading_woods": [
@@ -1601,9 +1618,9 @@
         "There is a place called the Gallery. I don't know how I know that, but I do. Go there."
       ],
       "post_boss1": [
-        "I see you've defeated the Hollow King\nand claimed the royal scepter.",
+        "The Withered Tree has fallen. I felt it, even here.\nAnd you carry the royal scepter.",
         "The Shattered Lake is now safe for everyone.",
-        "He was a menace to our village for so long.\nThank you for your bravery, hero."
+        "That tree was a menace to our village for so long.\nThank you for your bravery, hero."
       ],
       "post_boss2": [
         "You are back. And that locket... give me a moment.",

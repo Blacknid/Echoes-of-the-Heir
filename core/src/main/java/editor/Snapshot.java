@@ -25,7 +25,7 @@ import main.GamePanel;
 final class Snapshot {
 
     /** What GamePanel knows about the game itself; the rest of its fields is about the window, or never changes. */
-    private static final Set<String> GAME = Set.of("tileM", "cChecker", "eHandler", "csManager", "bossIntroCutscene", "eManager", "tensionBeats", "screenShake", "mobSpawner",
+    private static final Set<String> GAME = Set.of("tileM", "cChecker", "eHandler", "csManager", "bossIntroCutscene", "eManager", "lightCurtain", "tensionBeats", "screenShake", "mobSpawner",
         "questManager", "memoryJournal", "memoryFlashback", "thoughts", "keyHints", "boss1Defeated", "boss2Defeated", "boss3Defeated", "boss4Defeated", "storyAct", "endingChosen",
         "openedGates", "metNPCs", "heard", "travels", "worldGuide", "games", "shopStock", "mapManager", "pFinder", "globalHitstopTimer", "slowWorldTicks", "cameraLocked", "cameraWorldX",
         "cameraWorldY", "dlgZoom", "dlgZoomTarget", "dlgPanX", "dlgPanTargetX", "dlgPanY", "dlgPanTargetY", "dlgBars", "dlgBarsTarget", "damageNumberPool", "damageNumbers", "player",
@@ -35,7 +35,7 @@ final class Snapshot {
     private static final Set<String> PACKAGES = Set.of("entity", "object", "tile", "map", "minigame", "ai", "data", "gfx.geom");
     private static final Set<String> ALSO = Set.of("main.CollisionChecker", "main.QuestManager", "main.SkillTree", "gfx.SpriteAnimation", "gfx.AnimClip", "util.ObjectPool", "ui.ShopListing",
         "ui.BossIntroCutscene", "ui.CutsceneManager", "ui.ThoughtBubble", "ui.KeyHints", "ui.ScreenShake", "environment.EnvironmentManager", "environment.MemoryFlashback",
-        "environment.TensionBeats");
+        "environment.TensionBeats", "environment.LightCurtain");
     private static final Set<String> NOT = Set.of("entity.CombatFx", "data.SaveLoad", "data.CloudSaveService", "data.EarlyFetch");
 
     private record Kept(Object of, Field[] fields, Object[] values) { }

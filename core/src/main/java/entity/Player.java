@@ -39,7 +39,7 @@ public class Player extends Entity {
     private Sprite[][] hitFrames;    // getHit sprite sheet [dir][frame]
     private Sprite[][] deathFrames;  // death sprite sheet  [dir][frame]
     private Sprite[][] swimFrames;   // swimming sheet [dir][frame], only 2 frames/direction
-    public boolean isSwimming = false; // true while standing in a WaterZone (see EventHandler.isInWaterZone)
+    public boolean isSwimming = false; // see Swim
     public boolean playerDying = false;     // death animation in progress
     public int playerDeathCounter = 0;      // tick counter for death anim
     public int playerDeathFrame = 0;        // current death frame index
@@ -536,11 +536,7 @@ public class Player extends Entity {
     public void update() {
         if (levelUpBannerTimer > 0) levelUpBannerTimer--;
 
-        boolean swam = isSwimming;
-        isSwimming = gp.eHandler.isInWaterZone(
-                worldX + solidArea.x, worldY + solidArea.y,
-                solidArea.width, solidArea.height);
-        if (isSwimming != swam) gp.ambience.step(getCenterX(), worldY + gp.tileSize - 6, true, 1.5f); // in or out with a splash
+        swim.look();
 
         if (updateDeathAnimation()) return;   // death consumes the frame
         updateHitAnimation();
@@ -563,6 +559,15 @@ public class Player extends Entity {
             keyH.enterPressed = keyH.dashPressed = gp.mouseH.leftClicked = false;
             movingThisFrame = true;
             hop.update();
+            updateCamera();
+            return;
+        }
+        if (swim.isBusy()) {
+            tickCooldownsAndTimers();
+            thrown.update();
+            keyH.enterPressed = keyH.dashPressed = gp.mouseH.leftClicked = false;
+            movingThisFrame = true;
+            swim.update(keyH.leftPressed, keyH.rightPressed, keyH.upPressed, keyH.downPressed);
             updateCamera();
             return;
         }
@@ -611,6 +616,7 @@ public class Player extends Entity {
     private boolean updateDeathAnimation() {
         if (!playerDying) return false;
         hop.stop();
+        swim.stop();
         playerDeathCounter++;
         int frameIndex = playerDeathCounter / deathTicksPerFrame();
         if (frameIndex < DEATH_TOTAL_FRAMES) {
@@ -870,6 +876,15 @@ public class Player extends Entity {
                 if (lead[1] != 0) { movingUp = lead[1] < 0; movingDown = lead[1] > 0; }
             }
         }
+        if (isSwimming && !dashing) {
+            int[] way = swim.leans((movingRight ? 1 : 0) - (movingLeft ? 1 : 0), (movingDown ? 1 : 0) - (movingUp ? 1 : 0));
+            if (way == null) return false;
+            movingLeft = way[0] < 0;
+            movingRight = way[0] > 0;
+            movingUp = way[1] < 0;
+            movingDown = way[1] > 0;
+        } else if (dashing ? swim.dives((movingRight ? 1 : 0) - (movingLeft ? 1 : 0), (movingDown ? 1 : 0) - (movingUp ? 1 : 0))
+            : swim.slips(movingLeft, movingRight, movingUp, movingDown, canMove && !climber.isHolding() && gp.games.running() == null && gp.gameState == GamePanel.playState)) return false;
         boolean movingH = movingLeft || movingRight;
         boolean movingV = movingUp   || movingDown;
         boolean moving  = movingH    || movingV;
@@ -906,6 +921,8 @@ public class Player extends Entity {
                 currentSpeed = targetSpeed;
             } else if (climber.isHolding()) {
                 currentSpeed = targetSpeed * climber.pace(); // from hold to hold, it does not glide
+            } else if (isSwimming) {               // water gives way slowly, and lets one glide on
+                currentSpeed = currentSpeed > targetSpeed ? Math.max(targetSpeed, currentSpeed - 0.09f) : Math.min(targetSpeed, currentSpeed + 0.11f);
             } else {
                 // Drive force accelerates toward target; air drag (quadratic) opposes motion.
                 float drag = DRAG_K * currentSpeed * currentSpeed / PLAYER_MASS;
@@ -999,6 +1016,7 @@ public class Player extends Entity {
             updateWindDownOrIdle();
         }
 
+        swim.floats(moving);
         fireMouseAttackIfRequested();
         return false;
     }
@@ -1036,7 +1054,7 @@ public class Player extends Entity {
     private void applyInertiaGlide() {
         // Air-drag deceleration: F_D = k*v^2, a = -F_D/m
         if (currentSpeed <= 0f) return;
-        float drag = Math.max(MIN_STOP_DRAG, DRAG_K * currentSpeed * currentSpeed / PLAYER_MASS);
+        float drag = isSwimming ? 0.06f : Math.max(MIN_STOP_DRAG, DRAG_K * currentSpeed * currentSpeed / PLAYER_MASS);
         currentSpeed = Math.max(0f, currentSpeed - drag);
         if (currentSpeed > 0f && (Math.abs(inertiaVelX) > 0f || Math.abs(inertiaVelY) > 0f)) {
             float mag = (float) Math.sqrt(inertiaVelX * inertiaVelX + inertiaVelY * inertiaVelY);
@@ -1044,6 +1062,10 @@ public class Player extends Entity {
             float ny = inertiaVelY / mag;
             int ivx = Math.round(nx * currentSpeed);
             int ivy = Math.round(ny * currentSpeed);
+            if (isSwimming && !swim.staysIn(ivx, ivy)) { // it does not carry them onto the bank
+                currentSpeed = 0f;
+                return;
+            }
 
             if (ivx != 0) {
                 int savedDir = direction;
@@ -3790,6 +3812,28 @@ public class Player extends Entity {
         return x > left - more && x < left + e.solidArea.width + more && y > top - more && y < top + e.solidArea.height + more;
     }
 
+    final Swim swim = new Swim(gp, this);
+    public boolean swimsBelow(tile.IT_Bridge b) { return swim.isBelow(b); }
+    /** At once, also out of a dash. */
+    void halts() {
+        if (dashing) {
+            dashing = false;
+            dashCounter = evadeRecovery = 0;
+            invincibleCounter = 54;
+            nextAttack = Attack.NONE;
+        }
+        speed = defaultSpeed + bootSpeed();
+        currentSpeed = inertiaVelX = inertiaVelY = 0f;
+    }
+    void dive(int x, int y) { hop.throwTo(x, y, 18, gp.tileSize / 2); }
+    /** Carried on through the water. */
+    void glide(float fast, float dx, float dy) {
+        double far = Math.max(1, Math.hypot(dx, dy));
+        currentSpeed = fast;
+        inertiaVelX = (float) (dx / far * fast);
+        inertiaVelY = (float) (dy / far * fast);
+    }
+
     private final Hop hop = new Hop(gp, this);   // down from a cliff
     private final Climber climber = new Climber(gp, this); // on vines, ladders and steps
     private Sprite[][] climbFrames;
@@ -3929,8 +3973,8 @@ public class Player extends Entity {
 
         if (isHidden()) return;
         Sprite image;
-        int tempScreenX = screenX + camOffsetX;
-        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift() - gp.games.heroHop() - gp.passage.fallsFrom() + gp.fall.heroDeep() + gp.eHandler.secrets.sinks(this);
+        int tempScreenX = screenX + camOffsetX + swim.wobble();
+        int tempScreenY = screenY + camOffsetY - hop.lift() - climber.lift() - swim.lift() - gp.games.heroHop() - gp.passage.fallsFrom() + gp.fall.heroDeep() + gp.eHandler.secrets.sinks(this);
         int frame = Math.max(1, spriteNum);
 
         int drawW = (int)(gp.tileSize * spriteScale);
@@ -3941,6 +3985,8 @@ public class Player extends Entity {
         } else if (hitAnimCounter > 0 && hitFrames != null && hitAnimDirection >= 0 && hitAnimDirection < hitFrames.length
                    && hitFrames[hitAnimDirection] != null && hitAnimFrame < hitFrames[hitAnimDirection].length) {
             image = hitFrames[hitAnimDirection][hitAnimFrame];
+        } else if (swim.picture(climbFrames) != null) {
+            image = swim.picture(climbFrames);
         } else if (isSwimming && getSwimFrame(direction, frame) != null) {
             image = getSwimFrame(direction, frame);
         } else if (climber.isHolding()) {

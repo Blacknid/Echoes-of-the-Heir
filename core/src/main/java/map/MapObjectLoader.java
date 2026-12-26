@@ -137,6 +137,7 @@ import util.ResourceCache;
  *   SpawnPoint      id (String) named spawn location referenced by door spawnId
  *                   arrivalOnly (bool) not where the map starts you by default; set by the map editor
  *   LightCurtain    the great light between a cave (below it) and the land outside on the same map
+ *                   ambientLight (float, 0.7), nightColor (#0b0a1e), particles (spores): those of the cave
  *   CameraShake     intensity: "light"|"medium"|"heavy"
  *   SpawnZone       monster (String, default "MON_monster"), maxAmount (int, default 5),
  *                   interval (int frames, default 300 = 5 s at 60 fps)
@@ -240,6 +241,7 @@ public class MapObjectLoader {
     /** Parse only the Events objectgroup (MapTransitions, HealingPools, etc.). */
     public void loadEvents(String tmxPath) {
         clearEventLayerLights();
+        gp.lightCurtain.forget(); // not with the map's settings: those are also read again on their own
         load(tmxPath, null, true);
     }
 
@@ -575,6 +577,7 @@ public class MapObjectLoader {
 
     private void applyMapProperties(Element mapEl) {
         lookChanged = false;
+        gp.lightCurtain.settingsRead();
         // Reset per-map overrides each time a map loads
         gp.eManager.pinnedFilterAlpha = -1f;
         gp.eManager.weatherCycleEnabled = true;
@@ -583,7 +586,6 @@ public class MapObjectLoader {
         gp.fireflyLayer.spawningEnabled = false;
         gp.ambientParticles.set(getStringProperty(mapEl, "particles", null));
         gp.lightBeams.set(getStringProperty(mapEl, "lightBeams", null));
-        gp.lightCurtain.forget();
         gp.drips.set(getBoolProperty(mapEl, "drips", false));
         gp.ambience.set(getStringProperty(mapEl, "ambience", null));
         tile.Plants.WhenHit plants = tile.Plants.WhenHit.of(getStringProperty(mapEl, "plants", null));
@@ -1502,7 +1504,12 @@ public class MapObjectLoader {
                 if (!bossName.isEmpty())
                     gp.eHandler.registerBossIntroTrigger(worldX, worldY, ew, eh, bossName, one);
             }
-            case "LightCurtain" -> gp.lightCurtain.set(worldX + ew / 2, worldY + eh / 2);
+            case "LightCurtain" -> {
+                Color night;
+                try { night = Color.decode(getStringProperty(obj, "nightColor", "#0b0a1e").trim()); }
+                catch (NumberFormatException e) { night = Color.decode("#0b0a1e"); }
+                gp.lightCurtain.set(worldX + ew / 2, worldY + eh / 2, Math.max(0f, Math.min(0.95f, getFloatProperty(obj, "ambientLight", 0.7f))), night, getStringProperty(obj, "particles", "spores"));
+            }
             case "SpawnPoint" -> {
                 // If this SpawnPoint has newGame=true it is the authoritative New Game spawn.
                 // Otherwise it only overwrites the default if no newGame spawn has been set yet.
@@ -1613,6 +1620,9 @@ public class MapObjectLoader {
                 }
             }
             case "WaterZone" -> {
+                boolean firm = "firm".equals(getStringProperty(obj, "bank", ""));
+                String way = getStringProperty(obj, "flows", "");
+                int flows = way.isBlank() ? -1 : parseDirection(way);
                 // Check for a polygon child, if present, register the exact polygon shape.
                 // NOTE: worldX/worldY have already been shifted to the bounding-box top-left
                 // by the time loadEvent is called (worldX += minPX*sf). To recover absolute
@@ -1644,15 +1654,15 @@ public class MapObjectLoader {
                                 xs[k] = worldX + (int)((rawX[k] - minPX) * sf);
                                 ys[k] = worldY + (int)((rawY[k] - minPY) * sf);
                             }
-                            gp.eHandler.registerWaterZone(new IntPolygon(xs, ys, n));
+                            gp.eHandler.registerWaterZone(new IntPolygon(xs, ys, n), firm, flows);
                         } else {
-                            gp.eHandler.registerWaterZone(worldX, worldY, ew, eh);
+                            gp.eHandler.registerWaterZone(new gfx.geom.Rect(worldX, worldY, Math.max(1, ew), Math.max(1, eh)), firm, flows);
                         }
                     } else {
-                        gp.eHandler.registerWaterZone(worldX, worldY, ew, eh);
+                        gp.eHandler.registerWaterZone(new gfx.geom.Rect(worldX, worldY, Math.max(1, ew), Math.max(1, eh)), firm, flows);
                     }
                 } else {
-                    gp.eHandler.registerWaterZone(worldX, worldY, ew, eh);
+                    gp.eHandler.registerWaterZone(new gfx.geom.Rect(worldX, worldY, Math.max(1, ew), Math.max(1, eh)), firm, flows);
                 }
             }
             case "MemoryGate" -> {

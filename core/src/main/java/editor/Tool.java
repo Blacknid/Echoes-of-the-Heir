@@ -19,6 +19,7 @@ enum Tool {
     BROOM  ('8', "broom",   "Broom",    "Sweep",           null,       "Sweeps away things, tiles or walls."),
     DROPPER('9', "dropper", "Dropper",  "Copy",            null,       "Takes what you click, and the tool that places it. The middle button does the same."),
     PATH   ('P', "path",    "Path",     "Paint",           "Erase",    "Roads and ground with the right edges."),
+    WATER  ('U', "water",   "Water",    "Paint",           "Erase",    "Ponds and rivers with their shore, to swim in or not."),
     CLIFF  ('H', "cliff",   "Cliffs",   "Paint a hill",    "Cut off",  "Hills, rooms and long walls. Choose the height, and it finds the tiles."),
     PERSON ('N', "person",  "People",   "Place or choose", "Remove",   "Villagers and others to talk to."),
     MONSTER('M', "monster", "Monsters", "Place or choose", "Remove",   "Monsters, alone or in a group."),
@@ -29,7 +30,7 @@ enum Tool {
     SELECT ('B', "select",  "Select",   "Drag a box",      "Let go",   "Copies, moves or turns a part of the map. Keeps it as a stamp.");
 
     /** How they stand in the menu, and what each row is called. */
-    static final Tool[][] ROWS = { { BRUSH, BUCKET, PATH, CLIFF, FLOWER, TREE, CRATE }, { PERSON, MONSTER, CHEST, DOOR, SECRET, NATURE },
+    static final Tool[][] ROWS = { { BRUSH, BUCKET, PATH, WATER, CLIFF, FLOWER, TREE }, { CRATE, PERSON, MONSTER, CHEST, DOOR, SECRET, NATURE },
         { SELECT, HAND, WALL, BROOM, DROPPER } };
     static final String[] ROW_NAMES = { "Draw", "Put", "Edit" };
 

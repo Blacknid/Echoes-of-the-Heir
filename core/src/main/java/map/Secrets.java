@@ -46,6 +46,7 @@ public final class Secrets {
     public final Heights heights;
     public final Beams beams;
     private final List<IT_Bridge> bridges = new ArrayList<>();
+    private final List<Rect> planks = new ArrayList<>();   // those of the ways that are flat bridges: one can swim below them
     private final List<Rect> ways = new ArrayList<>();     // open bridges and broken walls: what lies below no longer counts
     private final Set<String> fights = new HashSet<>();    // signals of the fights that go on right now
     private final Set<String> seen = new HashSet<>();
@@ -66,6 +67,7 @@ public final class Secrets {
     /** Another map. */
     void clear() {
         ways.clear();
+        planks.clear();
         fights.clear();
         plates.clear();
         floors.clear();
@@ -84,6 +86,7 @@ public final class Secrets {
     void tick() {
         if (Headless.isEnabled()) return;
         ways.clear();
+        planks.clear();
         fights.clear();
         bridges.clear();
         steps.clear();
@@ -132,7 +135,8 @@ public final class Secrets {
         gp.fall.tick(floors);
         decks.tick(bridges);
         decks.coming(laid);
-        for (IT_Bridge b : bridges) if (decks.of(b) == null) ways.add(b.artBounds());
+        for (IT_Bridge b : bridges) if (decks.of(b) == null) planks.add(b.artBounds());
+        ways.addAll(planks);
         ways.addAll(steps);
         for (Entity e : gp.obj) if (e instanceof OBJ_Chest c) c.tickHidden();
         beams.tick();
@@ -364,9 +368,27 @@ public final class Secrets {
 
     public boolean hasWays() { return !ways.isEmpty(); }
 
-    public boolean isOnWay(int x, int y) {
-        for (Rect w : ways) if (w.contains(x, y)) return true;
+    public boolean isOnWay(int x, int y) { return isOnWay(x, y, false); }
+
+    /** @param below for somebody who swims: flat bridges are above them, no way to stand on */
+    public boolean isOnWay(int x, int y, boolean below) {
+        for (Rect w : ways) if (w.contains(x, y) && !(below && planks.contains(w))) return true;
         return false;
+    }
+
+    /** Whether the planks of a flat bridge are here. */
+    public boolean hasPlanks(Rect r) {
+        for (Rect p : planks) if (p.intersects(r)) return true;
+        return false;
+    }
+
+    /** For tests, where nothing ticks: flat bridges, and other things in the water one can stand on. */
+    public void testWays(List<Rect> bridges, List<Rect> others) {
+        ways.clear();
+        planks.clear();
+        planks.addAll(bridges);
+        ways.addAll(bridges);
+        ways.addAll(others);
     }
 
     /** The parts of r that are on none of them, or null if it touches none at all. */

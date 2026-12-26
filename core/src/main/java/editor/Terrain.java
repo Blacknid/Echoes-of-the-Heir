@@ -69,6 +69,69 @@ final class Terrain {
         return out;
     }
 
+    /**
+     * The shores this map can lay around water, as grounds that are the water itself: a point is covered where it is wet. Their
+     * tiles are pieces of land one can see the water through, so all over water there is none, and {@code full} stands for it.
+     * Some maps mark the wet side of their tiles, others the dry one. On the large sheets the earth lies beside the grass.
+     * @param dry gets the tiles of those sheets that are land all over
+     */
+    static List<Ground> shores(Element map, int full, java.util.Set<Integer> dry) {
+        List<Ground> out = new ArrayList<>();
+        NodeList sets = map.getElementsByTagName("wangset");
+        for (int i = 0; i < sets.getLength(); i++) {
+            Element set = (Element) sets.item(i);
+            Element tileset = (Element) set.getParentNode().getParentNode();
+            if (!set.getAttribute("name").toLowerCase().contains("water") || !tileset.hasAttribute("firstgid")) continue;
+            int first = Integer.parseInt(tileset.getAttribute("firstgid"));
+            NodeList colors = set.getElementsByTagName("wangcolor"), tiles = set.getElementsByTagName("wangtile");
+            for (int c = 1; c <= colors.getLength(); c++) {
+                Map<Integer, Integer> masks = new LinkedHashMap<>();
+                for (int t = 0; t < tiles.getLength(); t++) {
+                    Element tile = (Element) tiles.item(t);
+                    int mask = maskOf(tile.getAttribute("wangid"), c);
+                    if (mask > 0) masks.put(Integer.parseInt(tile.getAttribute("tileid")), mask);
+                }
+                boolean marksLand = masks.containsValue(FULL);
+                String name = ((Element) colors.item(c - 1)).getAttribute("name").replace('_', ' ');
+                if (!marksLand) out.add(shore("Grass", first, masks, full));
+                else {
+                    Map<Integer, Integer> wet = new LinkedHashMap<>();
+                    masks.forEach((id, land) -> {
+                        if (land == FULL) dry.add(first + id);
+                        else if (withEdges(land & CORNERS) == land) wet.put(id, withEdges(~land & CORNERS));
+                    });
+                    out.add(shore(name.isBlank() ? set.getAttribute("name") : name, first, wet, full));
+                }
+                if (!marksLand && "39".equals(tileset.getAttribute("columns"))) {
+                    Map<Integer, Integer> earth = new LinkedHashMap<>();
+                    masks.forEach((id, mask) -> earth.put(id + tile.TileManager.EARTH_COAST, mask));
+                    out.add(shore("Earth", first, earth, full));
+                    for (int id : new int[] { 81, 81 + tile.TileManager.EARTH_COAST }) dry.add(first + id);
+                }
+            }
+        }
+        out.removeIf(g -> !g.tiles.keySet().containsAll(EDGES));
+        return out;
+    }
+
+    private static Ground shore(String name, int first, Map<Integer, Integer> masks, int full) {
+        Map<Integer, Integer> points = new HashMap<>();
+        Map<Integer, List<Integer>> tiles = new LinkedHashMap<>();
+        masks.forEach((id, mask) -> {
+            points.put(first + id, mask);
+            tiles.computeIfAbsent(mask, k -> new ArrayList<>()).add(first + id);
+        });
+        points.put(full, FULL);
+        tiles.put(FULL, List.of(full));
+        return new Ground(name, full, points, tiles);
+    }
+
+    /** An edge is covered if the corners at both its ends are. */
+    private static int withEdges(int corners) {
+        for (int i = 0; i < 8; i += 2) if ((corners >> i + 1 & 1) != 0 && (corners >> (i + 7) % 8 & 1) != 0) corners |= 1 << i;
+        return corners;
+    }
+
     private static boolean taken(List<Ground> grounds, String name) {
         return grounds.stream().anyMatch(g -> g.name.equals(name));
     }
@@ -130,10 +193,12 @@ final class Terrain {
     private static final int[][] AROUND = { {0, 0, 7}, {-1, 0, 1}, {-1, -1, 3}, {0, -1, 5} };
     private static final int CORNERS = 0b10101010;
 
+    /** One corner, or two beside each other: without these nothing can be painted. */
+    private static final List<Integer> EDGES = List.of(1 << 1, 1 << 3, 1 << 5, 1 << 7, 0b00001110, 0b00111000, 0b11100000, 0b10000011);
+
     /** 1 if this ground has all tiles for a path as wide as one tile, else 2. */
     static int narrowest(Ground g) {
-        for (int mask : new int[]{ 1 << 1, 1 << 3, 1 << 5, 1 << 7, 0b00001110, 0b00111000, 0b11100000, 0b10000011 }) if (!g.tiles.containsKey(mask)) return 2;
-        return 1;
+        return g.tiles.keySet().containsAll(EDGES) ? 1 : 2;
     }
 
     private static final class Work {

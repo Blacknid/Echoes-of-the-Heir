@@ -244,7 +244,10 @@ public final class TmxPatcher {
     }
 
     /** The map with one more empty tile layer after all others. Its id is the one that was the next before. */
-    static String withLayer(String text, String name) throws IOException {
+    static String withLayer(String text, String name) throws IOException { return withLayer(text, name, -1); }
+
+    /** @param above the id of the layer it comes right above, or -1 for above them all */
+    static String withLayer(String text, String name, int above) throws IOException {
         String tag = mapTag(text), eol = text.contains("\r\n") ? "\r\n" : "\n";
         int id = nextLayerId(text), cols = Integer.parseInt(attr(tag, "width")), rows = Integer.parseInt(attr(tag, "height"));
         String row = "0,".repeat(cols), data = (row + eol).repeat(rows);
@@ -253,6 +256,11 @@ public final class TmxPatcher {
             .append("  <data encoding=\"csv\">").append(eol).append(data, 0, data.length() - eol.length() - 1).append(eol).append("</data>").append(eol).append(" </layer>");
         int last = text.lastIndexOf("</layer>"), group = text.lastIndexOf("</group>");
         int at = group > last ? group + "</group>".length() : last + "</layer>".length();
+        if (above >= 0) {
+            Matcher layer = Pattern.compile("<layer\\b[^>]*\\sid=\"" + above + "\"[^>]*>").matcher(text);
+            if (!layer.find()) throw new IOException("tile layer " + above + " is no longer in the file");
+            at = text.indexOf("</layer>", layer.end()) + "</layer>".length();
+        }
         return setMapAttr(text.substring(0, at) + s + text.substring(at), "nextlayerid", id + 1);
     }
 

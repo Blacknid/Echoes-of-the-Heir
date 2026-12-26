@@ -135,7 +135,7 @@ final class EditorPanel {
         open = true;
     }
 
-    List<Item> itemsOf(Tool t) { return t == Tool.PATH || t == Tool.CLIFF || !items.containsKey(t) ? List.of() : items.get(t); }
+    List<Item> itemsOf(Tool t) { return t == Tool.PATH || t == Tool.WATER || t == Tool.CLIFF || !items.containsKey(t) ? List.of() : items.get(t); }
 
     Item itemNamed(String type, String value) {
         for (Tool t : Tool.values()) for (Item it : itemsOf(t)) if (it.type().equals(type) && it.value().equals(value)) return it;
@@ -204,6 +204,7 @@ final class EditorPanel {
             paths.add(new Item(grounds.get(i).name(), "Ground", String.valueOf(grounds.get(i).fullTile()), String.valueOf(i), false));
         }
         items.put(Tool.PATH, paths);
+        items.put(Tool.WATER, editor.water.looks());
         items.put(Tool.CLIFF, editor.cliff.looks());
         portraits.clear();
         editor.onGroundChanged();
@@ -212,6 +213,7 @@ final class EditorPanel {
     /** Forget tileset positions that belong to the previous map. */
     void onMapChanged() {
         chosen.remove(Tool.PATH);
+        chosen.remove(Tool.WATER);
         chosen.remove(Tool.CLIFF);
         mix.clear();
         showSheet(0);
@@ -268,6 +270,7 @@ final class EditorPanel {
             list.add(it);
         }
         if (editor.tool == Tool.PATH) editor.onGroundChanged();
+        if (editor.tool == Tool.WATER) editor.water.onShoreChanged();
         if (editor.tool == Tool.CLIFF) editor.cliff.onLookChanged();
     }
 
@@ -552,9 +555,9 @@ final class EditorPanel {
             drawPreview(g2, x + INNER - size, y, size);
         }
         int rowsUsed = 0;
-        for (MapEditor.Setting s : editor.settings()) {
+        if (editor.tool != Tool.NATURE) for (MapEditor.Setting s : editor.settings()) {
             ui.stepper(s.label(), s.value(), x, y + rowsUsed * 15, settingsW,
-                editor.tool.placesObjects() ? 25 : editor.tool == Tool.CLIFF ? 38 : 32, s.step());
+                editor.tool.placesObjects() ? 25 : editor.tool == Tool.CLIFF || editor.tool == Tool.WATER ? 38 : 32, s.step());
             rowsUsed++;
         }
         y += editor.tool.placesObjects() ? 47 : rowsUsed * 15 + 1;
@@ -562,10 +565,10 @@ final class EditorPanel {
         if (editor.tool.placesSingles() || editor.tool == Tool.HAND) y = drawSelected(x, y, bottom);
 
         if (editor.tool == Tool.SELECT) drawSelection(g2, x, y + 1, bottom);
-        else if (editor.tool == Tool.NATURE) drawNature(x, y + 4);
+        else if (editor.tool == Tool.NATURE) drawNature(x, y - 1);
         else if (editor.tool.paintsTiles()) drawTilePicker(g2, x, y, bottom);
-        else if ((editor.tool == Tool.PATH || editor.tool == Tool.CLIFF) && items.get(editor.tool).isEmpty()) drawHelp(x, y + 2);
-        else if (editor.tool.placesObjects() || editor.tool.placesSingles() || editor.tool == Tool.PATH || editor.tool == Tool.CLIFF) drawItemPicker(g2, x, y, bottom);
+        else if ((editor.tool == Tool.PATH || editor.tool == Tool.WATER || editor.tool == Tool.CLIFF) && items.get(editor.tool).isEmpty()) drawHelp(x, y + 2);
+        else if (editor.tool.placesObjects() || editor.tool.placesSingles() || editor.tool == Tool.PATH || editor.tool == Tool.WATER || editor.tool == Tool.CLIFF) drawItemPicker(g2, x, y, bottom);
         else drawHelp(x, y + 2);
         closeButton(px, py);
     }
@@ -863,9 +866,17 @@ final class EditorPanel {
         } else if (t == Tool.SELECT && editor.selection.hasBox()) {
             left = "New box, or drag this one";
         } else if (t == Tool.NATURE && editor.nature.isShowing()) {
-            left = "Keep it, or drag a new box";
+            left = editor.nature.brushes() ? "Click: keep   Drag: more" : "Keep it, or drag a new box";
+            if (editor.nature.brushes()) right = "Take some away";
         } else if (t == Tool.NATURE) {
+            if (editor.nature.brushes()) left = "Paint where it grows";
             right = null;
+        } else if (t == Tool.WATER && editor.nature.isShowing()) {
+            left = "Keep the plants";
+            right = "No plants";
+        } else if (t == Tool.WATER) {
+            left = editor.water.hints()[0];
+            right = editor.water.hints()[1];
         } else if (t == Tool.PATH) {
             left = editor.path.hints()[0];
             right = editor.path.hints()[1];
@@ -893,21 +904,40 @@ final class EditorPanel {
         if (status != null) plaque(ui.fit(status, free - 24), free / 2, ui.h - (open ? 22 : 51));
     }
 
+    static final int LOOK_W = 73, LOOK_H = 15, NATURE_ROW = 13;
+
+    /** Where the button of a preset is, from the corner of the first. */
+    static int[] lookAt(int i) { return new int[] { i % 2 * (LOOK_W + 4), i / 2 * (LOOK_H + 1) }; }
+    /** All that the nature tool shows below the tools: presets, settings (the last two have a row of their own) and buttons. */
+    static int natureHigh(int settings) { return (Nature.Look.values().length + 1) / 2 * (LOOK_H + 1) + 1 + ((settings - 1) / 2 + 2) * NATURE_ROW + 1 + 16; }
+
     /** What can grow, and what to do with what has grown. */
     private void drawNature(int x, int y) {
         int i = 0;
         for (Nature.Look l : Nature.Look.values()) {
-            int lx = x + i++ * ITEM_STEP;
-            ui.slot(lx, y, ITEM_SLOT, l == editor.nature.look, () -> editor.nature.choose(l));
-            if (ui.hover(lx, y, ITEM_SLOT, ITEM_SLOT)) tip(l.title, null, y);
+            int[] at = lookAt(i++);
+            int lx = x + at[0], ly = y + at[1];
+            ui.slot(lx, ly, LOOK_W, LOOK_H, l == editor.nature.look, () -> editor.nature.choose(l));
             Sprite s = Plants.icon(l.icon);
-            if (s == null) continue;
-            int k = Math.max(1, Math.min(ui.p, (ITEM_SLOT - 4) * ui.p * 2 / Math.max(s.getWidth(), s.getHeight()))), pw = s.getWidth() * k / 2, ph = s.getHeight() * k / 2;
-            ui.pixels(s, (lx + ITEM_SLOT / 2) * ui.p - pw / 2, (y + ITEM_SLOT / 2) * ui.p - ph / 2, pw, ph);
+            if (s != null) {
+                int room = 13 * ui.p, k = Math.max(1, Math.min(ui.p, room * 2 / Math.max(s.getWidth(), s.getHeight()))), pw = s.getWidth() * k / 2, ph = s.getHeight() * k / 2;
+                ui.pixels(s, (lx + 9) * ui.p - pw / 2, (ly + LOOK_H / 2) * ui.p - ph / 2, pw, ph);
+            }
+            ui.text(l.title, lx + 18, ly + 4, PixelUi.TEXT);
         }
-        y += ITEM_SLOT + 4;
+        y += (Nature.Look.values().length + 1) / 2 * (LOOK_H + 1) + 1;
+        List<MapEditor.Setting> all = editor.settings();
+        int pairs = all.size() - 2;
+        for (i = 0; i < all.size(); i++) {
+            MapEditor.Setting s = all.get(i);
+            int sx = x + i % 2 * (LOOK_W + 4), sy = y + i / 2 * NATURE_ROW;
+            if (i < pairs && Character.isDigit(s.value().charAt(0))) ui.stepper(s.label(), s.value(), sx, sy, LOOK_W, 27, s.step());
+            else if (i < pairs) next(s, sx, sy, LOOK_W);
+            else ui.stepper(s.label(), s.value(), x, y + ((pairs + 1) / 2 + i - pairs) * NATURE_ROW, INNER, 32, s.step());
+        }
+        y += ((pairs + 1) / 2 + 2) * NATURE_ROW + 1;
         if (!editor.nature.isShowing()) {
-            ui.textCentered("Drag a box on the map", x, y + 4, INNER, PixelUi.DIM);
+            ui.textCentered(editor.nature.brushes() ? "Paint on the map" : "Drag a box on the map", x, y + 4, INNER, PixelUi.DIM);
             return;
         }
         String[][] buttons = { { "Keep", "Enter" }, { "Other", "R" }, { "Away", "Esc" } };
@@ -918,11 +948,20 @@ final class EditorPanel {
         }
     }
 
+    /** A setting with few values and little room: a click takes the next one. */
+    private void next(MapEditor.Setting s, int x, int y, int w) {
+        ui.box(x, y, w, 12, ui.hover(x, y, w, 12) ? PixelUi.BUTTON_HI : PixelUi.BUTTON, PixelUi.EDGE);
+        ui.text(s.label(), x + 4, y + 2, PixelUi.TEXT);
+        ui.text(s.value(), x + w - 4 - ui.textWidth(s.value()), y + 2, PixelUi.GOLD);
+        ui.hot(x, y, w, 12, () -> s.step().accept(1), dir -> s.step().accept(-dir));
+    }
+
     private void drawHelp(int x, int y) {
         String[] lines = switch (editor.tool) {
             case WALL -> new String[]{ "Drag a box where", "nobody may walk.", "Red = blocked.", "", "Shift: exact size" };
             case HAND -> new String[]{ "Grab anything and", "drag it somewhere", "else.", "", "Click a plant to", "choose what blows", "do to it." };
             case PATH -> new String[]{ "This map has no", "terrain sets yet.", "", "Make one in Tiled:", "open a tileset and", "choose Terrain Sets." };
+            case WATER -> new String[]{ "This map has no", "shores for water.", "", "It needs a layer", "Water, and a sheet", "of shores that has", "a terrain set with", "water in its name", "(Tiled)." };
             case CLIFF -> new String[]{ "This map has no", "cliff tiles.", "", "Make a new map from", "one that has them." };
             case BROOM -> new String[]{ "Drag over what", "should go away." };
             case DROPPER -> new String[]{ "Click anything on", "the map to get more", "of it.", "", "Middle click does", "this with any tool." };
@@ -996,7 +1035,7 @@ final class EditorPanel {
     }
 
     /** Not a thing, only what something is painted with. */
-    private static boolean isPlain(Item it) { return it.type().equals("Ground") || it.type().equals("Cliff"); }
+    private static boolean isPlain(Item it) { return it.type().equals("Ground") || it.type().equals("Water") || it.type().equals("Cliff"); }
 
     static String wayIcon(Item it) {
         return it.type().equals("SpawnPoint") ? "spot" : it.type().equals("MapTransition") ? "exit" : "door";
@@ -1022,7 +1061,7 @@ final class EditorPanel {
             return;
         }
         Sprite s = switch (it.type()) {
-            case "Ground", "Cliff" -> {
+            case "Ground", "Water", "Cliff" -> {
                 tile.Tile t = gp.tileM.getTileByGID(Integer.parseInt(it.prop()));
                 yield t == null ? null : t.image;
             }

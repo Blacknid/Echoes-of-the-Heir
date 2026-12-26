@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="81" nextobjectid="3044">
+<map version="1.10" tiledversion="1.12.1" orientation="orthogonal" renderorder="right-down" width="130" height="110" tilewidth="32" tileheight="32" infinite="0" nextlayerid="81" nextobjectid="3066">
  <properties>
   <property name="actTitle" value="THE CANVAS VILLAGE"/>
   <property name="ambience" value="village"/>
@@ -29078,69 +29078,6 @@
    </properties>
    <point/>
   </object>
-  <object id="2985" name="Dark fern" type="IT_GrassPatch" x="1891" y="3409">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="dark_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2986" name="Dark fern" type="IT_GrassPatch" x="1978" y="3441">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="dark_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2987" name="Dark fern" type="IT_GrassPatch" x="2009" y="3376">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="dark_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2988" name="Light flower" type="IT_GrassPatch" x="2015" y="3406">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="light_flower"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2989" name="Dark fern" type="IT_GrassPatch" x="1850" y="3495">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="dark_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2990" name="Dark fern" type="IT_GrassPatch" x="1999" y="3499">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="dark_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2991" name="Glowing fern" type="IT_GrassPatch" x="1991" y="3476">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="glow_fern"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2992" name="Blue leaf" type="IT_GrassPatch" x="1860" y="3452">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="blue_leaf"/>
-   </properties>
-   <point/>
-  </object>
-  <object id="2993" name="Light flower" type="IT_GrassPatch" x="1912" y="3327">
-   <properties>
-    <property name="freePlace" type="bool" value="true"/>
-    <property name="variant" value="light_flower"/>
-   </properties>
-   <point/>
-  </object>
   <object id="2995" name="Tuft" type="IT_GrassPatch" x="1828" y="3298">
    <properties>
     <property name="freePlace" type="bool" value="true"/>
@@ -29314,6 +29251,154 @@
     <property name="targetRow" type="int" value="-1"/>
     <property name="behind" value="away"/>
    </properties>
+  </object>
+  <object id="3044" name="Old grass" type="IT_GrassPatch" x="1871" y="3406">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3045" name="Old grass" type="IT_GrassPatch" x="1975" y="3440">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3046" name="Old grass" type="IT_GrassPatch" x="2012" y="3388">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3047" name="Tuft" type="IT_GrassPatch" x="1873" y="3432">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3048" name="Tuft" type="IT_GrassPatch" x="1877" y="3459">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3049" name="Tuft" type="IT_GrassPatch" x="2001" y="3496">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="tuft"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3050" name="Old grass" type="IT_GrassPatch" x="1880" y="3254">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3051" name="Old grass" type="IT_GrassPatch" x="1985" y="3194">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3052" name="Old grass" type="IT_GrassPatch" x="1959" y="3391">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3053" name="Blue flower" type="IT_GrassPatch" x="1998" y="3399">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_blue"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3054" name="Blue flower" type="IT_GrassPatch" x="1886" y="3333">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_blue"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3055" name="Orange flower" type="IT_GrassPatch" x="1901" y="3363">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3056" name="Orange flower" type="IT_GrassPatch" x="2019" y="3353">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3057" name="Orange flower" type="IT_GrassPatch" x="2114" y="3294">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_orange"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3058" name="Yellow flowers" type="IT_GrassPatch" x="1996" y="3456">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_yellow"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3059" name="Yellow flowers" type="IT_GrassPatch" x="1880" y="3368">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_yellow"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3060" name="Yellow flowers" type="IT_GrassPatch" x="1938" y="3295">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_yellow"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3061" name="Red flowers" type="IT_GrassPatch" x="1878" y="3269">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3062" name="Red flowers" type="IT_GrassPatch" x="1930" y="3190">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3063" name="Red flowers" type="IT_GrassPatch" x="2044" y="3290">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="flower_red"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3064" name="Dandelion" type="IT_GrassPatch" x="1908" y="3267">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="3065" name="Dandelion" type="IT_GrassPatch" x="1989" y="3349">
+   <properties>
+    <property name="freePlace" type="bool" value="true"/>
+    <property name="variant" value="dandelion"/>
+   </properties>
+   <point/>
   </object>
  </objectgroup>
  <objectgroup id="4" name="Collision" visible="0">
